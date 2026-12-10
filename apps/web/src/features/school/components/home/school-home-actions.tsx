@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BookOpen, CalendarCheck, GraduationCap, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import styles from "./school-home.module.css";
 const tasks = [
   {
     label: "Pasar lista",
@@ -62,6 +63,8 @@ export function SchoolHomeActions({
             href={task.href}
             className={cn(
               "ui-button rounded-school-card flex min-w-0 items-center gap-3.5 p-4.5",
+              styles.taskAction,
+              primary && styles.primaryAction,
               primary ? "bg-school-ink text-school-surface" : "bg-school-surface text-school-ink",
             )}
           >

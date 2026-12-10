@@ -21,11 +21,13 @@ describe("navegación escolar", () => {
     );
   });
 
-  it("no introduce roles, auditoría ni soporte al mostrar los ajustes autorizados", () => {
+  it("no introduce roles sin rol administrador ni auditoría ni soporte al mostrar los ajustes autorizados", () => {
     const items = getSchoolNavigationItems([
       "institution.context.read",
       "institution.members.read",
       "institution.grading.read",
+      "institution.academic.manage",
+      "institution.roles.manage",
       "institution.support-access.read",
       "institution.audit.read",
     ]);
@@ -37,6 +39,29 @@ describe("navegación escolar", () => {
     expect(paths).not.toContain("/roles");
     expect(paths).not.toContain("/audit");
     expect(paths).not.toContain("/support-access");
+  });
+
+  it("muestra Roles justo después de Usuarios únicamente a administradores con permiso de gestión", () => {
+    const adminRoles = [{ code: "InstitutionAdmin" }];
+    const items = getSchoolNavigationItems(
+      ["institution.context.read", "institution.members.read", "institution.roles.manage"],
+      adminRoles,
+    );
+    const paths = items.map((item) => item.href);
+    expect(paths.indexOf("/roles")).toBe(paths.indexOf("/members") + 1);
+    expect(items.find((item) => item.href === "/roles")?.group).toBe("Ajustes");
+
+    const withoutPermission = getSchoolNavigationItems(
+      ["institution.context.read", "institution.members.read"],
+      adminRoles,
+    );
+    expect(withoutPermission.map((item) => item.href)).not.toContain("/roles");
+
+    const nonAdmin = getSchoolNavigationItems(
+      ["institution.context.read", "institution.roles.manage"],
+      [{ code: "Teacher" }],
+    );
+    expect(nonAdmin.map((item) => item.href)).not.toContain("/roles");
   });
 
   it.each([
@@ -52,10 +77,21 @@ describe("navegación escolar", () => {
     const items = getSchoolNavigationItems([
       "institution.context.read",
       "institution.grading.read",
+      "institution.academic.manage",
     ]);
     const active = getActiveSchoolNavigationItem(items, "/school/settings/policies/policy-id");
     expect(active?.href).toBe("/settings/policies");
     expect(active?.group).toBe("Ajustes");
+  });
+
+  it("un docente con lectura de notas no obtiene administración de políticas", () => {
+    const paths = getSchoolNavigationItems([
+      "institution.grading.read",
+      "institution.report-cards.read",
+      "institution.report-cards.review",
+    ]).map((item) => item.href);
+    expect(paths).toContain("/grading");
+    expect(paths).not.toContain("/settings/policies");
   });
 
   it("mantiene activo Estudiantes al abrir una ficha sin confundir prefijos de otras rutas", () => {

@@ -19,6 +19,50 @@
 .withData {
   --home-aside-width: 26.25rem;
 }
+.outlineAction {
+  border-color: var(--color-school-border);
+  background: var(--color-school-surface);
+}
+.outlineAction:not(:disabled):focus-visible,
+.outlineAction[aria-expanded="true"] {
+  border-color: var(--color-school-secondary);
+  background: var(--color-school-subtle);
+}
+.taskAction:focus-visible {
+  outline: 2px solid var(--color-school-ink);
+  outline-offset: 3px;
+  background: var(--color-school-subtle);
+}
+.primaryAction:focus-visible {
+  background: var(--color-school-secondary);
+}
+@media (hover: hover) and (pointer: fine) {
+  .outlineAction:not(:disabled):hover {
+    border-color: var(--color-school-secondary);
+    background: var(--color-school-subtle);
+  }
+  .taskAction:hover {
+    background: var(--color-school-subtle);
+  }
+  .primaryAction:hover {
+    background: var(--color-school-secondary);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .dashboard .taskAction:not(:disabled):not(:focus-visible) {
+    transition:
+      background-color 160ms var(--ease-school-out),
+      transform 120ms var(--ease-school-out),
+      opacity 120ms var(--ease-school-out);
+  }
+  .dashboard .outlineAction:not(:disabled):not(:focus-visible) {
+    transition:
+      background-color 160ms var(--ease-school-out),
+      border-color 160ms var(--ease-school-out),
+      transform 120ms var(--ease-school-out),
+      opacity 120ms var(--ease-school-out);
+  }
+}
 .panel {
   display: flex;
   min-width: 0;

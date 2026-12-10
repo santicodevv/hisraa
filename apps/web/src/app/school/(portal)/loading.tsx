@@ -1,5 +1,5 @@
-import { RouteLoading } from "@/components/shared/route-loading";
+import { SchoolHomeLoading } from "@/features/school/components/home/school-home-loading";
 
 export default function Loading() {
-  return <RouteLoading />;
+  return <SchoolHomeLoading />;
 }

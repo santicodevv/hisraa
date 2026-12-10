@@ -1,5 +1,5 @@
-import { ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { SchoolYearSelect } from "./school-year-select";
 import type { InstitutionStatus } from "@/lib/api/types";
 import type { SchoolDashboardYear } from "../../schemas/school-dashboard-types";
 export function SchoolHomeHeader({
@@ -30,27 +30,7 @@ export function SchoolHomeHeader({
         <span aria-hidden="true" className="size-2 rounded-full bg-current" />
         {status === "Active" ? "Institución activa" : "Institución suspendida"}
       </Badge>
-      <label className="border-school-border bg-school-surface rounded-school-control relative flex min-h-11 items-center gap-2.5 border-[1.5px] py-2 pr-9 pl-4">
-        <span className="text-school-secondary text-school-small">Año escolar</span>
-        <select
-          aria-label="Año escolar del resumen"
-          className="text-school-ink text-school-button min-w-0 appearance-none bg-transparent font-semibold focus-visible:outline-2 focus-visible:outline-offset-4"
-          value={year}
-          onChange={(event) => onYearChange(event.target.value)}
-          disabled={!years.length}
-        >
-          {!years.length && <option value="">No disponible</option>}
-          {years.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.code}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          aria-hidden="true"
-          className="text-school-secondary pointer-events-none absolute right-4 size-4"
-        />
-      </label>
+      <SchoolYearSelect years={years} value={year} onChange={onYearChange} />
     </header>
   );
 }

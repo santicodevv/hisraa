@@ -1,0 +1,39 @@
+.group {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+.group[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+.groupContent {
+  min-height: 0;
+  overflow: hidden;
+}
+.groupContent a:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -3px;
+}
+.chevron {
+  transform: rotate(0deg);
+}
+.chevron[data-expanded="true"] {
+  transform: rotate(-180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .group {
+    transition:
+      grid-template-rows 200ms var(--ease-school-out),
+      opacity 160ms var(--ease-school-out),
+      visibility 0s linear 200ms;
+  }
+  .group[data-expanded="true"] {
+    transition-delay: 0s;
+  }
+  .chevron {
+    transition: transform 200ms var(--ease-school-out);
+  }
+}

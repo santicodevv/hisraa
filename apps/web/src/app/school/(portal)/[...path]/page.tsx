@@ -4,8 +4,20 @@ import { SchoolStudentsPage } from "@/features/school/server/students-page";
 import { SchoolEnrollmentsPage } from "@/features/school/server/enrollments-page";
 import { SchoolAcademicPage } from "@/features/school/server/academic-page";
 import { SchoolEvaluationsPage } from "@/features/school/server/evaluations-page";
+import { SchoolGradingPage } from "@/features/school/server/grading-page";
+import { SchoolFinalReviewPage } from "@/features/school/server/final-review-page";
+import { SchoolAttendancePage } from "@/features/school/server/attendance-page";
 import { SchoolSettingsPage } from "@/features/school/server/settings-page";
-async function SchoolRouteContent({ params }: { params: Promise<{ path: string[] }> }) {
+type RouteProps = {
+  params: Promise<{ path: string[] }>;
+  searchParams?: Promise<{
+    date?: string | string[];
+    period?: string | string[];
+    page?: string | string[];
+    section?: string | string[];
+  }>;
+};
+async function SchoolRouteContent({ params, searchParams }: RouteProps) {
   const { path } = await params;
   const [area, view, action] = path;
   if (area === "students" && path.length === 2) return <SchoolStudentsPage path={path} />;
@@ -18,20 +30,58 @@ async function SchoolRouteContent({ params }: { params: Promise<{ path: string[]
     (path.length === 2 || (action === "new" && path.length === 3))
   )
     return <SchoolAcademicPage path={path} />;
-  if (["attendance", "grading", "report-cards"].includes(area) && path.length === 1)
-    return <SchoolEvaluationsPage path={path} />;
+  if (
+    area === "attendance" &&
+    (path.length === 1 ||
+      (path.length === 2 &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(view)))
+  ) {
+    const search = await searchParams;
+    return (
+      <SchoolAttendancePage
+        teacherAssignmentId={view ?? null}
+        attendanceDate={typeof search?.date === "string" ? search.date : undefined}
+      />
+    );
+  }
+  if (
+    ["grading", "report-cards"].includes(area) &&
+    (path.length === 1 ||
+      (path.length === 2 &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(view)))
+  ) {
+    const search = await searchParams;
+    const requestedPage = Number(search?.page);
+    const page = Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage)) : 1;
+    return area === "grading" ? (
+      <SchoolGradingPage
+        assignmentId={view ?? null}
+        period={typeof search?.period === "string" ? search.period : undefined}
+        page={page}
+      />
+    ) : (
+      <SchoolFinalReviewPage sectionId={view ?? null} page={page} />
+    );
+  }
   if (
     area === "settings" &&
     view === "policies" &&
     (path.length === 2 || (action === "new" && path.length === 3))
   )
     return <SchoolEvaluationsPage path={path} />;
-  if ((area === "settings" || area === "moodle") && path.length === 1)
-    return <SchoolSettingsPage moodle={area === "moodle"} />;
+  if ((area === "settings" || area === "moodle") && path.length === 1) {
+    const search = await searchParams;
+    return (
+      <SchoolSettingsPage
+        moodle={area === "moodle"}
+        section={typeof search?.section === "string" ? search.section : undefined}
+      />
+    );
+  }
   notFound();
 }
 
-export default function Page(props: { params: Promise<{ path: string[] }> }) {
+export default function Page(props: RouteProps) {
   return (
     <SchoolRouteBoundary>
       <SchoolRouteContent {...props} />

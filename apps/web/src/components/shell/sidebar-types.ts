@@ -59,6 +59,7 @@ export interface AppSidebarProps {
   brandName: string;
   brandSubtitle?: string;
   brandIcon: AppSidebarIconName;
+  brandLogoUrl?: string | null;
   navItems: AppSidebarNavItem[];
   activeKey: string;
   user: {
