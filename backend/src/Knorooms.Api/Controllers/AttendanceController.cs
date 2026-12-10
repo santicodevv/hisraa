@@ -20,15 +20,42 @@ public sealed class AttendanceController(IAttendanceService attendanceService) :
         [FromQuery] Guid? academicYearId,
         [FromQuery] Guid? sectionId,
         [FromQuery] DateOnly? attendanceDate,
+        [FromQuery] Guid? teacherAssignmentId,
         CancellationToken cancellationToken)
     {
         var overview = await attendanceService.GetSectionAttendanceOverviewAsync(
             academicYearId,
             sectionId,
             attendanceDate,
+            teacherAssignmentId,
             cancellationToken);
 
-        return Ok(overview);
+        return overview.IsSuccess ? Ok(overview.Value) : this.ToProblemResult(overview.Error);
+    }
+
+    [HttpGet("courses")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAttendanceRead)]
+    [ProducesResponseType<IReadOnlyList<TeacherAttendanceCourseDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListMyCourses(
+        [FromQuery] DateOnly? attendanceDate,
+        CancellationToken cancellationToken)
+    {
+        var result = await attendanceService.ListMyCoursesAsync(attendanceDate, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpGet("summary")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAttendanceRead)]
+    [ProducesResponseType<CourseAttendanceSummaryDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSummary(
+        [FromQuery] Guid teacherAssignmentId,
+        [FromQuery] DateOnly startDate,
+        [FromQuery] DateOnly endDate,
+        CancellationToken cancellationToken)
+    {
+        var result = await attendanceService.GetCourseAttendanceSummaryAsync(
+            teacherAssignmentId, startDate, endDate, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 
     [HttpPost("batch")]
@@ -51,7 +78,8 @@ public sealed class AttendanceController(IAttendanceService attendanceService) :
                 request.AttendanceDate,
                 request.Entries
                     .Select(e => new AttendanceEntryInput(e.EnrollmentId, e.Status, e.JustificationNote))
-                    .ToList()),
+                    .ToList(),
+                request.TeacherAssignmentId),
             cancellationToken);
 
         return result.IsSuccess
