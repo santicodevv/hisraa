@@ -91,7 +91,13 @@ public sealed class TenantAndIdentityResolutionMiddleware(RequestDelegate next)
                 ?? email;
 
             DateTimeOffset? issuedAtUtc = null;
-            if (long.TryParse(httpContext.User.FindFirstValue("iat"), out var iatSeconds))
+            if (long.TryParse(httpContext.User.FindFirstValue("issued_at_ticks"),
+                    System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var issuedAtTicks)
+                && issuedAtTicks >= DateTimeOffset.MinValue.UtcTicks && issuedAtTicks <= DateTimeOffset.MaxValue.UtcTicks)
+            {
+                issuedAtUtc = new DateTimeOffset(issuedAtTicks, TimeSpan.Zero);
+            }
+            else if (long.TryParse(httpContext.User.FindFirstValue("iat"), out var iatSeconds))
             {
                 issuedAtUtc = DateTimeOffset.FromUnixTimeSeconds(iatSeconds);
             }
