@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using Knorooms.Modules.Common.Persistence;
 using Knorooms.Modules.Modules.Audit.Domain;
 using Knorooms.Modules.Modules.Authorization.Contracts;
@@ -61,6 +63,15 @@ internal sealed class TenantAuthorizationService(
                 .Select(p => p.PermissionCode)
                 .Where(PermissionCatalog.IsInstitutionScoped)
                 .ToHashSet(StringComparer.Ordinal);
+
+            if (roles.Any(r => r.Code == SystemRoleCatalog.Teacher) &&
+                await dbContext.Users.AnyAsync(u => u.Id == userId && u.IsActive, cancellationToken) &&
+                await dbContext.SectionTutorAssignments.AnyAsync(t => t.TutorMembershipId == membership.Id, cancellationToken))
+            {
+                permissions.Add(PermissionCatalog.InstitutionReportCardsReview);
+                permissions.Add(PermissionCatalog.InstitutionReportCardsRead);
+                permissions.Add(PermissionCatalog.InstitutionReportCardsPublish);
+            }
 
             var requiresMfa = roles.Any(r => MfaRequiredRoleCodes.Contains(r.Code));
 
@@ -144,11 +155,11 @@ internal sealed class TenantAuthorizationService(
             .Select(m =>
             {
                 users.TryGetValue(m.UserId, out var user);
-                var roleCodes = m.Roles
-                    .Select(mr => rolesById.TryGetValue(mr.RoleId, out var code) ? code : null)
-                    .Where(code => code is not null)
-                    .Cast<string>()
-                    .OrderBy(code => code, StringComparer.Ordinal)
+                var resolvedRoles = m.Roles
+                    .Select(mr => rolesById.TryGetValue(mr.RoleId, out var code) ? (mr.RoleId, Code: code) : ((Guid RoleId, string Code)?)null)
+                    .Where(item => item is not null)
+                    .Select(item => item!.Value)
+                    .OrderBy(item => item.Code, StringComparer.Ordinal)
                     .ToList();
 
                 return new MemberDto(
@@ -157,7 +168,8 @@ internal sealed class TenantAuthorizationService(
                     user?.DisplayName ?? "Usuario",
                     user?.Email ?? string.Empty,
                     m.Status.ToString(),
-                    roleCodes,
+                    resolvedRoles.Select(item => item.Code).ToList(),
+                    resolvedRoles.Select(item => item.RoleId).ToList(),
                     m.CreatedAtUtc);
             })
             .ToList();
@@ -178,14 +190,311 @@ internal sealed class TenantAuthorizationService(
             .OrderBy(r => r.Code)
             .ToListAsync(cancellationToken);
 
+        var memberCountsByRoleId = await dbContext.TenantMembershipRoles
+            .AsNoTracking()
+            .Where(mr => mr.TenantId == tenantId.Value)
+            .Join(
+                dbContext.TenantMemberships.AsNoTracking()
+                    .Where(m => m.TenantId == tenantId.Value && m.Status == MembershipStatus.Active),
+                mr => mr.MembershipId,
+                m => m.Id,
+                (mr, m) => new { mr.RoleId, MemberId = m.Id })
+            .GroupBy(x => x.RoleId)
+            .Select(g => new { RoleId = g.Key, Count = g.Select(x => x.MemberId).Distinct().Count() })
+            .ToDictionaryAsync(x => x.RoleId, x => x.Count, cancellationToken);
+
         return roles
             .Select(r => new RoleDto(
                 r.Id,
                 r.Code,
                 r.Name,
+                r.Description,
                 r.IsSystemRole,
-                r.Permissions.Select(p => p.PermissionCode).OrderBy(p => p, StringComparer.Ordinal).ToList()))
+                r.Permissions.Select(p => p.PermissionCode).OrderBy(p => p, StringComparer.Ordinal).ToList(),
+                memberCountsByRoleId.GetValueOrDefault(r.Id)))
             .ToList();
+    }
+
+    public async Task<Result<RoleDto>> CreateRoleAsync(
+        CreateRoleRequest request,
+        Guid actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = tenantContextAccessor.Current;
+        if (scope.TenantId is not Guid tenantId || scope.UserId != actorUserId)
+        {
+            return Result.Failure<RoleDto>(Error.Forbidden("Role.TenantRequired", "Se requiere una membresía activa en el colegio."));
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
+        var access = await ResolveUserAccessInCurrentTenantAsync(actorUserId, false, cancellationToken);
+        if (!access.Roles.Any(role => role.Code == SystemRoleCatalog.InstitutionAdmin) ||
+            !access.EffectivePermissions.Contains(PermissionCatalog.InstitutionRolesManage))
+        {
+            return Result.Failure<RoleDto>(Error.Forbidden("Role.AdminRequired", "Solo la administración institucional puede gestionar roles."));
+        }
+
+        var normalizedName = request.Name?.Trim() ?? string.Empty;
+        if (normalizedName.Length is < 2 or > 120)
+        {
+            return Result.Failure<RoleDto>(Error.Validation("Role.InvalidName", "El nombre del rol debe tener entre 2 y 120 caracteres."));
+        }
+
+        var normalizedDescription = request.Description?.Trim() ?? string.Empty;
+        if (normalizedDescription.Length > 500)
+        {
+            return Result.Failure<RoleDto>(Error.Validation("Role.InvalidDescription", "La descripción del rol no puede exceder los 500 caracteres."));
+        }
+
+        var permissions = request.Permissions ?? [];
+        if (permissions.Any(code => code is null || !PermissionCatalog.IsInstitutionScoped(code)))
+        {
+            return Result.Failure<RoleDto>(Error.Validation("Role.InvalidPermission", "Seleccione únicamente permisos institucionales del catálogo."));
+        }
+
+        var requested = permissions.ToHashSet(StringComparer.Ordinal);
+        if (requested.Any(code => !access.EffectivePermissions.Contains(code)))
+        {
+            return Result.Failure<RoleDto>(Error.Forbidden("Role.PermissionDenied", "No puede delegar permisos que no tiene."));
+        }
+
+        var existingNames = await dbContext.InstitutionRoles
+            .AsNoTracking()
+            .Where(x => x.TenantId == tenantId)
+            .Select(x => x.Name)
+            .ToListAsync(cancellationToken);
+        if (existingNames.Any(name => string.Equals(name, normalizedName, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Result.Failure<RoleDto>(Error.Conflict("Role.DuplicateName", "Ya existe un rol con este nombre en el colegio."));
+        }
+
+        var code = $"custom-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6))}";
+        var creation = InstitutionRole.Create(
+            tenantId,
+            code,
+            normalizedName,
+            normalizedDescription,
+            isSystemRole: false,
+            requested);
+
+        if (creation.IsFailure)
+        {
+            return Result.Failure<RoleDto>(creation.Error);
+        }
+
+        var role = creation.Value;
+        dbContext.InstitutionRoles.Add(role);
+        dbContext.AuditLogs.Add(AuditLogEntry.Create(
+            tenantId,
+            actorUserId,
+            scope.AccessType.ToString(),
+            scope.SupportAccessGrantId,
+            "institution.role.created",
+            nameof(InstitutionRole),
+            role.Id.ToString(),
+            "Se creó un rol personalizado.",
+            new Dictionary<string, string?>
+            {
+                ["roleCode"] = role.Code,
+                ["permissionsCount"] = requested.Count.ToString(CultureInfo.InvariantCulture)
+            }));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return Result.Success(new RoleDto(
+            role.Id,
+            role.Code,
+            role.Name,
+            role.Description,
+            role.IsSystemRole,
+            requested.Order(StringComparer.Ordinal).ToList(),
+            MemberCount: 0));
+    }
+
+    public async Task<Result> UpdateRoleAsync(
+        Guid roleId,
+        UpdateRoleRequest request,
+        Guid actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = tenantContextAccessor.Current;
+        if (scope.TenantId is not Guid tenantId || scope.UserId != actorUserId)
+        {
+            return Result.Failure(Error.Forbidden("Role.TenantRequired", "Se requiere una membresía activa en el colegio."));
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
+        var access = await ResolveUserAccessInCurrentTenantAsync(actorUserId, false, cancellationToken);
+        if (!access.Roles.Any(role => role.Code == SystemRoleCatalog.InstitutionAdmin) ||
+            !access.EffectivePermissions.Contains(PermissionCatalog.InstitutionRolesManage))
+        {
+            return Result.Failure(Error.Forbidden("Role.AdminRequired", "Solo la administración institucional puede gestionar roles."));
+        }
+
+        var role = await dbContext.InstitutionRoles
+            .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == roleId, cancellationToken);
+        if (role is null)
+        {
+            return Result.Failure(Error.NotFound("Role.NotFound", "El rol no existe en este colegio."));
+        }
+
+        if (role.IsSystemRole)
+        {
+            return Result.Failure(Error.Conflict("Role.SystemRoleLocked", "No se pueden modificar el nombre ni la descripción de un rol predefinido del sistema."));
+        }
+
+        var normalizedName = request.Name?.Trim() ?? string.Empty;
+        if (normalizedName.Length is < 2 or > 120)
+        {
+            return Result.Failure(Error.Validation("Role.InvalidName", "El nombre del rol debe tener entre 2 y 120 caracteres."));
+        }
+
+        var otherRoleNames = await dbContext.InstitutionRoles
+            .AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.Id != roleId)
+            .Select(x => x.Name)
+            .ToListAsync(cancellationToken);
+        if (otherRoleNames.Any(name => string.Equals(name, normalizedName, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Result.Failure(Error.Conflict("Role.DuplicateName", "Ya existe un rol con este nombre en el colegio."));
+        }
+
+        var updateResult = role.UpdateDetails(request.Name ?? string.Empty, request.Description);
+        if (updateResult.IsFailure)
+        {
+            return updateResult;
+        }
+
+        dbContext.AuditLogs.Add(AuditLogEntry.Create(
+            tenantId,
+            actorUserId,
+            scope.AccessType.ToString(),
+            scope.SupportAccessGrantId,
+            "institution.role.updated",
+            nameof(InstitutionRole),
+            role.Id.ToString(),
+            "Se actualizó un rol personalizado.",
+            new Dictionary<string, string?>
+            {
+                ["roleCode"] = role.Code
+            }));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result> DeleteRoleAsync(
+        Guid roleId,
+        Guid actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = tenantContextAccessor.Current;
+        if (scope.TenantId is not Guid tenantId || scope.UserId != actorUserId)
+        {
+            return Result.Failure(Error.Forbidden("Role.TenantRequired", "Se requiere una membresía activa en el colegio."));
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
+        var access = await ResolveUserAccessInCurrentTenantAsync(actorUserId, false, cancellationToken);
+        if (!access.Roles.Any(role => role.Code == SystemRoleCatalog.InstitutionAdmin) ||
+            !access.EffectivePermissions.Contains(PermissionCatalog.InstitutionRolesManage))
+        {
+            return Result.Failure(Error.Forbidden("Role.AdminRequired", "Solo la administración institucional puede gestionar roles."));
+        }
+
+        var role = await dbContext.InstitutionRoles
+            .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == roleId, cancellationToken);
+        if (role is null)
+        {
+            return Result.Failure(Error.NotFound("Role.NotFound", "El rol no existe en este colegio."));
+        }
+
+        if (role.IsSystemRole)
+        {
+            return Result.Failure(Error.Conflict("Role.SystemRoleLocked", "No se puede eliminar un rol predefinido del sistema."));
+        }
+
+        var activeMemberCount = await dbContext.TenantMembershipRoles
+            .AsNoTracking()
+            .Where(mr => mr.TenantId == tenantId && mr.RoleId == roleId)
+            .Join(
+                dbContext.TenantMemberships.AsNoTracking()
+                    .Where(m => m.TenantId == tenantId && m.Status == MembershipStatus.Active),
+                mr => mr.MembershipId,
+                m => m.Id,
+                (mr, m) => m.Id)
+            .Distinct()
+            .CountAsync(cancellationToken);
+
+        if (activeMemberCount > 0)
+        {
+            return Result.Failure(Error.Conflict(
+                "Role.InUse",
+                $"Este rol lo tienen {activeMemberCount} personas. Asígnales otro rol antes de eliminarlo."));
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var hasPendingInvitations = await dbContext.InstitutionStaffInvitationRoles
+            .AsNoTracking()
+            .Where(ir => ir.TenantId == tenantId && ir.RoleId == roleId)
+            .Join(
+                dbContext.InstitutionStaffInvitations.AsNoTracking()
+                    .Where(inv =>
+                        inv.TenantId == tenantId &&
+                        inv.AcceptedAtUtc == null &&
+                        inv.RevokedAtUtc == null &&
+                        inv.ExpiresAtUtc > now),
+                ir => ir.InvitationId,
+                inv => inv.Id,
+                (ir, inv) => inv.Id)
+            .AnyAsync(cancellationToken);
+
+        if (hasPendingInvitations)
+        {
+            return Result.Failure(Error.Conflict(
+                "Role.InUseByInvitation",
+                "Este rol está referenciado por invitaciones de personal pendientes. Revoca esas invitaciones antes de eliminarlo."));
+        }
+
+        var historicalMembershipRoles = await dbContext.TenantMembershipRoles
+            .Where(mr => mr.TenantId == tenantId && mr.RoleId == roleId)
+            .ToListAsync(cancellationToken);
+        if (historicalMembershipRoles.Count > 0)
+        {
+            dbContext.TenantMembershipRoles.RemoveRange(historicalMembershipRoles);
+        }
+
+        var historicalInvitationRoles = await dbContext.InstitutionStaffInvitationRoles
+            .Where(ir => ir.TenantId == tenantId && ir.RoleId == roleId)
+            .ToListAsync(cancellationToken);
+        if (historicalInvitationRoles.Count > 0)
+        {
+            dbContext.InstitutionStaffInvitationRoles.RemoveRange(historicalInvitationRoles);
+        }
+
+        dbContext.InstitutionRoles.Remove(role);
+        dbContext.AuditLogs.Add(AuditLogEntry.Create(
+            tenantId,
+            actorUserId,
+            scope.AccessType.ToString(),
+            scope.SupportAccessGrantId,
+            "institution.role.deleted",
+            nameof(InstitutionRole),
+            role.Id.ToString(),
+            "Se eliminó un rol personalizado.",
+            new Dictionary<string, string?>
+            {
+                ["roleCode"] = role.Code
+            }));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Result.Success();
     }
 
     public async Task<Result> UpdateRolePermissionsAsync(
@@ -258,6 +567,140 @@ internal sealed class TenantAuthorizationService(
         return Result.Success();
     }
 
+    public async Task<Result> UpdateMemberRolesAsync(
+        Guid membershipId,
+        IReadOnlyList<Guid> roleIds,
+        Guid actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = tenantContextAccessor.Current;
+        if (scope.TenantId is not Guid tenantId || scope.UserId != actorUserId)
+        {
+            return Result.Failure(Error.Forbidden("Membership.TenantRequired", "Se requiere una membresía activa en el colegio."));
+        }
+
+        var distinctRoleIds = roleIds?.Where(id => id != Guid.Empty).Distinct().ToArray() ?? [];
+        if (distinctRoleIds.Length == 0)
+        {
+            return Result.Failure(Error.Validation("Membership.EmptyRoles", "Debe seleccionar al menos un rol institucional."));
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
+
+        var membership = await dbContext.TenantMemberships
+            .Include(m => m.Roles)
+            .SingleOrDefaultAsync(m => m.TenantId == tenantId && m.Id == membershipId, cancellationToken);
+        if (membership is null)
+        {
+            return Result.Failure(Error.NotFound("Membership.NotFound", "La membresía solicitada no existe en esta institución."));
+        }
+
+        if (membership.Status != MembershipStatus.Active)
+        {
+            return Result.Failure(Error.Conflict("Membership.NotActive", "Solo se pueden modificar los roles de una membresía activa."));
+        }
+
+        var roles = await dbContext.InstitutionRoles
+            .Include(r => r.Permissions)
+            .Where(r => r.TenantId == tenantId && distinctRoleIds.Contains(r.Id))
+            .ToListAsync(cancellationToken);
+
+        if (roles.Count != distinctRoleIds.Length)
+        {
+            return Result.Failure(Error.NotFound("Role.NotFound", "Uno o más roles seleccionados no existen en este colegio."));
+        }
+
+        if (roles.Any(r => r.Code == SystemRoleCatalog.Guardian))
+        {
+            return Result.Failure(Error.Conflict("Membership.GuardianRoleNotAssignable", "El rol de responsable familiar no puede asignarse desde la gestión de personal."));
+        }
+
+        var access = await ResolveUserAccessInCurrentTenantAsync(
+            actorUserId,
+            scope.AccessType == TenantAccessType.Support,
+            cancellationToken);
+
+        var actorIsAdmin = access.Roles.Any(r => r.Code == SystemRoleCatalog.InstitutionAdmin);
+        if (!actorIsAdmin)
+        {
+            var requestedPermissions = roles
+                .SelectMany(r => r.Permissions)
+                .Select(p => p.PermissionCode);
+
+            if (requestedPermissions.Any(code => !access.EffectivePermissions.Contains(code)))
+            {
+                return Result.Failure(Error.Forbidden(
+                    "Membership.PermissionEscalationDenied",
+                    "No puede asignar roles con permisos que usted no posee."));
+            }
+        }
+
+        var adminRoleId = await dbContext.InstitutionRoles
+            .AsNoTracking()
+            .Where(r => r.TenantId == tenantId && r.Code == SystemRoleCatalog.InstitutionAdmin)
+            .Select(r => (Guid?)r.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        var previousRoleIds = membership.Roles.Select(r => r.RoleId).ToHashSet();
+        var nextRoleIds = distinctRoleIds.ToHashSet();
+
+        var hadAdmin = adminRoleId.HasValue && previousRoleIds.Contains(adminRoleId.Value);
+        var willHaveAdmin = adminRoleId.HasValue && nextRoleIds.Contains(adminRoleId.Value);
+
+        if (hadAdmin && !willHaveAdmin)
+        {
+            if (membership.UserId == actorUserId)
+            {
+                return Result.Failure(Error.Conflict(
+                    "Membership.CannotRemoveOwnAdmin",
+                    "No puede quitarse a sí mismo el rol de administrador institucional."));
+            }
+
+            var otherActiveAdminExists = await dbContext.TenantMemberships
+                .AsNoTracking()
+                .Where(m => m.TenantId == tenantId && m.Status == MembershipStatus.Active && m.Id != membership.Id)
+                .AnyAsync(m => m.Roles.Any(mr => mr.RoleId == adminRoleId!.Value), cancellationToken);
+
+            if (!otherActiveAdminExists)
+            {
+                return Result.Failure(Error.Conflict(
+                    "Membership.LastAdmin",
+                    "Debe quedar al menos un administrador institucional activo en el colegio."));
+            }
+        }
+
+        if (previousRoleIds.SetEquals(nextRoleIds))
+        {
+            return Result.Success();
+        }
+
+        var replaceResult = membership.ReplaceRoles(roles);
+        if (replaceResult.IsFailure)
+        {
+            return replaceResult;
+        }
+
+        dbContext.AuditLogs.Add(AuditLogEntry.Create(
+            tenantId: tenantId,
+            actorUserId: actorUserId,
+            actorAccessType: scope.AccessType.ToString(),
+            supportAccessGrantId: scope.SupportAccessGrantId,
+            action: "institution.membership.roles.updated",
+            resourceType: nameof(TenantMembership),
+            resourceId: membership.Id.ToString(),
+            summary: "Se actualizaron los roles de la membresía.",
+            metadata: new Dictionary<string, string?>
+            {
+                ["addedRoleIds"] = string.Join(", ", nextRoleIds.Except(previousRoleIds).Order()),
+                ["removedRoleIds"] = string.Join(", ", previousRoleIds.Except(nextRoleIds).Order())
+            }));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Result.Success();
+    }
+
     public async Task<Result> RevokeMemberAsync(
         Guid membershipId,
         Guid actorUserId,
@@ -269,6 +712,8 @@ internal sealed class TenantAuthorizationService(
             return Result.Failure(Error.Forbidden("Tenant.NotResolved", "No hay un contexto institucional activo."));
         }
 
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(scope.TenantId.Value, cancellationToken);
         var membership = await dbContext.TenantMemberships
             .FirstOrDefaultAsync(
                 m => m.TenantId == scope.TenantId.Value && m.Id == membershipId,
@@ -301,6 +746,7 @@ internal sealed class TenantAuthorizationService(
             summary: $"Membresía {membership.Id} del usuario {membership.UserId} revocada."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Result.Success();
     }
 

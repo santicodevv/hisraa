@@ -22,7 +22,6 @@ export function usePlatformDashboard(
         toast.success("Dashboard actualizado.");
       } else {
         setProblem(result.problem);
-        toast.error("No se pudo actualizar el dashboard.");
       }
     } finally {
       setBusy(false);

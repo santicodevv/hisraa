@@ -1,6 +1,6 @@
 "use client";
 
-import { FeedbackBanner } from "@/components/shared/feedback-banner";
+import { ProblemAlert } from "@/components/api/problem-alert";
 import { SupportGrantsTable } from "@/features/school/components/support-grants-table";
 import { useSupportAccessGrants } from "@/features/school/hooks/use-support-access-grants";
 import type { ProblemDetails, SupportAccessGrantDto } from "@/lib/api/types";
@@ -18,27 +18,16 @@ export function SupportAccessManager({
   csrfToken,
   canManageSupportAccess,
 }: SupportAccessManagerProps) {
-  const {
-    grants,
-    problem,
-    successMessage,
-    busyGrantId,
-    refreshing,
-    refreshGrants,
-    handleGrantAction,
-  } = useSupportAccessGrants({
-    initialGrants,
-    initialProblem,
-    csrfToken,
-  });
+  const { grants, problem, busyGrantId, refreshing, refreshGrants, handleGrantAction } =
+    useSupportAccessGrants({
+      initialGrants,
+      initialProblem,
+      csrfToken,
+    });
 
   return (
     <div className="space-y-6">
-      <FeedbackBanner
-        successTitle="Control de acceso actualizado"
-        successMessage={successMessage}
-        problem={problem}
-      />
+      {problem && <ProblemAlert problem={problem} />}
 
       <SupportGrantsTable
         grants={grants}

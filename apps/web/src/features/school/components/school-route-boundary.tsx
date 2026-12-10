@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { RouteLoading } from "@/components/shared/route-loading";
+import { SchoolHomeLoading } from "./home/school-home-loading";
 export function SchoolRouteBoundary({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<RouteLoading />}>{children}</Suspense>;
+  return <Suspense fallback={<SchoolHomeLoading />}>{children}</Suspense>;
 }

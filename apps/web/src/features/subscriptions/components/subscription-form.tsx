@@ -1,7 +1,8 @@
 "use client";
-import type { UseFormReturn } from "react-hook-form";
+import { Controller, type UseFormReturn } from "react-hook-form";
 import { SectionCard } from "@/components/shared/section-card";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
 import type {
   PlanVersion,
@@ -61,11 +62,34 @@ export function SubscriptionForm({
               ["endsAtUtc", "Fin exclusivo (hora local)"],
             ] as const
           ).map(([key, label]) => (
-            <label key={key} className="text-sm">
-              {label}
-              <Input type="datetime-local" {...form.register(key)} />
-              <span className="text-red-600">{form.formState.errors[key]?.message}</span>
-            </label>
+            <div key={key} className="space-y-1 text-sm">
+              <label htmlFor={`subscription-${key}`}>{label}</label>
+              <Controller
+                name={key}
+                control={form.control}
+                render={({ field }) => (
+                  <DatePicker
+                    id={`subscription-${key}`}
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    type="datetime-local"
+                    aria-label={label}
+                    required
+                    disabled={busy}
+                    aria-invalid={!!form.formState.errors[key]}
+                    aria-describedby={
+                      form.formState.errors[key] ? `subscription-${key}-error` : undefined
+                    }
+                  />
+                )}
+              />
+              <span id={`subscription-${key}-error`} className="text-red-600">
+                {form.formState.errors[key]?.message}
+              </span>
+            </div>
           ))}
           <label className="text-sm md:col-span-2">
             Motivo del cambio

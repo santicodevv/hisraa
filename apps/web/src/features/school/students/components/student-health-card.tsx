@@ -1,0 +1,212 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ProblemAlert } from "@/components/api/problem-alert";
+import { SchoolSidePanel } from "../../components/school-side-panel";
+import { SchoolFormField } from "../../components/school-form-field";
+import { BLOOD_TYPE_OPTIONS } from "../schemas/students-schemas";
+import type { StudentHealthState } from "../hooks/use-student-health";
+import styles from "./students.module.css";
+
+export function StudentHealthCard({ state: h }: { state: StudentHealthState }) {
+  const p = h.profile;
+  const items = [
+    ["Tipo de sangre", p?.bloodType || "No registrado"],
+    [
+      "ARS / Seguro médico",
+      p?.insuranceProvider
+        ? p.insurancePolicyNumber
+          ? `${p.insuranceProvider} · Póliza ${p.insurancePolicyNumber}`
+          : p.insuranceProvider
+        : "No registrado",
+    ],
+    ["Alergias", p?.allergies || "Ninguna registrada"],
+    ["Condiciones médicas", p?.medicalConditions || "Ninguna registrada"],
+    [
+      "Necesidades educativas especiales (NEAE)",
+      p?.specialEducationalNeeds || "Ninguna registrada",
+    ],
+    [
+      "Contacto de emergencia",
+      p?.emergencyContactName
+        ? [
+            p.emergencyContactName,
+            p.emergencyContactRelationship && `(${p.emergencyContactRelationship})`,
+            p.emergencyContactPhone,
+          ]
+            .filter(Boolean)
+            .join(" ")
+        : "No registrado",
+    ],
+  ];
+
+  return (
+    <>
+      <section className={styles.summary} aria-label="Salud y emergencia">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-school-card">Salud y emergencia</h2>
+            <p className="text-school-small text-school-secondary mt-0.5">
+              Información médica básica, ARS y contacto prioritario ante emergencias.
+            </p>
+          </div>
+          {h.canManage && (
+            <Button variant="outline" size="sm" disabled={h.isPending} onClick={h.openPanel}>
+              Editar salud y emergencia
+            </Button>
+          )}
+        </div>
+        {h.problem && <ProblemAlert problem={h.problem} />}
+        {h.loading ? (
+          <p className="text-school-small text-school-secondary">Cargando perfil de salud…</p>
+        ) : (
+          <dl>
+            {items.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+      {h.panelOpen && <StudentHealthPanel state={h} />}
+    </>
+  );
+}
+
+function StudentHealthPanel({ state: h }: { state: StudentHealthState }) {
+  const errors = h.form.formState.errors;
+  return (
+    <SchoolSidePanel
+      title="Salud y emergencia"
+      subtitle="Ficha médica y contacto de emergencia"
+      busy={h.isPending}
+      onClose={h.closePanel}
+      onExitAnimationReady={h.registerPanelExit}
+      onSubmit={h.submit}
+      submitLabel="Guardar salud"
+    >
+      <div className="grid grid-cols-2 gap-4">
+        <SchoolFormField
+          id="health-bloodType"
+          label="Tipo de sangre"
+          error={errors.bloodType?.message}
+        >
+          <select
+            id="health-bloodType"
+            className="border-school-border bg-school-surface text-school-ink h-10 w-full rounded-md border px-3 text-sm"
+            disabled={h.isPending}
+            {...h.form.register("bloodType")}
+          >
+            <option value="">Sin especificar</option>
+            {BLOOD_TYPE_OPTIONS.map((blood) => (
+              <option key={blood} value={blood}>
+                {blood}
+              </option>
+            ))}
+          </select>
+        </SchoolFormField>
+        <SchoolFormField
+          id="health-insuranceProvider"
+          label="ARS / Seguro médico"
+          error={errors.insuranceProvider?.message}
+        >
+          <Input
+            id="health-insuranceProvider"
+            placeholder="ARS Humano, SeNaSa…"
+            disabled={h.isPending}
+            {...h.form.register("insuranceProvider")}
+          />
+        </SchoolFormField>
+      </div>
+      <SchoolFormField
+        id="health-insurancePolicyNumber"
+        label="Número de póliza / afiliado"
+        error={errors.insurancePolicyNumber?.message}
+      >
+        <Input
+          id="health-insurancePolicyNumber"
+          placeholder="Número de póliza o NSS"
+          disabled={h.isPending}
+          {...h.form.register("insurancePolicyNumber")}
+        />
+      </SchoolFormField>
+      <SchoolFormField id="health-allergies" label="Alergias" error={errors.allergies?.message}>
+        <Input
+          id="health-allergies"
+          placeholder="Alimentos, medicamentos, látex…"
+          disabled={h.isPending}
+          {...h.form.register("allergies")}
+        />
+      </SchoolFormField>
+      <SchoolFormField
+        id="health-medicalConditions"
+        label="Condiciones médicas"
+        error={errors.medicalConditions?.message}
+      >
+        <Input
+          id="health-medicalConditions"
+          placeholder="Asma, diabetes, medicación habitual…"
+          disabled={h.isPending}
+          {...h.form.register("medicalConditions")}
+        />
+      </SchoolFormField>
+      <SchoolFormField
+        id="health-specialEducationalNeeds"
+        label="Necesidades educativas especiales (NEAE)"
+        error={errors.specialEducationalNeeds?.message}
+      >
+        <Input
+          id="health-specialEducationalNeeds"
+          placeholder="Apoyos pedagógicos o adaptaciones"
+          disabled={h.isPending}
+          {...h.form.register("specialEducationalNeeds")}
+        />
+      </SchoolFormField>
+      <fieldset className="border-school-border space-y-4 border-t pt-4">
+        <legend className="text-school-label text-school-secondary font-semibold">
+          Contacto de emergencia
+        </legend>
+        <SchoolFormField
+          id="health-emergencyContactName"
+          label="Nombre completo"
+          error={errors.emergencyContactName?.message}
+        >
+          <Input
+            id="health-emergencyContactName"
+            placeholder="Nombre y apellidos"
+            disabled={h.isPending}
+            {...h.form.register("emergencyContactName")}
+          />
+        </SchoolFormField>
+        <div className="grid grid-cols-2 gap-4">
+          <SchoolFormField
+            id="health-emergencyContactRelationship"
+            label="Parentesco"
+            error={errors.emergencyContactRelationship?.message}
+          >
+            <Input
+              id="health-emergencyContactRelationship"
+              placeholder="Madre, Tía, Pediatra…"
+              disabled={h.isPending}
+              {...h.form.register("emergencyContactRelationship")}
+            />
+          </SchoolFormField>
+          <SchoolFormField
+            id="health-emergencyContactPhone"
+            label="Teléfono"
+            error={errors.emergencyContactPhone?.message}
+          >
+            <Input
+              id="health-emergencyContactPhone"
+              type="tel"
+              placeholder="809-555-0000"
+              disabled={h.isPending}
+              {...h.form.register("emergencyContactPhone")}
+            />
+          </SchoolFormField>
+        </div>
+      </fieldset>
+    </SchoolSidePanel>
+  );
+}

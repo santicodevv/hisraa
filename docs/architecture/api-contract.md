@@ -33,6 +33,26 @@ Contrato de los endpoints fundacionales. La API es **interna**: solo la consume 
 
 ## Identidad
 
+### Recuperación y cambio de contraseña
+
+| Ruta | Autenticación | Entrada | Resultado |
+| --- | --- | --- | --- |
+| `POST /api/auth/password/forgot` | Anónima | `{ email }` | `202` con respuesta genérica, exista o no una cuenta activa con credencial local. |
+| `POST /api/auth/password/reset` | Anónima; exige enlace válido | `{ token, newPassword }` | `204`; `400` si el enlace venció, fue usado o es inválido. |
+| `POST /api/auth/password/change` | Usuario autenticado; solo su propia cuenta | `{ currentPassword, newPassword }` | `204`; exige verificar la contraseña actual. |
+
+La contraseña nueva admite entre 12 y 128 caracteres, con mayúsculas, minúsculas y números. No se acepta un identificador de usuario o colegio para seleccionar la cuenta que se modifica. El cambio es global para esa cuenta y no modifica sus membresías ni permisos.
+
+El enlace de recuperación vence en 30 minutos y se consume una sola vez, mediante una transacción que serializa los cambios por cuenta. Otra solicitud, fuera del intervalo mínimo de un minuto, invalida los enlaces anteriores. Solo se persiste el hash SHA-256 del código; el Outbox conserva el identificador de recuperación, sin contraseña ni código. La entrega usa el proveedor de correo configurado para invitaciones y el dominio base configurado en servidor. Si el correo o la firma no están configurados, el servicio informa indisponibilidad para cualquier correo, sin consultar su existencia.
+
+El BFF expone las mismas rutas relativas y valida `Origin`; el cambio autenticado exige además sesión del mismo host y `X-CSRF-Token`. Desde el login del colegio o de administración, «Olvidé mi contraseña» abre el formulario y la confirmación en el mismo panel, sin navegación ni cambio de URL; conserva el correo al volver al inicio de sesión. Las rutas `/forgot-password`, `/reset-password` y `/change-password` permanecen disponibles. El código llega en el fragmento `#token=...` del enlace y se retira de la barra al cargar el formulario; no se incluye en query strings ni se entrega un JWT al navegador.
+
+Las tres acciones responden `429` con ProblemDetails al superar 20 solicitudes por minuto por host validado, acción e IP remota de la API. Los usuarios detrás del mismo BFF comparten la IP dentro de ese ámbito; el límite por IP real en el borde sigue siendo un requisito operativo. La contraseña actual admite hasta 256 caracteres para conservar compatibilidad con credenciales anteriores.
+
+Restablecer o cambiar la contraseña revoca los refresh tokens y los JWT anteriores de la cuenta. El cambio autenticado elimina además las sesiones Redis del usuario. Después se requiere iniciar sesión nuevamente. Los JWT nuevos incluyen `issued_at_ticks` firmado para distinguir emisiones anteriores y posteriores a la revocación dentro del mismo segundo; se conserva `iat` para compatibilidad.
+
+Esta entrega no implementa TOTP ni cambia la exigencia configurable de MFA.
+
 ### `GET /api/me` (autenticado, cualquier host)
 
 ```json
@@ -83,17 +103,28 @@ El usuario indicado en `administrators` debe haber iniciado sesión al menos una
 | Método y ruta | Permiso | Respuesta |
 | --- | --- | --- |
 | `GET /api/tenant/members` | `institution.members.read` | `MemberDto[]` |
+| `PUT /api/tenant/members/{membershipId}/roles` | `institution.members.manage` | Body `{ "roleIds": ["uuid"] }` → 204 |
 | `POST /api/tenant/members/{membershipId}/revoke` | `institution.members.manage` | 204 |
 | `GET /api/tenant/roles` | `institution.roles.read` | `RoleDto[]` |
+| `GET /api/tenant/roles/permissions` | `institution.roles.manage` | `[{ "code", "name", "description", "module" }]` |
+| `POST /api/tenant/roles` | `institution.roles.manage` | Body `{ "name", "description", "permissions" }` → 201 `RoleDto` |
+| `PUT /api/tenant/roles/{roleId}` | `institution.roles.manage` | Body `{ "name", "description" }` → 204 |
+| `PUT /api/tenant/roles/{roleId}/permissions` | `institution.roles.manage` | Body `{ "permissions": ["..."] }` → 204 |
+| `DELETE /api/tenant/roles/{roleId}` | `institution.roles.manage` | 204 |
+| `GET /api/tenant/settings/profile` | `institution.context.read` | `TenantSettingsProfileDto` |
+| `PUT /api/tenant/settings/profile` | `institution.settings.manage` | Body `{ "name", "contactEmail", "phone", "address", "version" }` → 200 `TenantSettingsProfileDto` |
 | `GET /api/tenant/support-access` | `institution.support-access.read` | `SupportAccessGrantDto[]` |
 | `POST /api/tenant/support-access/{id}/approve` | `institution.support-access.manage` | 204 |
 | `POST /api/tenant/support-access/{id}/reject` | `institution.support-access.manage` | 204 |
 | `POST /api/tenant/support-access/{id}/revoke` | `institution.support-access.manage` | 204 |
 | `GET /api/tenant/audit-logs?limit=50` | `institution.audit.read` | `AuditLogEntryDto[]` |
 
-- `MemberDto`: `{ "membershipId", "userId", "displayName", "email", "status": "Active" | "Revoked", "roles": ["InstitutionAdmin"], "createdAt" }`.
-- `RoleDto`: `{ "id", "code", "name", "isSystem", "permissions": ["..."] }`.
+- `MemberDto`: `{ "membershipId", "userId", "displayName", "email", "status": "Active" | "Revoked", "roles": ["InstitutionAdmin"], "roleIds": ["uuid"], "createdAt" }`.
+- `RoleDto`: `{ "id", "code", "name", "description", "isSystem", "permissions": ["..."], "memberCount": 0 }`.
+- `TenantSettingsProfileDto`: `{ "name", "slug", "contactEmail", "phone", "address", "version" }`.
 - `SupportAccessGrantDto`: `{ "id", "tenantId", "requestedByUserId", "reason", "permissions": [], "durationMinutes", "status": "Requested" | "Approved" | "Rejected" | "Revoked", "requestedAt", "approvedAt", "expiresAt", "revokedAt" }`.
+
+La gestión de roles personalizados (`POST/PUT/DELETE /api/tenant/roles`) exige `InstitutionAdmin` y `institution.roles.manage`, genera códigos `custom-<12 hex>` en el servidor, bloquea la edición/eliminación de roles de sistema (`409 Role.SystemRoleLocked`) y la eliminación de roles en uso por membresías activas (`409 Role.InUse`) o invitaciones pendientes (`409 Role.InUseByInvitation`). El reemplazo de roles de miembros (`PUT /api/tenant/members/{membershipId}/roles`) exige membresía activa, bloquea `Guardian`, impide quitarse el propio `InstitutionAdmin` (`409 Membership.CannotRemoveOwnAdmin`), exige conservar al menos un administrador activo (`409 Membership.LastAdmin`) e impide que actores no administradores deleguen permisos que no poseen (`403`). La edición de datos del colegio desde el portal (`PUT /api/tenant/settings/profile`) exige `institution.settings.manage`, opera estrictamente sobre el `TenantId` resuelto por subdominio, aplica concurrencia optimista por `version` (`409 Institution.Modified`) y no permite alterar `slug`, estado ni datos de onboarding o comerciales.
 
 ## Estructura Académica Institucional (host `{slug}.*`, `/api/tenant/academic/*`)
 
@@ -113,6 +144,12 @@ El usuario indicado en `administrators` debe haber iniciado sesión al menos una
 | `GET /api/tenant/academic/teacher-assignments` | `institution.academic.read` | — | `TeacherAssignmentDto[]` |
 | `POST /api/tenant/academic/teacher-assignments` | `institution.academic.manage` | `{ "sectionId", "subjectId", "teacherMembershipId", "weeklyHours" }` | 201 `TeacherAssignmentDto` |
 
+Solo puede haber un año escolar abierto por colegio. Crear o reabrir otro requiere cerrar primero el abierto, aunque las fechas no se solapen. Si existe otro abierto, ambos endpoints responden `409 application/problem+json` con `title: AcademicYear.OpenYearExists` y un mensaje que identifica el año que debe cerrarse. Las operaciones de creación, cierre y reapertura se serializan por colegio dentro de una transacción, reutilizando el bloqueo de escrituras institucionales, para proteger también las solicitudes concurrentes. El cierre es explícito; la fecha de fin no cierra automáticamente el año. Los registros históricos existentes se conservan.
+
+La asignación de carga docente exige una membresía activa del colegio con el rol institucional `Teacher` y una cuenta de usuario activa. Un miembro con varios roles es elegible si incluye `Teacher`; ser administrador por sí solo no habilita la asignación. El backend responde `400 application/problem+json` con `title: TeacherAssignment.NotTeacher` para miembros sin ese rol y `title: TeacherAssignment.InactiveOrMissingMember` para una membresía inexistente, ajena o inactiva, o una cuenta desactivada.
+
+Crear un grado equivalente en el mismo nivel educativo del colegio responde `409 application/problem+json` con `title: GradeLevel.DuplicateGrade`: se compara el número oficial o el nombre normalizado (mayúsculas y espacios). Un código de grado repetido conserva `GradeLevel.DuplicateCode`. Crear una sección con el mismo código y año escolar en grados equivalentes responde `409` con `title: Section.DuplicateCode`, aunque los grados históricos tengan identificadores distintos. La tanda no permite repetir esa sección. Ambas creaciones se serializan por colegio dentro de una transacción para impedir duplicados concurrentes. El portal presenta el mensaje del conflicto en el toaster y conserva el formulario para corregirlo.
+
 ## Expedientes Estudiantiles y Tutores (host `{slug}.*`, `/api/tenant/students/*`)
 
 | Método y ruta | Permiso | Cuerpo | Respuesta |
@@ -125,6 +162,28 @@ El usuario indicado en `administrators` debe haber iniciado sesión al menos una
 | `GET /api/tenant/students/guardians` | `institution.students.read` | — | `GuardianDto[]` |
 | `POST /api/tenant/students/guardians` | `institution.students.manage` | `{ "fullName", "email", "phoneNumber" }` | 201 `GuardianDto` |
 | `POST /api/tenant/students/{studentId}/guardians` | `institution.students.manage` | `{ "guardianId", "relationshipType", "hasAcademicAccess", "hasFinancialResponsibility", "hasPickupAuthorization" }` | 201 `StudentGuardianSummaryDto` |
+| `DELETE /api/tenant/students/{studentId}/guardians/{guardianId}` | `institution.students.manage` | — | 204 |
+
+La desvinculación elimina únicamente la relación entre el estudiante y el responsable del colegio activo, incluidos los indicadores de acceso y responsabilidad de esa relación. Conserva el registro del responsable, su cuenta y sus vínculos con otros estudiantes; permite volver a vincularlo. Un vínculo inexistente, ya desvinculado o ajeno al colegio devuelve 404 (`StudentGuardian.NotFound`). La eliminación y la auditoría `student.guardian_unlinked` se guardan juntas; la auditoría identifica el vínculo, el estudiante y el responsable mediante sus IDs, sin copiar nombres ni correos. Esta operación no implementa un portal familiar ni modifica membresías o roles institucionales.
+
+## Identidad documental de responsables (host `{slug}.*`)
+
+Base: `/api/tenant/students/guardians/{guardianId}/identity-document`. Registrar un responsable no exige archivos. Los documentos pertenecen al responsable del colegio y se reutilizan entre sus estudiantes; desvincularlo no los elimina.
+
+| Método y ruta relativa | Permiso | Entrada | Respuesta |
+| --- | --- | --- | --- |
+| `GET /` | `institution.documents.read` | — | `GuardianIdentityDocumentDto` |
+| `PUT /` | `institution.documents.manage` | Multipart: `expectedVersion` opcional en primera carga, `pdf` o bien `front` y `back` | 200 `GuardianIdentityDocumentDto` |
+| `POST /verify` | `institution.documents.manage` | `{ "expectedVersion": "UUID" }` | 200 `GuardianIdentityDocumentDto` |
+| `GET /files/{fileId}` | `institution.documents.read` | — | Contenido privado PDF/JPEG/PNG, `Cache-Control: no-store` |
+
+El DTO contiene `guardianId`, `status` (`PendingDocument`, `PendingReview`, `Verified`), `version` nullable, `files` (`slot`: `Pdf`, `Front` o `Back`; `id`, `originalFileName`, `contentType`, `sizeBytes`, `createdAtUtc`), `verifiedByUserId` y `verifiedAtUtc`. La primera consulta sin archivos devuelve `PendingDocument`, versión nula y lista vacía. Subir o reemplazar produce `PendingReview`; únicamente la revisión manual produce `Verified`. Un reemplazo borra los datos de revisión anterior y cambia la versión. Las escrituras requieren además el módulo comercial `students` habilitado y vigente; la consulta histórica sigue disponible.
+
+Se admiten un PDF con ambas caras o dos imágenes JPG/PNG, con límite de 10 MiB por archivo y 22 MiB por petición multipart. El backend comprueba extensión y firma de contenido, sin confiar en el MIME enviado. La revisión humana determina si las caras son legibles y corresponden al documento; cargar un archivo no acredita identidad. Versiones desactualizadas devuelven 409 (`GuardianDocument.VersionConflict`); recursos ajenos o inexistentes, 404. Los archivos reemplazados dejan de estar accesibles antes de intentar su limpieza física.
+
+Se reutilizan los permisos documentales existentes, sin ampliar plantillas de roles: Administración y Secretaría/Registro tienen lectura y gestión; Dirección, Coordinación, Docentes y Responsables no reciben acceso por sus permisos generales de estudiantes/archivos. Los roles personalizados dependen de sus permisos efectivos. Los archivos de propósito `GuardianIdentity` no pueden consultarse ni eliminarse mediante `/api/tenant/files/{id}`. Ninguna respuesta expone claves S3 ni enlaces públicos.
+
+`guardian_identity_documents` tiene RLS forzado, unicidad por `(tenant_id, guardian_id)`, claves foráneas compuestas hacia responsable/archivos/membresía revisora y concurrencia por `Revision`. El conjunto documental, su revisión y la auditoría se guardan transaccionalmente. Las acciones `guardian.identity_document_replaced` y `guardian.identity_document_verified` registran identificadores y versión, sin nombres, correos, números de cédula ni contenido. El BFF exige Origin y CSRF para las mutaciones, limita multipart y transmite binarios sin entregar tokens al navegador.
 
 ## Matrículas por Año Escolar y Cupos de Aula (host `{slug}.*`, `/api/tenant/enrollments/*`)
 
@@ -136,29 +195,59 @@ El usuario indicado en `administrators` debe haber iniciado sesión al menos una
 | `POST /api/tenant/enrollments/{id}/transfer-section` | `institution.enrollments.manage` | `{ "targetSectionId" }` | 200 `StudentEnrollmentDto` |
 | `POST /api/tenant/enrollments/{id}/withdraw` | `institution.enrollments.manage` | — | 204 (libera cupo en sección) |
 
-## Asistencia Escolar Diaria (host `{slug}.*`, `/api/tenant/attendance/*`)
+## Asistencia docente por materia y día (host `{slug}.*`, `/api/tenant/attendance/*`)
 
 | Método y ruta | Permiso | Cuerpo | Respuesta |
 | --- | --- | --- | --- |
-| `GET /api/tenant/attendance?academicYearId=&sectionId=&attendanceDate=` | `institution.attendance.read` | — | `SectionAttendanceOverviewDto` |
-| `POST /api/tenant/attendance/batch` | `institution.attendance.record` | `{ "sectionId", "attendanceDate", "entries": [{ "enrollmentId", "status", "justificationNote" }] }` | 200 `AttendanceBatchRecordResultDto` |
+| `GET /api/tenant/attendance/courses?attendanceDate=` | `institution.attendance.read` | — | `TeacherAttendanceCourseDto[]`, solo asignaciones propias |
+| `GET /api/tenant/attendance?teacherAssignmentId=&attendanceDate=` | `institution.attendance.read` | — | `SectionAttendanceOverviewDto`, solo lista propia |
+| `POST /api/tenant/attendance/batch` | `institution.attendance.record` | `{ "teacherAssignmentId", "sectionId", "attendanceDate", "entries": [{ "enrollmentId", "status", "justificationNote" }] }` | 200 `AttendanceBatchRecordResultDto` |
 
-## Políticas de Evaluación y Calificaciones (host `{slug}.*`, `/api/tenant/grading/*`)
+`teacherAssignmentId` identifica la materia, sección y docente de la carga académica; el docente y colegio autorizados se obtienen de la sesión. Una asignación ajena o una sección incompatible responde 404, incluso para un administrador institucional. Sin asignación seleccionada, la consulta devuelve una lista vacía. Cada materia y fecha tiene su pase independiente; un docente con dos materias en la misma sección tiene dos listas. Un curso sin asignación propia no aparece. El permiso de lectura o registro por sí solo no concede acceso a cursos ajenos.
 
-| Método y ruta | Permiso | Cuerpo | Respuesta |
-| --- | --- | --- | --- |
-| `GET /api/tenant/grading?academicYearId=&sectionId=&subjectId=&periodCode=` | `institution.grading.read` | — | `GradingWorkspaceOverviewDto` |
-| `POST /api/tenant/grading/policies` | `institution.grading.approve` | `{ "academicYearId", "policyCode", "versionNumber", "name", "minPassingScore", "enabledPeriods", "notes", "isValidatedWithPilotSchool" }` | 201 `EvaluationPolicyVersionDto` |
-| `POST /api/tenant/grading/entries/batch` | `institution.grading.record` | `{ "sectionId", "subjectId", "evaluationPolicyVersionId", "periodCode", "grades": [{ "enrollmentId", "numericScore", "correctionReason" }] }` | 200 `GradesBatchRecordResultDto` |
-| `POST /api/tenant/grading/entries/{gradeEntryId}/approve` | `institution.grading.approve` | — | 200 `GradeEntryDto` (valida separación de funciones) |
+Para `status: "Excused"`, `justificationNote` es obligatorio: debe contener un motivo de hasta 300 caracteres y no puede consistir solo en espacios. La interfaz muestra el campo al seleccionar Excusa; la API y el dominio también validan esta regla. Para los demás estados, la observación sigue siendo opcional.
 
-## Boletines Académicos Inmutables (host `{slug}.*`, `/api/tenant/report-cards/*`)
+El guardado exige membresía activa, matrículas activas de la sección, estados válidos, observación de hasta 300 caracteres, fecha dentro del año escolar y no posterior al día actual en República Dominicana. Un año cerrado permite consulta, pero bloquea el guardado con 409. Las escrituras se serializan por colegio para resolver solicitudes concurrentes. La tabla `course_attendance_records` tiene RLS forzado por colegio y propietario, y claves foráneas compuestas. El registro guardado por estudiante es inmutable: no se puede cambiar su estado, motivo de excusa ni observación; el autor también se conserva. Los estudiantes sin guardar siguen disponibles en el mismo curso y fecha. [Modelo e históricos de asistencia](attendance-by-subject.md).
 
-| Método y ruta | Permiso | Cuerpo | Respuesta |
-| --- | --- | --- | --- |
-| `GET /api/tenant/report-cards?academicYearId=&sectionId=&periodCode=` | `institution.report-cards.read` | — | `ReportCardsOverviewDto` |
-| `POST /api/tenant/report-cards/publish` | `institution.report-cards.publish` | `{ "enrollmentId", "evaluationPolicyVersionId", "periodCode", "correctionReason" }` | 201 `ReportCardSnapshotDto` (v1 inicial o vN+1 rectificado con motivo >= 10 caracteres) |
+Un intento de modificar una fila guardada responde `409 Attendance.RecordImmutable` y rechaza todo el lote sin insertar filas pendientes. Repetir el mismo estado y nota normalizada (espacios exteriores eliminados; vacío equivale a `null`) es idempotente: responde `200` sin tocar el registro, sus fechas ni añadir una auditoría si no hay filas nuevas. `ProcessedCount` cuenta todas las entradas válidas del lote, `CreatedCount` solo las inserciones y `UpdatedCount` siempre es `0`. Un lote con filas idénticas y estudiantes pendientes inserta únicamente estos últimos.
 
+El resumen `GET /api/tenant/attendance/summary?teacherAssignmentId&startDate&endDate` requiere `institution.attendance.read` y devuelve `CourseAttendanceSummaryDto` de un curso propio. El rango es inclusivo, dentro del año escolar y sin fechas futuras; los rangos inválidos devuelven 400 y una asignación ajena devuelve 404. Incluye métricas y conteos por estado de cada estudiante, sin observaciones. Incluye estudiantes activos sin registros y estudiantes históricos con registros propios en el rango. No deduce ausencias de fechas sin registros ni agrega materias como días institucionales.
+
+## Calificaciones privadas y publicaciones por materia (host `{slug}.*`)
+
+| Método y ruta | Permiso | Cuerpo o resultado |
+| --- | --- | --- |
+| `GET /api/tenant/grading/courses` | `institution.grading.read` | `GradingCourseDto[]`, sólo carga docente propia y estados de P1–P4, sin notas ajenas. |
+| `GET /api/tenant/grading?teacherAssignmentId=&periodCode=` | `institution.grading.read` | `GradingWorkspaceOverviewDto`, filas propias, políticas y capacidades calculadas por servidor. |
+| `POST /api/tenant/grading/policies` | `institution.academic.manage` | `{ academicYearId, policyCode, versionNumber, name, minPassingScore, enabledPeriods: [P1,P2,P3,P4], notes, isValidatedWithPilotSchool, finalCalculation: FourPeriodArithmeticMean }`; 201 con política versionada. |
+| `POST /api/tenant/grading/entries/batch` | `institution.grading.record` | `{ teacherAssignmentId, sectionId, subjectId, evaluationPolicyVersionId, periodCode, grades: [{ enrollmentId, numericScore, correctionReason? }] }`; 200 con conteos de borradores. |
+| `POST /api/tenant/grading/courses/{id}/periods/{period}/publish` | `institution.grading.publish` | `{ evaluationPolicyVersionId }`; 200 `PeriodPublicationDto`, exige todas las notas de la matrícula activa de esa materia. |
+| `POST /api/tenant/grading/courses/{id}/periods/{period}/reopen` | `institution.grading.publish` | `{ reason }` de 5–400 caracteres; 204. Conserva publicación y notas publicadas anteriores; requiere una nueva publicación y aprobación final. |
+
+El docente debe tener rol y membresía activos y ser propietario de la carga. Un curso ajeno responde `404 Grading.CourseNotFound`, incluso con permisos administrativos. Los borradores ajenos permanecen privados también para el tutor. No se admite `FINAL` como entrada manual. El período publicado se bloquea con `409 Grading.PeriodPublished` hasta una reapertura explícita. Los registros históricos sin carga o de otro autor no se apropian: se devuelve `409 Grading.OwnershipConflict` ante conflicto. La autoría permanece inmutable.
+
+Las políticas nuevas requieren elegir explícitamente `FourPeriodArithmeticMean` y exactamente P1–P4. La fórmula opera sobre cuatro notas consolidadas publicadas por materia y redondea a dos decimales, alejándose de cero en empates; no supone cumplimiento integral del MINERD ni transforma faltantes en cero. Las políticas históricas incompatibles no reciben una fórmula por defecto. `isValidatedWithPilotSchool` no se activa automáticamente. Consultar `grading` sin carga permite obtener metadatos de políticas sin filas de notas para la configuración institucional.
+
+## Tutor y revisión final por sección
+
+`TutoredSectionDto` y `FinalReviewWorkspaceDto` incluyen `pendingPublications`, una lista de metadatos con `teacherAssignmentId`, `subjectId`, `subjectCode`, `subjectName`, `periodCode`, `reasonCode` y `reason`. Identifica períodos sin publicar o publicaciones incompatibles por cambios de docente, política o matrícula. La lista no contiene puntajes, estudiantes ni motivos privados de corrección; se consulta únicamente tras validar la tutoría vigente. El servidor sigue determinando `canReview`. El portal agrupa los pendientes por materia en las tarjetas y en la revisión bloqueada.
+
+Cada resultado de materia en `FinalReviewWorkspaceDto.students[].subjects[]` incluye `isPassing`, calculado en el servidor comparando `finalScore` con `MinPassingScore` de la política vigente. La igualdad aprueba. El panel de revisión muestra «A» en verde para aprobado y «R» en rojo para reprobado junto a la final; este indicador por materia no determina por sí solo la promoción del estudiante ni publica la boleta.
+
+| Método y ruta | Permiso | Cuerpo o resultado |
+| --- | --- | --- |
+| `GET /api/tenant/academic/sections/{id}/tutor` | `institution.academic.read` | `SectionTutorDto` o `null`. |
+| `PUT /api/tenant/academic/sections/{id}/tutor` | `institution.academic.manage` | `{ teacherMembershipId }`; designa un docente activo del mismo colegio. |
+| `GET /api/tenant/report-cards/tutored-sections` | `institution.report-cards.read` | `TutoredSectionDto[]`: disponibilidad y publicaciones pendientes sin notas nuevas. |
+| `GET /api/tenant/report-cards/final-review?sectionId=` | `institution.report-cards.review` | `FinalReviewWorkspaceDto`: matriz anual, capacidades, huella de fuentes, revisión aprobada e históricos emitidos. |
+| `POST /api/tenant/report-cards/final-review/approve` | `institution.report-cards.review` | `{ sectionId, sourceFingerprint }`; 200 `SectionFinalReviewDto`. |
+| `POST /api/tenant/report-cards/final/publish` | `institution.report-cards.publish` | `{ sectionId, sourceFingerprint, correctionReason? }`; 200 `FinalPublicationResultDto`. Publica la sección completa en una transacción. |
+
+El vínculo de tutor concede permisos efectivos de lectura, revisión y publicación final; no concede configurar políticas. Los servicios y RLS exigen el tutor actual de esa sección, sin excepción por ser administrador. Antes de que TODAS las materias de la sección publiquen P1–P4 completos bajo la política y matrícula vigentes, la respuesta no contiene `students` ni `subjects` con notas nuevas. Las boletas finales ya emitidas conservan su consulta histórica al tutor actual durante rectificaciones; no son nuevas notas pendientes ni una aprobación vigente.
+
+Aprobar y publicar son acciones distintas. Publicar exige una revisión aprobada con la misma huella de carga, publicaciones, matrícula, tutor y política. Cambios de fuentes invalidan la aprobación con `409 ReportCard.SourcesChanged`; sin aprobación vigente se devuelve `409 ReportCard.FinalApprovalRequired`. Repetir la publicación de la misma final responde `409 ReportCard.AlreadyPublished`. Rectificar exige un motivo de 10–400 caracteres y crea nuevas versiones que enlazan a las anteriores sin sobrescribir sus contenidos. El tutor puede aprobar su propia materia dentro de la revisión anual global, decisión distinta de la antigua aprobación por nota.
+
+Las rutas antiguas de aprobación por nota y publicación parcial permanecen cerradas: `POST /grading/entries/{id}/approve` devuelve `409 Grading.LegacyApprovalDisabled` y `POST /report-cards/publish` devuelve `409 ReportCard.LegacyPublicationDisabled` cuando se supera la puerta de permisos. El `GET /report-cards` antiguo no expone notas ni snapshots. RLS protege notas y versiones publicadas por docente; los metadatos de progreso no contienen puntajes ni motivos libres.
 
 ## Ficha e invitaciones de administradores (orden 2)
 | Método y ruta | Autorización | Resultado |
@@ -210,3 +299,22 @@ Invitar al mismo correo con invitación pendiente devuelve el mismo ID sin otro 
 
 ### Dashboard de administración global (23/10/2026)
 GET `/api/platform/institution-management/dashboard`: contexto Platform y permiso PlatformInstitutionsRead. Devuelve totales de instituciones activas/suspendidas, estados del administrador, doce puntos mensuales acumulados, uso de módulos disponibles, cinco colegios recientes, cinco acciones administrativas permitidas y generatedAt. Solo metadatos administrativos; nunca actividad académica ni JSON de auditoría. El listado admite `administrator=NotActive`, además de los estados individuales existentes.
+
+
+## Correcciones del cierre local del MVP - 10/12/2026
+
+### PDF de boletas
+
+- `GET /api/tenant/report-cards/snapshots/{snapshotId}/pdf`: requiere `institution.report-cards.read` y respeta RLS de las instantáneas. Devuelve PDF con `Cache-Control: no-store` y `X-Content-Type-Options: nosniff`. Usa el snapshot publicado, conserva sus puntajes y permite consultar versiones previas durante una rectificación.
+- El lector admite el esquema anual `Student.Subjects` y su catálogo `Subjects`, además del formato histórico compatible con `NumericScore`. Un formato desconocido o incompleto devuelve `409 ReportCard.UnsupportedSnapshotFormat`; el documento original no se modifica.
+- El mínimo se toma de la política persistida de esa versión. Si falta o es inválido devuelve `409 ReportCard.InvalidPolicy`; nunca asume 70.
+- `GET /api/tenant/report-cards/enrollments/{enrollmentId}/period-pdf?periodCode=P1`: admite P1-P4 y conserva la privacidad anual aprobada. Requiere tutor actual, revisión anual habilitada al completar las cuatro publicaciones de todas las materias y matrícula activa incluida. Antes de esa liberación devuelve `409 ReportCard.AnnualReviewRequired`; no es una vía alternativa a notas privadas. No se habilitan parciales anticipados.
+- Los PDF incluyen todas las materias mediante paginación. No agregan asistencias por clase como días institucionales; esa regla sigue pendiente del colegio (ADR-0009).
+
+### Integridad operativa
+
+- `POST /api/tenant/students/import-csv`: la ejecución real toma el bloqueo transaccional del colegio antes de leer códigos, cupos y año. El alta individual usa el mismo bloqueo; el dry-run no persiste cambios.
+- La actualización de períodos valida el calendario resultante completo, aunque la petición incluya un solo período, y rechaza años cerrados dentro del bloqueo.
+- Subida y revisión documental comprueban que el estudiante existe y que la matrícula anual pertenece a ese estudiante y colegio antes de subir archivos o crear exoneraciones. Si se omite la matrícula anual se resuelve la última matrícula igual que en la consulta de checklist.
+
+Ver criterios y evidencia en [seguimiento del MVP](../product/mvp-correction-progress.md).

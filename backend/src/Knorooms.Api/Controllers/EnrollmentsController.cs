@@ -57,7 +57,16 @@ public sealed class EnrollmentsController(
         var actorUserId = HttpContext.GetAuthenticatedUserId();
         var result = await studentEnrollmentService.EnrollStudentAsync(
             actorUserId,
-            new EnrollStudentCommand(request.StudentId, request.SectionId),
+            new EnrollStudentCommand(
+                request.StudentId,
+                request.SectionId,
+                request.AdmissionType,
+                request.IsRepeatingGrade,
+                request.ScholarshipStatus,
+                request.ScholarshipNotes,
+                request.PreviousSchoolName,
+                request.PreviousSchoolMinerdCode,
+                request.InitialStatus),
             cancellationToken);
 
         return result.IsSuccess
@@ -95,5 +104,28 @@ public sealed class EnrollmentsController(
         var actorUserId = HttpContext.GetAuthenticatedUserId();
         var result = await studentEnrollmentService.WithdrawEnrollmentAsync(actorUserId, id, cancellationToken);
         return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPost("{id:guid}/status")]
+    [Authorize(Policy = PermissionCatalog.InstitutionEnrollmentsManage)]
+    public async Task<ActionResult<StudentEnrollmentDto>> ChangeStatus(
+        Guid id,
+        [FromBody] ChangeEnrollmentStatusRequest request,
+        [FromServices] IValidator<ChangeEnrollmentStatusRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var actorUserId = HttpContext.GetAuthenticatedUserId();
+        var result = await studentEnrollmentService.ChangeStatusAsync(
+            actorUserId,
+            new ChangeEnrollmentStatusCommand(id, request.TargetStatus, request.Reason),
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 }

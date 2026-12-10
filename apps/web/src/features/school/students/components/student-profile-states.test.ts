@@ -7,6 +7,7 @@ import { useStudentsWorkspace } from "../hooks/use-students-workspace";
 import { StudentProfileSummary } from "./student-profile-summary";
 import { StudentProfileGuardians } from "./student-profile-guardians";
 import { StudentProfileEnrollments } from "./student-profile-enrollments";
+import { StudentConfirmation } from "./student-confirmation";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -83,7 +84,40 @@ function ProfileHarness({
   });
 }
 
+function UnlinkConfirmationHarness() {
+  const target = student();
+  const state = useStudentsWorkspace({
+    initialDirectory: { students: [target], guardians: [] },
+    initialEnrollments: { enrollments: [], sectionCapacities: [] },
+    initialProblem: null,
+    csrfToken: randomUUID(),
+  });
+  return createElement(StudentConfirmation, {
+    state: {
+      ...state,
+      confirmation: {
+        kind: "unlink-guardian",
+        id: randomUUID(),
+        studentId: target.id,
+        name: "Responsable QA",
+      },
+      confirmationContext: target.fullName,
+    },
+  });
+}
+
 describe("estados y autorizaciones de la ficha", () => {
+  it("confirma la desvinculación con alcance al estudiante y conserva otros vínculos", () => {
+    const markup = renderToStaticMarkup(createElement(UnlinkConfirmationHarness));
+    expect(markup).toContain('aria-describedby="student-confirm-detail"');
+    expect(markup).toContain("Desvincular responsable");
+    expect(markup).toContain("Responsable QA");
+    expect(markup).toContain("Nombre Apellido QA");
+    expect(markup).toContain("Su registro y sus vínculos con otros estudiantes se conservan.");
+    expect(markup).toContain("Cancelar");
+    expect(markup).not.toContain("Activar expediente");
+    expect(markup).not.toContain("Retirar matrícula");
+  });
   it.each([
     [false, false, "Sin permiso para consultar matrículas"],
     [false, true, "Información de matrículas no disponible"],
@@ -172,6 +206,13 @@ describe("estados y autorizaciones de la ficha", () => {
     expect(markup).not.toContain("Recogida autorizada");
     expect(markup).not.toContain("Vincular responsable");
     expect(markup).not.toContain("Nuevo responsable");
+    expect(markup).not.toContain("Desvincular");
+
+    const manageable = renderToStaticMarkup(
+      createElement(ProfileHarness, { target, guardians: true, canManage: true }),
+    );
+    expect(manageable).toContain('aria-label="Desvincular a Responsable QA"');
+    expect(manageable).toContain(">Desvincular<");
   });
 
   it("representa datos ausentes de resumen sin inventar identificación ni matrícula", () => {

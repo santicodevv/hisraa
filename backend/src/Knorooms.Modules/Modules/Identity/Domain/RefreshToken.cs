@@ -22,6 +22,8 @@ public sealed class RefreshToken : Entity
 
     public Guid? ReplacedByTokenId { get; private set; }
 
+    public bool HasMultiFactor { get; private set; }
+
     private RefreshToken()
     {
     }
@@ -30,7 +32,8 @@ public sealed class RefreshToken : Entity
         Guid userId,
         string tokenHash,
         DateTimeOffset now,
-        TimeSpan lifetime)
+        TimeSpan lifetime,
+        bool hasMultiFactor = false)
     {
         if (userId == Guid.Empty)
         {
@@ -52,7 +55,8 @@ public sealed class RefreshToken : Entity
             Id = Guid.CreateVersion7(),
             UserId = userId,
             TokenHash = tokenHash.Trim(),
-            ExpiresAtUtc = now.Add(lifetime)
+            ExpiresAtUtc = now.Add(lifetime),
+            HasMultiFactor = hasMultiFactor
         });
     }
 

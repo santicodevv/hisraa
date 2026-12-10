@@ -1,0 +1,18 @@
+**/bin/
+**/obj/
+**/TestResults/
+tests/
+.vs/
+.vscode/
+*.user
+*.suo
+appsettings.Local.json
+appsettings.Development.json
+
+# Configuración privada y certificados fuera de las imágenes
+**/.env*
+!**/.env.example
+**/appsettings.Local.json
+**/*.pfx
+**/*.pem
+**/*.key

@@ -9,16 +9,25 @@ namespace Knorooms.IntegrationTests.Api;
 
 public sealed class ResendInvitationTests
 {
-    [Fact]
-    public async Task Resend_SendsToFixedEndpoint_WithIdempotencyAndSanitizedFailure()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Resend_SendsToFixedEndpoint_WithIdempotencyAndSanitizedFailure(bool passwordReset)
     {
         var handler = new CaptureHandler(); using var http = new HttpClient(handler); var type = typeof(ModulesDependencyInjection).Assembly.GetType("Knorooms.Modules.Modules.Identity.Infrastructure.ResendInvitationEmailSender")!;
         using var sender = (IDisposable)Activator.CreateInstance(type, http, Options.Create(new InvitationOptions { ResendApiKey = "test-key-not-real", FromAddress = "invitaciones@example.test" }))!;
         var service = (IInvitationEmailSender)sender; Assert.True(service.IsConfigured);
-        await service.SendAsync("director@example.test", "https://school.example.test/accept-invitation#test"); var first = handler.Key;
-        await service.SendAsync("director@example.test", "https://school.example.test/accept-invitation#test"); Assert.Equal(first, handler.Key); Assert.Equal("https://api.resend.com/emails", handler.Url); Assert.Equal("Bearer test-key-not-real", handler.Authorization);
+        Task SendAsync(string url) => passwordReset
+            ? ((IPasswordResetEmailSender)sender).SendPasswordResetAsync("director@example.test", url)
+            : service.SendAsync("director@example.test", url);
+        var route = passwordReset ? "reset-password" : "accept-invitation";
+        var url = $"https://school.example.test/{route}#test";
+        await SendAsync(url); var first = handler.Key;
+        await SendAsync(url); Assert.Equal(first, handler.Key); Assert.Equal("https://api.resend.com/emails", handler.Url); Assert.Equal("Bearer test-key-not-real", handler.Authorization);
         using var json = JsonDocument.Parse(handler.Body!); Assert.Equal("director@example.test", json.RootElement.GetProperty("to")[0].GetString());
-        handler.Fail = true; var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.SendAsync("director@example.test", "https://school.example.test/#different")); Assert.Contains("HTTP 400", error.Message); Assert.Contains("validation_error", error.Message); Assert.DoesNotContain("test-key", error.Message); Assert.DoesNotContain("different", error.Message);
+        Assert.Contains(route, json.RootElement.GetProperty("text").GetString());
+        Assert.Contains(passwordReset ? "30 minutos" : "48 horas", json.RootElement.GetProperty("text").GetString());
+        handler.Fail = true; var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SendAsync("https://school.example.test/#different")); Assert.Contains("HTTP 400", error.Message); Assert.Contains("validation_error", error.Message); Assert.DoesNotContain("test-key", error.Message); Assert.DoesNotContain("different", error.Message);
     }
     [Fact]
     public async Task Resend_RemainsUsableAfterAnEarlierRequestScopeIsDisposed()

@@ -1,4 +1,5 @@
 import { AppSidebar, type AppSidebarProps } from "@/components/shell/app-sidebar";
+import { MfaEnrollmentPrompt } from "@/features/auth/components/mfa-enrollment-prompt";
 
 export interface AppShellProps {
   sidebar: AppSidebarProps;
@@ -14,6 +15,7 @@ export function AppShell({ sidebar, topbar, children }: AppShellProps) {
         <main className="md:ml-school-sidebar md:px-school-content-x md:py-school-content-y px-4 pt-18 pb-6">
           {children}
         </main>
+        <MfaEnrollmentPrompt />
       </div>
     );
   return (
@@ -31,6 +33,7 @@ export function AppShell({ sidebar, topbar, children }: AppShellProps) {
           {children}
         </main>
       </div>
+      <MfaEnrollmentPrompt />
     </div>
   );
 }

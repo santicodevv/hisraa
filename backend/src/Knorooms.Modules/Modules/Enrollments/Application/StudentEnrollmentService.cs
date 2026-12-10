@@ -87,7 +87,15 @@ internal sealed class StudentEnrollmentService(
                 x.grade.DisplayName,
                 x.section.Shift.ToString(),
                 x.enrollment.Status.ToString(),
-                x.enrollment.EnrolledAtUtc))
+                x.enrollment.EnrolledAtUtc,
+                x.enrollment.AdmissionType.ToString(),
+                x.enrollment.IsRepeatingGrade,
+                x.enrollment.ScholarshipStatus.ToString(),
+                x.enrollment.ScholarshipNotes,
+                x.enrollment.PreviousSchoolName,
+                x.enrollment.PreviousSchoolMinerdCode,
+                x.enrollment.StatusReason,
+                x.enrollment.StatusChangedAtUtc))
             .ToList();
     }
 
@@ -105,6 +113,8 @@ internal sealed class StudentEnrollmentService(
         }
 
         var tenantId = scope.TenantId.Value;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
 
         var student = await dbContext.Students
             .AsNoTracking()
@@ -176,11 +186,28 @@ internal sealed class StudentEnrollmentService(
                 $"La sección {sectionContext.grade.Code}-{sectionContext.section.Code} ha alcanzado su capacidad máxima autorizada de {sectionContext.section.Capacity} cupos."));
         }
 
+        var admissionType = Enum.TryParse<EnrollmentAdmissionType>(command.AdmissionType, ignoreCase: true, out var parsedAdmission)
+            ? parsedAdmission
+            : EnrollmentAdmissionType.NewAdmission;
+        var scholarshipStatus = Enum.TryParse<ScholarshipStatus>(command.ScholarshipStatus, ignoreCase: true, out var parsedScholarship)
+            ? parsedScholarship
+            : ScholarshipStatus.None;
+        var initialStatus = Enum.TryParse<EnrollmentStatus>(command.InitialStatus, ignoreCase: true, out var parsedStatus)
+            ? parsedStatus
+            : EnrollmentStatus.Active;
+
         var enrollmentResult = StudentEnrollment.Create(
             tenantId,
             student.Id,
             sectionContext.year.Id,
-            sectionContext.section.Id);
+            sectionContext.section.Id,
+            admissionType,
+            command.IsRepeatingGrade,
+            scholarshipStatus,
+            command.ScholarshipNotes,
+            command.PreviousSchoolName,
+            command.PreviousSchoolMinerdCode,
+            initialStatus);
 
         if (enrollmentResult.IsFailure)
         {
@@ -201,6 +228,7 @@ internal sealed class StudentEnrollmentService(
             summary: $"Estudiante '{student.StudentCode}' matriculado en {sectionContext.grade.Code}-{sectionContext.section.Code} (Año {sectionContext.year.Code})."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return Result.Success(new StudentEnrollmentDto(
             enrollment.Id,
@@ -233,6 +261,8 @@ internal sealed class StudentEnrollmentService(
         }
 
         var tenantId = scope.TenantId.Value;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
 
         var enrollment = await dbContext.StudentEnrollments
             .SingleOrDefaultAsync(e => e.TenantId == tenantId && e.Id == command.EnrollmentId, cancellationToken);
@@ -310,6 +340,7 @@ internal sealed class StudentEnrollmentService(
             summary: $"Estudiante '{student.StudentCode}' trasladado a la sección {targetContext.grade.Code}-{targetContext.section.Code}."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return Result.Success(new StudentEnrollmentDto(
             enrollment.Id,
@@ -342,6 +373,8 @@ internal sealed class StudentEnrollmentService(
         }
 
         var tenantId = scope.TenantId.Value;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
 
         var enrollment = await dbContext.StudentEnrollments
             .SingleOrDefaultAsync(e => e.TenantId == tenantId && e.Id == enrollmentId, cancellationToken);
@@ -370,6 +403,7 @@ internal sealed class StudentEnrollmentService(
             summary: $"Matrícula '{enrollment.Id}' retirada del período lectivo."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Result.Success();
     }
 
@@ -430,5 +464,60 @@ internal sealed class StudentEnrollmentService(
                     available);
             })
             .ToList();
+    }
+
+    public async Task<Result<StudentEnrollmentDto>> ChangeStatusAsync(
+        Guid actorUserId,
+        ChangeEnrollmentStatusCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = tenantContextAccessor.Current;
+        if (scope.TenantId is null || scope.TenantId == Guid.Empty)
+        {
+            return Result.Failure<StudentEnrollmentDto>(Error.Forbidden(
+                "Tenant.ContextRequired",
+                "Esta operación requiere un contexto institucional activo."));
+        }
+
+        if (!Enum.TryParse<EnrollmentStatus>(command.TargetStatus, ignoreCase: true, out var targetStatus))
+        {
+            return Result.Failure<StudentEnrollmentDto>(Error.Validation(
+                "Enrollment.InvalidStatus",
+                "Estado de matrícula inválido."));
+        }
+
+        var tenantId = scope.TenantId.Value;
+        var enrollment = await dbContext.StudentEnrollments
+            .SingleOrDefaultAsync(e => e.TenantId == tenantId && e.Id == command.EnrollmentId, cancellationToken);
+
+        if (enrollment is null)
+        {
+            return Result.Failure<StudentEnrollmentDto>(Error.NotFound(
+                "Enrollment.NotFound",
+                "La matrícula no existe en esta institución."));
+        }
+
+        var result = enrollment.ChangeStatus(targetStatus, command.Reason);
+        if (result.IsFailure)
+        {
+            return Result.Failure<StudentEnrollmentDto>(result.Error);
+        }
+
+        dbContext.AuditLogs.Add(AuditLogEntry.Create(
+            tenantId: tenantId,
+            actorUserId: actorUserId,
+            actorAccessType: scope.AccessType.ToString(),
+            supportAccessGrantId: scope.SupportAccessGrantId,
+            action: "enrollment.status_changed",
+            resourceType: nameof(StudentEnrollment),
+            resourceId: enrollment.Id.ToString(),
+            summary: $"Estado de matrícula actualizado a {enrollment.Status}."));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var refreshed = (await ListEnrollmentsAsync(enrollment.AcademicYearId, enrollment.SectionId, cancellationToken))
+            .FirstOrDefault(e => e.Id == enrollment.Id);
+
+        return Result.Success(refreshed!);
     }
 }

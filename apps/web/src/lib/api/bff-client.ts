@@ -5,6 +5,8 @@ export interface BffRequestOptions {
   body?: unknown;
   csrfToken?: string | null;
   headers?: Record<string, string>;
+  responseType?: "json" | "blob";
+  signal?: AbortSignal;
 }
 
 export async function bffFetch<T = void>(
@@ -24,10 +26,17 @@ export async function bffFetch<T = void>(
     headers["X-CSRF-Token"] = options.csrfToken;
   }
 
-  let serializedBody: string | undefined;
+  let serializedBody: string | FormData | undefined;
   if (options?.body !== undefined) {
-    headers["Content-Type"] = "application/json";
-    serializedBody = JSON.stringify(options.body);
+    if (options.body instanceof FormData) {
+      serializedBody = options.body;
+      for (const key of Object.keys(headers)) {
+        if (key.toLowerCase() === "content-type") delete headers[key];
+      }
+    } else {
+      headers["Content-Type"] = "application/json";
+      serializedBody = JSON.stringify(options.body);
+    }
   }
 
   try {
@@ -37,7 +46,7 @@ export async function bffFetch<T = void>(
       body: serializedBody,
       credentials: "same-origin",
       cache: "no-store",
-      signal: AbortSignal.timeout(30_000),
+      signal: options?.signal ?? AbortSignal.timeout(30_000),
     });
 
     if (response.ok) {
@@ -48,7 +57,9 @@ export async function bffFetch<T = void>(
           data: undefined as T,
         };
       }
-      const data = (await response.json()) as T;
+      const data = (
+        options?.responseType === "blob" ? await response.blob() : await response.json()
+      ) as T;
       return {
         ok: true,
         status: response.status,

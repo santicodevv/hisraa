@@ -1,0 +1,57 @@
+@media (prefers-reduced-motion: no-preference) {
+  .panel[data-motion="true"][open] {
+    animation: panel-enter 260ms var(--ease-school-out);
+  }
+  .panel[data-motion="true"][open]::backdrop {
+    animation: backdrop-enter 200ms var(--ease-school-out);
+  }
+  .panel[data-motion="true"][open][data-closing="true"] {
+    transform: translateX(100%);
+    opacity: 0;
+    animation: panel-exit 260ms var(--ease-school-out);
+  }
+  .panel[data-motion="true"][open][data-closing="true"]::backdrop {
+    opacity: 0;
+    animation: backdrop-exit 200ms var(--ease-school-out);
+  }
+}
+
+@keyframes panel-enter {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes backdrop-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes panel-exit {
+  from {
+    transform: var(--panel-exit-transform, translateX(0));
+    opacity: var(--panel-exit-opacity, 1);
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes backdrop-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}

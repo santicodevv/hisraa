@@ -35,6 +35,11 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
         builder.Property(x => x.ReplacedByTokenId)
             .HasColumnName("replaced_by_token_id");
 
+        builder.Property(x => x.HasMultiFactor)
+            .HasColumnName("has_multi_factor")
+            .HasDefaultValue(false)
+            .IsRequired();
+
         builder.Property(x => x.CreatedAtUtc)
             .HasColumnName("created_at_utc")
             .IsRequired();

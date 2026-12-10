@@ -1,7 +1,9 @@
 "use client";
+import { useSchoolFeedback } from "../../hooks/use-school-feedback";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { usePanelExitRegistration } from "../../hooks/use-school-panel-motion";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { filterStudents } from "../schemas/student-directory";
@@ -14,7 +16,10 @@ import {
   fetchEnrollmentsOverview,
   fetchStudentDirectoryOverview,
   linkStudentGuardian,
+  unlinkStudentGuardian,
   transferStudentSection,
+  updateGuardian,
+  updateStudent,
   withdrawEnrollment,
 } from "@/features/school/students/api/students-api";
 import {
@@ -23,23 +28,27 @@ import {
   enrollStudentSchema,
   linkStudentGuardianSchema,
   transferStudentSectionSchema,
+  updateStudentSchema,
   type CreateGuardianFormValues,
   type CreateStudentFormValues,
   type EnrollStudentFormValues,
   type LinkStudentGuardianFormValues,
   type TransferStudentSectionFormValues,
+  type UpdateStudentFormValues,
 } from "@/features/school/students/schemas/students-schemas";
 import type {
   EnrollmentsOverviewDto,
+  GuardianDto,
   ProblemDetails,
   StudentDirectoryOverviewDto,
+  StudentDto,
   StudentEnrollmentDto,
 } from "@/lib/api/types";
 
 export type StudentsWorkspaceView = "directory" | "enrollments" | "guardians";
 
 export type StudentsDrawerKind =
-  "student" | "guardian" | "link-guardian" | "enroll" | "transfer" | null;
+  "student" | "edit-student" | "guardian" | "link-guardian" | "enroll" | "transfer" | null;
 
 export type StudentStatusFilter = "all" | "active" | "inactive" | "unassigned";
 
@@ -49,6 +58,8 @@ export interface StudentsFeedbackState {
   detail?: string;
   studentId?: string;
   status?: number;
+  type?: string;
+  errors?: Record<string, string[]>;
 }
 
 interface UseStudentsWorkspaceParams {
@@ -75,12 +86,19 @@ export function useStudentsWorkspace({
   enrollmentsAvailable: initialEnrollmentsAvailable = false,
 }: UseStudentsWorkspaceParams) {
   const router = useRouter();
+  const linkGuardianButtonId = useId();
+  const focusLinkGuardianAfterUnlink = useRef(false);
+  const { register: registerCreatePanelExit, waitForExit: animateCreatePanelExit } =
+    usePanelExitRegistration();
+  const { register: registerConfirmationExit, waitForExit: animateConfirmationExit } =
+    usePanelExitRegistration();
   const searchParams = useSearchParams();
   const [directory, setDirectory] = useState<StudentDirectoryOverviewDto>(initialDirectory);
   const [enrollmentsOverview, setEnrollmentsOverview] =
     useState<EnrollmentsOverviewDto>(initialEnrollments);
   const [problem, setProblem] = useState<ProblemDetails | null>(initialProblem);
   const [feedback, setFeedback] = useState<StudentsFeedbackState | null>(null);
+  useSchoolFeedback(feedback);
   const [activeView, setActiveView] = useState<StudentsWorkspaceView>("directory");
   const [openDrawer, setOpenDrawer] = useState<StudentsDrawerKind>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(
@@ -96,6 +114,8 @@ export function useStudentsWorkspace({
   const [transferringEnrollment, setTransferringEnrollment] = useState<StudentEnrollmentDto | null>(
     null,
   );
+  const [editingStudent, setEditingStudent] = useState<StudentDto | null>(null);
+  const [editingGuardian, setEditingGuardian] = useState<GuardianDto | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [directoryAvailable, setDirectoryAvailable] = useState(initialDirectoryAvailable);
@@ -103,8 +123,16 @@ export function useStudentsWorkspace({
   const [confirmation, setConfirmation] = useState<
     | { kind: "student"; id: string; name: string; active: boolean }
     | { kind: "withdraw"; id: string; name: string }
+    | { kind: "unlink-guardian"; id: string; studentId: string; name: string }
     | null
   >(null);
+
+  useEffect(() => {
+    if (!isPending && focusLinkGuardianAfterUnlink.current) {
+      focusLinkGuardianAfterUnlink.current = false;
+      document.getElementById(linkGuardianButtonId)?.focus({ preventScroll: true });
+    }
+  }, [isPending, linkGuardianButtonId]);
 
   useEffect(() => {
     if (window.location.pathname !== "/students") return;
@@ -130,6 +158,34 @@ export function useStudentsWorkspace({
       lastName: "",
       birthDate: "",
       sigerdExternalId: "",
+      sex: "Unspecified",
+      nationality: "Dominicana",
+      birthPlace: "",
+      nationalIdNumber: "",
+      birthCertificateReference: "",
+      province: "",
+      municipality: "",
+      sector: "",
+      streetAddress: "",
+    },
+  });
+
+  const editStudentForm = useForm<UpdateStudentFormValues>({
+    resolver: zodResolver(updateStudentSchema),
+    defaultValues: {
+      firstName: "",
+      lastName: "",
+      birthDate: "",
+      sigerdExternalId: "",
+      sex: "Unspecified",
+      nationality: "Dominicana",
+      birthPlace: "",
+      nationalIdNumber: "",
+      birthCertificateReference: "",
+      province: "",
+      municipality: "",
+      sector: "",
+      streetAddress: "",
     },
   });
 
@@ -139,6 +195,10 @@ export function useStudentsWorkspace({
       fullName: "",
       email: "",
       phoneNumber: "",
+      nationalIdNumber: "",
+      secondaryPhoneNumber: "",
+      occupation: "",
+      workplace: "",
     },
   });
 
@@ -224,6 +284,19 @@ export function useStudentsWorkspace({
   const toggleDrawer = useCallback(
     (drawer: Exclude<StudentsDrawerKind, null>) => {
       setFeedback(null);
+      setEditingStudent(null);
+      setEditingGuardian(null);
+      if (drawer === "guardian") {
+        guardianForm.reset({
+          fullName: "",
+          email: "",
+          phoneNumber: "",
+          nationalIdNumber: "",
+          secondaryPhoneNumber: "",
+          occupation: "",
+          workplace: "",
+        });
+      }
       setOpenDrawer((current) => {
         const next = current === drawer ? null : drawer;
         if (next === "enroll" && selectedStudent) {
@@ -235,7 +308,49 @@ export function useStudentsWorkspace({
         return next;
       });
     },
-    [availableSections, enrollForm, selectedStudent],
+    [availableSections, enrollForm, guardianForm, selectedStudent],
+  );
+
+  const openEditStudent = useCallback(
+    (student: StudentDto) => {
+      setFeedback(null);
+      setEditingStudent(student);
+      editStudentForm.reset({
+        firstName: student.firstName,
+        lastName: student.lastName,
+        birthDate: student.birthDate,
+        sigerdExternalId: student.sigerdExternalId ?? "",
+        sex: student.sex ?? "Unspecified",
+        nationality: student.nationality ?? "Dominicana",
+        birthPlace: student.birthPlace ?? "",
+        nationalIdNumber: student.nationalIdNumber ?? "",
+        birthCertificateReference: student.birthCertificateReference ?? "",
+        province: student.province ?? "",
+        municipality: student.municipality ?? "",
+        sector: student.sector ?? "",
+        streetAddress: student.streetAddress ?? "",
+      });
+      setOpenDrawer("edit-student");
+    },
+    [editStudentForm],
+  );
+
+  const openEditGuardian = useCallback(
+    (guardian: GuardianDto) => {
+      setFeedback(null);
+      setEditingGuardian(guardian);
+      guardianForm.reset({
+        fullName: guardian.fullName,
+        email: guardian.email ?? "",
+        phoneNumber: guardian.phoneNumber ?? "",
+        nationalIdNumber: guardian.nationalIdNumber ?? "",
+        secondaryPhoneNumber: guardian.secondaryPhoneNumber ?? "",
+        occupation: guardian.occupation ?? "",
+        workplace: guardian.workplace ?? "",
+      });
+      setOpenDrawer("guardian");
+    },
+    [guardianForm],
   );
 
   const openQuickEnrollForStudent = useCallback(
@@ -276,6 +391,15 @@ export function useStudentsWorkspace({
           lastName: values.lastName,
           birthDate: values.birthDate,
           sigerdExternalId: values.sigerdExternalId || null,
+          sex: values.sex || "Unspecified",
+          nationality: values.nationality || null,
+          birthPlace: values.birthPlace || null,
+          nationalIdNumber: values.nationalIdNumber || null,
+          birthCertificateReference: values.birthCertificateReference || null,
+          province: values.province || null,
+          municipality: values.municipality || null,
+          sector: values.sector || null,
+          streetAddress: values.streetAddress || null,
         },
         csrfToken,
       );
@@ -289,6 +413,7 @@ export function useStudentsWorkspace({
           studentId: result.data.id,
         });
         setSelectedStudentId(result.data.id);
+        if (!(await animateCreatePanelExit())) return;
         setOpenDrawer(null);
         studentForm.reset({
           studentCode: "",
@@ -296,6 +421,15 @@ export function useStudentsWorkspace({
           lastName: "",
           birthDate: values.birthDate,
           sigerdExternalId: "",
+          sex: "Unspecified",
+          nationality: "Dominicana",
+          birthPlace: "",
+          nationalIdNumber: "",
+          birthCertificateReference: "",
+          province: "",
+          municipality: "",
+          sector: "",
+          streetAddress: "",
         });
         await refreshAll();
         if (window.location.pathname.endsWith("/new"))
@@ -303,8 +437,55 @@ export function useStudentsWorkspace({
       } else {
         setFeedback({
           tone: "error",
+          ...result.problem,
           title: result.problem.title,
-          status: result.problem.status,
+          status: result.status,
+          detail: result.problem.detail,
+        });
+      }
+    });
+  });
+
+  const submitUpdateStudent = editStudentForm.handleSubmit((values) => {
+    if (!editingStudent) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const result = await updateStudent(
+        editingStudent.id,
+        {
+          firstName: values.firstName,
+          lastName: values.lastName,
+          birthDate: values.birthDate,
+          sigerdExternalId: values.sigerdExternalId || null,
+          sex: values.sex || "Unspecified",
+          nationality: values.nationality || null,
+          birthPlace: values.birthPlace || null,
+          nationalIdNumber: values.nationalIdNumber || null,
+          birthCertificateReference: values.birthCertificateReference || null,
+          province: values.province || null,
+          municipality: values.municipality || null,
+          sector: values.sector || null,
+          streetAddress: values.streetAddress || null,
+        },
+        csrfToken,
+      );
+
+      if (result.ok) {
+        setFeedback({
+          tone: "success",
+          title: `Expediente ${result.data.studentCode} actualizado`,
+          detail: `Los datos de ${result.data.fullName} fueron guardados.`,
+        });
+        if (!(await animateCreatePanelExit())) return;
+        setOpenDrawer(null);
+        setEditingStudent(null);
+        await refreshAll();
+      } else {
+        setFeedback({
+          tone: "error",
+          ...result.problem,
+          title: result.problem.title,
+          status: result.status,
           detail: result.problem.detail,
         });
       }
@@ -322,6 +503,7 @@ export function useStudentsWorkspace({
         setActionLoadingId(null);
 
         if (result.ok) {
+          if (!(await animateConfirmationExit())) return;
           setConfirmation(null);
           setFeedback({
             tone: "success",
@@ -336,45 +518,69 @@ export function useStudentsWorkspace({
         } else {
           setFeedback({
             tone: "error",
+            ...result.problem,
             title: result.problem.title,
-            status: result.problem.status,
+            status: result.status,
             detail: result.problem.detail,
           });
         }
       });
     },
-    [csrfToken, refreshAll],
+    [animateConfirmationExit, csrfToken, refreshAll],
   );
 
   const submitCreateGuardian = guardianForm.handleSubmit((values) => {
     setFeedback(null);
+    const payload = {
+      fullName: values.fullName,
+      email: values.email?.trim() || null,
+      phoneNumber: values.phoneNumber?.trim() || null,
+      nationalIdNumber: values.nationalIdNumber?.trim() || null,
+      secondaryPhoneNumber: values.secondaryPhoneNumber?.trim() || null,
+      occupation: values.occupation?.trim() || null,
+      workplace: values.workplace?.trim() || null,
+    };
+    const isEditing = Boolean(editingGuardian);
+    const targetId = editingGuardian?.id ?? null;
     startTransition(async () => {
-      const result = await createGuardian(
-        {
-          fullName: values.fullName,
-          email: values.email,
-          phoneNumber: values.phoneNumber || null,
-        },
-        csrfToken,
-      );
+      const result = targetId
+        ? await updateGuardian(targetId, payload, csrfToken)
+        : await createGuardian(payload, csrfToken);
 
       if (result.ok) {
         setConfirmation(null);
         setFeedback({
           tone: "success",
-          title: "Responsable familiar registrado",
-          detail: `${result.data.fullName} (${result.data.email}) ya puede vincularse a expedientes estudiantiles.`,
+          title: isEditing ? "Responsable familiar actualizado" : "Responsable familiar registrado",
+          detail: result.data.email
+            ? `${result.data.fullName} (${result.data.email}) ${isEditing ? "actualizado correctamente." : "ya puede vincularse a expedientes estudiantiles."}`
+            : `${result.data.fullName} ${isEditing ? "actualizado correctamente." : "ya puede vincularse a expedientes estudiantiles."}`,
         });
-        linkGuardianForm.setValue("guardianId", result.data.id);
+        if (!isEditing) {
+          linkGuardianForm.setValue("guardianId", result.data.id);
+        }
+        if (!(await animateCreatePanelExit())) return;
         setOpenDrawer(null);
-        guardianForm.reset({ fullName: "", email: "", phoneNumber: "" });
+        setEditingGuardian(null);
+        guardianForm.reset({
+          fullName: "",
+          email: "",
+          phoneNumber: "",
+          nationalIdNumber: "",
+          secondaryPhoneNumber: "",
+          occupation: "",
+          workplace: "",
+        });
         await refreshAll();
-        router.push("/guardians");
+        if (!isEditing && window.location.pathname.endsWith("/new")) {
+          router.push("/guardians");
+        }
       } else {
         setFeedback({
           tone: "error",
+          ...result.problem,
           title: result.problem.title,
-          status: result.problem.status,
+          status: result.status,
           detail: result.problem.detail,
         });
       }
@@ -400,8 +606,9 @@ export function useStudentsWorkspace({
       } else {
         setFeedback({
           tone: "error",
+          ...result.problem,
           title: result.problem.title,
-          status: result.problem.status,
+          status: result.status,
           detail: result.problem.detail,
         });
       }
@@ -424,8 +631,9 @@ export function useStudentsWorkspace({
       } else {
         setFeedback({
           tone: "error",
+          ...result.problem,
           title: result.problem.title,
-          status: result.problem.status,
+          status: result.status,
           detail: result.problem.detail,
         });
       }
@@ -452,8 +660,9 @@ export function useStudentsWorkspace({
       } else {
         setFeedback({
           tone: "error",
+          ...result.problem,
           title: result.problem.title,
-          status: result.problem.status,
+          status: result.status,
           detail: result.problem.detail,
         });
       }
@@ -469,6 +678,7 @@ export function useStudentsWorkspace({
         setActionLoadingId(null);
 
         if (result.ok) {
+          if (!(await animateConfirmationExit())) return;
           setConfirmation(null);
           setFeedback({
             tone: "success",
@@ -479,14 +689,60 @@ export function useStudentsWorkspace({
         } else {
           setFeedback({
             tone: "error",
+            ...result.problem,
             title: result.problem.title,
-            status: result.problem.status,
+            status: result.status,
             detail: result.problem.detail,
           });
         }
       });
     },
-    [csrfToken, refreshAll],
+    [animateConfirmationExit, csrfToken, refreshAll],
+  );
+
+  const handleUnlinkGuardian = useCallback(
+    (studentId: string, guardianId: string, guardianName: string) => {
+      setFeedback(null);
+      setActionLoadingId(guardianId);
+      startTransition(async () => {
+        const result = await unlinkStudentGuardian(studentId, guardianId, csrfToken);
+        setActionLoadingId(null);
+        if (!result.ok) {
+          setFeedback({
+            tone: "error",
+            ...result.problem,
+            title: result.problem.title,
+            status: result.status,
+            detail: result.problem.detail,
+          });
+          return;
+        }
+        if (!(await animateConfirmationExit())) return;
+        setConfirmation(null);
+        focusLinkGuardianAfterUnlink.current = true;
+        setDirectory((current) => ({
+          ...current,
+          students: current.students.map((student) =>
+            student.id === studentId
+              ? {
+                  ...student,
+                  guardians: student.guardians.filter((g) => g.guardianId !== guardianId),
+                }
+              : student,
+          ),
+        }));
+        if (linkGuardianForm.getValues("guardianId") === guardianId) {
+          linkGuardianForm.resetField("guardianId", { defaultValue: "" });
+        }
+        setFeedback({
+          tone: "success",
+          title: "Responsable desvinculado",
+          detail: `${guardianName} dejó de estar vinculado a este estudiante. Su registro y sus vínculos con otros estudiantes se conservan.`,
+        });
+        await refreshAll();
+      });
+    },
+    [animateConfirmationExit, csrfToken, linkGuardianForm, refreshAll],
   );
 
   const metrics = useMemo(() => {
@@ -525,7 +781,10 @@ export function useStudentsWorkspace({
       : undefined;
   const confirmationContext = confirmationEnrollment
     ? `${confirmationEnrollment.gradeLevelName} ${confirmationEnrollment.sectionCode} · ${confirmationEnrollment.academicYearCode}`
-    : (confirmationStudent?.studentCode ?? null);
+    : confirmation?.kind === "unlink-guardian"
+      ? (directory.students.find((student) => student.id === confirmation.studentId)?.fullName ??
+        null)
+      : (confirmationStudent?.studentCode ?? null);
 
   return {
     directoryAvailable,
@@ -544,16 +803,23 @@ export function useStudentsWorkspace({
       if (!confirmation || isPending) return;
       if (confirmation.kind === "student")
         handleToggleStudentActive(confirmation.id, confirmation.name, confirmation.active);
+      else if (confirmation.kind === "unlink-guardian")
+        handleUnlinkGuardian(confirmation.studentId, confirmation.id, confirmation.name);
       else handleWithdrawEnrollment(confirmation.id, confirmation.name);
     },
     closeCreatePanel: () => {
       if (isPending) return;
       setOpenDrawer(null);
+      setEditingStudent(null);
+      setEditingGuardian(null);
       if (window.location.pathname.endsWith("/new"))
         router.replace(
           window.location.pathname.startsWith("/guardians") ? "/guardians" : "/students",
         );
     },
+    registerCreatePanelExit,
+    registerConfirmationExit,
+    linkGuardianButtonId,
     directory,
     enrollmentsOverview,
     availableSections,
@@ -563,6 +829,10 @@ export function useStudentsWorkspace({
     setActiveView,
     openDrawer,
     setOpenDrawer,
+    editingStudent,
+    editingGuardian,
+    openEditStudent,
+    openEditGuardian,
     toggleDrawer,
     selectedStudent,
     selectedStudentId,
@@ -587,8 +857,15 @@ export function useStudentsWorkspace({
       setConfirmation({ kind: "student", id, name, active }),
     handleWithdrawEnrollment: (id: string, name: string) =>
       setConfirmation({ kind: "withdraw", id, name }),
+    handleUnlinkGuardian: (studentId: string, guardianId: string, name: string) => {
+      if (isPending) return;
+      setFeedback(null);
+      setConfirmation({ kind: "unlink-guardian", id: guardianId, studentId, name });
+    },
     studentForm,
     submitCreateStudent,
+    editStudentForm,
+    submitUpdateStudent,
     guardianForm,
     submitCreateGuardian,
     linkGuardianForm,

@@ -9,6 +9,7 @@ import {
   fetchEnrollmentsOverview,
   fetchStudentDirectoryOverview,
   linkStudentGuardian,
+  unlinkStudentGuardian,
   transferStudentSection,
   withdrawEnrollment,
 } from "./students-api";
@@ -43,6 +44,44 @@ describe("frontera BFF de estudiantes y responsables", () => {
   };
   const enrollment = { studentId, sectionId: randomUUID() };
   const transfer = { targetSectionId: randomUUID() };
+
+  it("desvincula solo la pareja estudiante/responsable mediante DELETE con CSRF y sin cuerpo", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetcher);
+    expect(await unlinkStudentGuardian(studentId, link.guardianId, csrfToken)).toEqual({
+      ok: true,
+      status: 204,
+      data: undefined,
+    });
+    const [url, init] = fetcher.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`/api/bff/tenant/students/${studentId}/guardians/${link.guardianId}`);
+    expect(init.method).toBe("DELETE");
+    expect(init.body).toBeUndefined();
+    expect(init.credentials).toBe("same-origin");
+    const headers = new Headers(init.headers);
+    expect(headers.get("X-CSRF-Token")).toBe(csrfToken);
+    expect(headers.has("Authorization")).toBe(false);
+    expect(headers.has("X-Tenant-Id")).toBe(false);
+  });
+
+  it("codifica ambos identificadores de la desvinculación sin permitir rutas ni query ajenas", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetcher);
+    const student = "../students?tenantId=foreign";
+    const guardian = "../guardians?delete=all";
+    await unlinkStudentGuardian(student, guardian, csrfToken);
+    expect(fetcher.mock.calls[0][0]).toBe(
+      `/api/bff/tenant/students/${encodeURIComponent(student)}/guardians/${encodeURIComponent(guardian)}`,
+    );
+  });
+
+  it.each([403, 404, 409])("conserva el error %s al fallar la desvinculación", async (status) => {
+    const problem = { title: "No se pudo desvincular", status, detail: "El vínculo no cambió." };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(problem, { status })));
+    const result = await unlinkStudentGuardian(studentId, link.guardianId, csrfToken);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.problem).toMatchObject(problem);
+  });
 
   it.each([
     {

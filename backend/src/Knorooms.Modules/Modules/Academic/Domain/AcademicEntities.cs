@@ -10,6 +10,20 @@ public enum EducationalStage
     Secondary = 3
 }
 
+public enum EducationalCycle
+{
+    FirstCycle = 1,
+    SecondCycle = 2
+}
+
+public enum SecondaryModality
+{
+    General = 0,
+    Academic = 1,
+    TechnicalProfessional = 2,
+    Arts = 3
+}
+
 public enum SchoolShift
 {
     Morning = 1,
@@ -100,6 +114,10 @@ public sealed class GradeLevel : TenantScopedEntity
 {
     public EducationalStage Stage { get; private set; }
 
+    public EducationalCycle Cycle { get; private set; } = EducationalCycle.FirstCycle;
+
+    public SecondaryModality Modality { get; private set; } = SecondaryModality.General;
+
     public int OfficialGradeNumber { get; private set; }
 
     public string Code { get; private set; } = string.Empty;
@@ -115,7 +133,9 @@ public sealed class GradeLevel : TenantScopedEntity
         EducationalStage stage,
         int officialGradeNumber,
         string code,
-        string displayName)
+        string displayName,
+        EducationalCycle? cycle = null,
+        SecondaryModality modality = SecondaryModality.General)
     {
         if (tenantId == Guid.Empty)
         {
@@ -132,15 +152,52 @@ public sealed class GradeLevel : TenantScopedEntity
             return Result.Failure<GradeLevel>(Error.Validation("GradeLevel.InvalidName", "Código y etiqueta del grado son obligatorios."));
         }
 
+        var resolvedCycle = cycle ?? (officialGradeNumber <= 3 ? EducationalCycle.FirstCycle : EducationalCycle.SecondCycle);
+        var resolvedModality = stage == EducationalStage.Secondary && resolvedCycle == EducationalCycle.SecondCycle
+            ? modality
+            : SecondaryModality.General;
+
         return Result.Success(new GradeLevel
         {
             Id = Guid.CreateVersion7(),
             TenantId = tenantId,
             Stage = stage,
+            Cycle = resolvedCycle,
+            Modality = resolvedModality,
             OfficialGradeNumber = officialGradeNumber,
             Code = code.Trim().ToUpperInvariant(),
             DisplayName = displayName.Trim()
         });
+    }
+
+    public Result Update(
+        EducationalStage stage,
+        int officialGradeNumber,
+        string code,
+        string displayName,
+        EducationalCycle cycle,
+        SecondaryModality modality)
+    {
+        if (officialGradeNumber is < 1 or > 12)
+        {
+            return Result.Failure(Error.Validation("GradeLevel.InvalidNumber", "El número oficial de grado debe estar entre 1 y 12."));
+        }
+
+        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(displayName))
+        {
+            return Result.Failure(Error.Validation("GradeLevel.InvalidName", "Código y etiqueta del grado son obligatorios."));
+        }
+
+        Stage = stage;
+        OfficialGradeNumber = officialGradeNumber;
+        Code = code.Trim().ToUpperInvariant();
+        DisplayName = displayName.Trim();
+        Cycle = cycle;
+        Modality = stage == EducationalStage.Secondary && cycle == EducationalCycle.SecondCycle
+            ? modality
+            : SecondaryModality.General;
+        MarkUpdated();
+        return Result.Success();
     }
 }
 
@@ -189,6 +246,20 @@ public sealed class SchoolSection : TenantScopedEntity
             Capacity = capacity
         });
     }
+
+    public Result Update(string code, SchoolShift shift, int capacity)
+    {
+        if (string.IsNullOrWhiteSpace(code) || capacity <= 0)
+        {
+            return Result.Failure(Error.Validation("Section.InvalidData", "Código de sección y capacidad positiva son obligatorios."));
+        }
+
+        Code = code.Trim().ToUpperInvariant();
+        Shift = shift;
+        Capacity = capacity;
+        MarkUpdated();
+        return Result.Success();
+    }
 }
 
 public sealed class Subject : TenantScopedEntity
@@ -215,6 +286,19 @@ public sealed class Subject : TenantScopedEntity
             Code = code.Trim().ToUpperInvariant(),
             Name = name.Trim()
         });
+    }
+
+    public Result Update(string code, string name)
+    {
+        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(name))
+        {
+            return Result.Failure(Error.Validation("Subject.InvalidData", "Código y nombre de asignatura son obligatorios."));
+        }
+
+        Code = code.Trim().ToUpperInvariant();
+        Name = name.Trim();
+        MarkUpdated();
+        return Result.Success();
     }
 }
 

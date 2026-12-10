@@ -37,25 +37,9 @@
   height: 3rem;
   padding-left: 2.75rem;
 }
-.select {
-  appearance: none;
-  border: 0;
-  border-radius: var(--radius-school-control);
-  background: var(--color-school-app);
-  color: var(--color-school-ink);
-  font-size: var(--text-school-small);
-  height: 3rem;
-  padding: 0 2.5rem 0 1rem;
-}
-.selectWrap {
-  position: relative;
-}
-.selectIcon {
-  position: absolute;
-  right: 1rem;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
+.statusSelect {
+  min-height: 3rem;
+  width: 14rem;
 }
 .table {
   table-layout: fixed;
@@ -145,6 +129,18 @@
   background: var(--color-school-surface);
   border-radius: var(--radius-school-card);
 }
+.unlinkGuardian {
+  flex-shrink: 0;
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out,
+    border-color 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .unlinkGuardian {
+    transition: none;
+  }
+}
 .switches {
   border: 0;
   background: var(--color-school-app);
@@ -181,8 +177,7 @@
   .filters {
     flex-direction: column;
   }
-  .selectWrap,
-  .select {
+  .statusSelect {
     width: 100%;
   }
   .summary dl {

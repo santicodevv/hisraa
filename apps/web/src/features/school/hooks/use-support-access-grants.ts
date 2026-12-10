@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSchoolFeedback } from "./use-school-feedback";
 import { useRouter } from "next/navigation";
 import {
   executeSchoolSupportGrantAction,
@@ -23,7 +24,8 @@ export function useSupportAccessGrants({
   const router = useRouter();
   const [grants, setGrants] = useState<SupportAccessGrantDto[]>(initialGrants);
   const [problem, setProblem] = useState<ProblemDetails | null>(initialProblem);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Parameters<typeof useSchoolFeedback>[0]>(null);
+  useSchoolFeedback(feedback);
   const [busyGrantId, setBusyGrantId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -43,14 +45,14 @@ export function useSupportAccessGrants({
 
   async function handleGrantAction(grant: SupportAccessGrantDto, action: SupportGrantAction) {
     setProblem(null);
-    setSuccessMessage(null);
+    setFeedback(null);
     setBusyGrantId(grant.id);
 
     const result = await executeSchoolSupportGrantAction(grant.id, action, csrfToken);
     setBusyGrantId(null);
 
     if (!result.ok) {
-      setProblem(result.problem);
+      setFeedback({ tone: "error", ...result.problem, status: result.status });
       return;
     }
 
@@ -82,18 +84,18 @@ export function useSupportAccessGrants({
     );
 
     const labels: Record<SupportGrantAction, string> = {
-      approve: `La solicitud de soporte (${grant.id}) fue aprobada.`,
-      reject: `La solicitud de soporte (${grant.id}) fue rechazada.`,
-      revoke: `El acceso temporal de soporte (${grant.id}) fue revocado inmediatamente.`,
+      approve: "Solicitud de soporte aprobada",
+      reject: "Solicitud de soporte rechazada",
+      revoke: "Acceso temporal de soporte revocado",
     };
-    setSuccessMessage(labels[action]);
+    setFeedback({ tone: "success", title: labels[action] });
     router.refresh();
   }
 
   return {
     grants,
     problem,
-    successMessage,
+    successMessage: null,
     busyGrantId,
     refreshing,
     refreshGrants,

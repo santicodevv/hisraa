@@ -56,3 +56,81 @@
     padding: 1.25rem;
   }
 }
+
+.field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  border-color: var(--color-school-border);
+  box-shadow: 0 0 0 1px transparent;
+}
+.field
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):not(
+    :disabled
+  ):not([readonly]):focus {
+  outline: none;
+  border-color: var(--color-school-secondary);
+  box-shadow: 0 0 0 1px var(--color-school-secondary);
+}
+.field
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    select,
+    textarea
+  )[aria-invalid="true"] {
+  border-color: var(--color-school-error);
+}
+.field
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):not(
+    :disabled
+  ):not([readonly])[aria-invalid="true"]:focus {
+  border-color: var(--color-school-error);
+  box-shadow: 0 0 0 1px var(--color-school-error);
+}
+.fieldError {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: -0.5rem;
+  opacity: 0;
+  visibility: hidden;
+}
+.fieldError[data-visible="true"] {
+  grid-template-rows: 1fr;
+  margin-top: 0;
+  opacity: 1;
+  visibility: visible;
+}
+.fieldErrorContent {
+  min-height: 0;
+  overflow: hidden;
+}
+.fieldErrorContent > p {
+  color: var(--color-school-error);
+  font-size: var(--text-school-small);
+  line-height: var(--text-school-small--line-height);
+}
+@media (hover: hover) and (pointer: fine) {
+  .field
+    :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):not(
+      :disabled
+    ):not([readonly]):not([aria-invalid="true"]):hover {
+    border-color: var(--color-school-secondary);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .field
+    :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):not(
+      :disabled
+    ):not([readonly]) {
+    transition:
+      border-color 160ms var(--ease-school-out),
+      box-shadow 160ms var(--ease-school-out);
+  }
+  .fieldError {
+    transition:
+      grid-template-rows 180ms var(--ease-school-out),
+      margin-top 180ms var(--ease-school-out),
+      opacity 120ms var(--ease-school-out),
+      visibility 0s linear 180ms;
+  }
+  .fieldError[data-visible="true"] {
+    transition-delay: 0s;
+  }
+}

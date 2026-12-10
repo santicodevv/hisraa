@@ -1,5 +1,6 @@
 "use client";
 import { FeedbackBanner } from "@/components/shared/feedback-banner";
+import { ProblemAlert } from "@/components/api/problem-alert";
 import { SectionCard } from "@/components/shared/section-card";
 import { RefreshButton } from "@/components/shared/refresh-button";
 import { useCommercialManager } from "../hooks/use-commercial-manager";
@@ -32,6 +33,7 @@ export function CommercialManager({
         successTitle="Operación completada"
         successMessage={s.success}
       />
+      {s.loadProblem && <ProblemAlert problem={s.loadProblem} />}
       <SectionCard
         title={institutionId ? "Suscripción y módulos" : "Planes comerciales"}
         headerAction={<RefreshButton loading={s.busy} onClick={s.refresh} />}

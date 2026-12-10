@@ -1,19 +1,23 @@
 import { SchoolSidePanel } from "../../components/school-side-panel";
 import { EmptyState } from "@/components/shared/empty-state";
-import { ProblemAlert } from "@/components/api/problem-alert";
 import { TeacherAssignmentFields } from "./teacher-assignment-fields";
 import { SubjectFields } from "./subject-fields";
 import { SchoolSectionFields } from "./school-section-fields";
 import { GradeLevelFields } from "./grade-level-fields";
 import { AcademicYearFields } from "./academic-year-fields";
 import type { AcademicState } from "../hooks/use-academic-workspace";
-import type { AcademicMember } from "../schemas/academic-view";
+import { selectAcademicTeachers, type AcademicMember } from "../schemas/academic-view";
 const titles: Record<string, string> = {
   year: "Crear año escolar",
   grade: "Registrar grado",
   section: "Crear sección",
   subject: "Registrar materia",
   assignment: "Asignar docente",
+};
+const editTitles: Record<string, string> = {
+  grade: "Editar grado",
+  section: "Editar sección",
+  subject: "Editar materia",
 };
 const subtitles: Record<string, string> = {
   year: "Define el período escolar",
@@ -46,37 +50,39 @@ export function AcademicRecordForm({
             ? s.submitCreateSubject
             : s.submitAssignTeacher;
   const blocked = kind === "assignment" && (!canReadMembers || !membersAvailable);
+  const yearBlockedReason = kind === "year" ? s.yearCreationBlockedReason : null;
+  const isEditing = s.editingTarget?.kind === kind;
+  const panelTitle = (isEditing ? editTitles[kind] : titles[kind]) ?? "Registro académico";
+  const submitLabel = isEditing ? "Guardar cambios" : (titles[kind] ?? "Guardar");
   const missingPrerequisites =
-    kind === "assignment"
-      ? !members.some((item) => item.status === "Active") ||
+    !isEditing &&
+    (kind === "assignment"
+      ? !selectAcademicTeachers(members).length ||
         !s.availableSections.length ||
         !s.overview.subjects.length
       : kind === "section" &&
         (!s.overview.academicYears.some((item) => !item.isClosed) ||
-          !s.overview.gradeLevels.length);
+          !s.overview.gradeLevels.length));
   return (
     <SchoolSidePanel
-      title={titles[kind] ?? "Registro académico"}
+      title={panelTitle}
       subtitle={subtitles[kind] ?? ""}
       busy={s.isPending}
       onClose={s.closeDrawer}
+      onExitAnimationReady={s.registerRecordPanelExit}
       onSubmit={blocked ? (event) => event.preventDefault() : submit}
-      submitLabel={titles[kind] ?? "Guardar"}
-      submitDisabled={blocked || missingPrerequisites}
+      submitLabel={submitLabel}
+      submitDisabled={blocked || missingPrerequisites || Boolean(yearBlockedReason)}
     >
-      {s.feedback?.tone === "error" && (
-        <ProblemAlert
-          problem={{
-            title: s.feedback.title,
-            status: s.feedback.status ?? 500,
-            detail: s.feedback.detail,
-          }}
-        />
+      {yearBlockedReason && (
+        <p role="status" className="text-school-small text-school-secondary">
+          {yearBlockedReason}
+        </p>
       )}
       {!blocked && missingPrerequisites && (
         <p role="status" className="text-school-small text-school-secondary">
           {kind === "assignment"
-            ? "Necesitas una sección de un año abierto, una materia y un miembro activo para asignar un docente."
+            ? "Necesitas una sección de un año abierto, una materia y un docente activo para asignar una carga."
             : "Necesitas un año escolar abierto y un grado registrado para crear una sección."}
         </p>
       )}

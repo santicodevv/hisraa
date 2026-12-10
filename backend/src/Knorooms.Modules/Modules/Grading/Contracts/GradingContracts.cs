@@ -13,7 +13,13 @@ public sealed record GradingWorkspaceOverviewDto(
     IReadOnlyList<EvaluationPolicyVersionDto> Policies,
     EvaluationPolicyVersionDto? ActivePolicy,
     GradingMetricsDto Metrics,
-    IReadOnlyList<StudentGradebookRowDto> GradebookRows);
+    IReadOnlyList<StudentGradebookRowDto> GradebookRows,
+    Guid? SelectedTeacherAssignmentId = null,
+    bool CanRecord = false,
+    bool CanPublish = false,
+    bool CanReopen = false,
+    string? BlockedReason = null,
+    IReadOnlyList<PeriodPublicationDto>? PeriodPublications = null);
 
 public sealed record EvaluationPolicyVersionDto(
     Guid Id,
@@ -52,7 +58,10 @@ public sealed record StudentGradebookRowDto(
     string? ApprovedByDisplayName,
     string? CorrectionReason,
     DateTimeOffset? UpdatedAtUtc,
-    IReadOnlyDictionary<string, decimal> PeriodScores);
+    IReadOnlyDictionary<string, decimal> PeriodScores,
+    decimal? FinalScore = null,
+    bool IsLocked = false,
+    bool OwnershipBlocked = false);
 
 public sealed record CreateEvaluationPolicyCommand(
     Guid AcademicYearId,
@@ -62,7 +71,8 @@ public sealed record CreateEvaluationPolicyCommand(
     decimal MinPassingScore,
     IReadOnlyList<string> EnabledPeriods,
     string? Notes,
-    bool IsValidatedWithPilotSchool);
+    bool IsValidatedWithPilotSchool,
+    string? FinalCalculation = null);
 
 public sealed record StudentGradeInput(
     Guid EnrollmentId,
@@ -74,7 +84,8 @@ public sealed record RecordSectionGradesBatchCommand(
     Guid SubjectId,
     Guid EvaluationPolicyVersionId,
     string PeriodCode,
-    IReadOnlyList<StudentGradeInput> Grades);
+    IReadOnlyList<StudentGradeInput> Grades,
+    Guid? TeacherAssignmentId = null);
 
 public sealed record GradesBatchRecordResultDto(
     Guid SectionId,
@@ -99,11 +110,16 @@ public sealed record GradeEntryDto(
 
 public interface IGradingService
 {
-    Task<GradingWorkspaceOverviewDto> GetGradingWorkspaceOverviewAsync(
+    Task<Result<IReadOnlyList<GradingCourseDto>>> ListMyCoursesAsync(CancellationToken cancellationToken = default);
+    Task<Result<PeriodPublicationDto>> PublishPeriodAsync(Guid assignmentId, string periodCode, Guid policyId, CancellationToken cancellationToken = default);
+    Task<Result> ReopenPeriodAsync(Guid assignmentId, string periodCode, string reason, CancellationToken cancellationToken = default);
+
+    Task<Result<GradingWorkspaceOverviewDto>> GetGradingWorkspaceOverviewAsync(
         Guid? academicYearId = null,
         Guid? sectionId = null,
         Guid? subjectId = null,
         string? periodCode = null,
+        Guid? teacherAssignmentId = null,
         CancellationToken cancellationToken = default);
 
     Task<Result<EvaluationPolicyVersionDto>> CreateEvaluationPolicyAsync(
@@ -118,3 +134,8 @@ public interface IGradingService
         Guid gradeEntryId,
         CancellationToken cancellationToken = default);
 }
+
+public sealed record PeriodPublicationDto(string PeriodCode, Guid? PublicationId, int VersionNumber, bool IsPublished, DateTimeOffset? PublishedAtUtc);
+public sealed record GradingCourseDto(Guid TeacherAssignmentId, Guid AcademicYearId, string AcademicYearName,
+    Guid SectionId, string SectionLabel, Guid SubjectId, string SubjectName, bool IsAcademicYearClosed,
+    IReadOnlyList<PeriodPublicationDto> PeriodPublications);

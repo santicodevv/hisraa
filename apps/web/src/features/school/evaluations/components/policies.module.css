@@ -1,0 +1,324 @@
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.headerText {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.yearSelect {
+  min-width: 180px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-card);
+  background: var(--color-school-surface);
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  font-weight: 500;
+}
+
+.cardTitle {
+  margin: 0;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-card);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+}
+
+.cardCode {
+  margin-top: 4px;
+  color: var(--color-school-muted);
+  font-size: var(--text-school-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-app);
+}
+
+.statLabel {
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  font-weight: 500;
+}
+
+.statValue {
+  margin: 0;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-card);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.statValueText {
+  margin: 0;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-small);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-school-border);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-small);
+  line-height: 1.5;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sectionHeading h2 {
+  margin: 0;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-button);
+  font-weight: 600;
+}
+
+.sectionHeading span {
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.historyCard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-card);
+  background: var(--color-school-surface);
+}
+
+.historyMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-school-border);
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.historyMetaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.emptyCard {
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-card);
+  background: var(--color-school-surface);
+  padding: 40px 24px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.formSection {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.formSection + .formSection {
+  padding-top: 20px;
+  border-top: 1px solid var(--color-school-border);
+}
+
+.formSectionTitle {
+  margin: 0;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-button);
+  font-weight: 600;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px 20px;
+}
+
+.hint {
+  display: block;
+  margin-top: 6px;
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  line-height: 1.45;
+}
+
+.notice {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-app);
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  line-height: 1.5;
+}
+
+.details summary {
+  cursor: pointer;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-small);
+  font-weight: 600;
+}
+
+.details[open] summary {
+  margin-bottom: 14px;
+}
+
+.checkboxRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-small);
+  cursor: pointer;
+}
+
+.formFooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-school-border);
+}
+
+.editorPanel {
+  max-width: 560px;
+}
+
+.groupTitle {
+  margin-top: 4px;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-button);
+  font-weight: 600;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--color-school-border);
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-surface);
+  color: var(--color-school-ink);
+  font-size: var(--text-school-body);
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.textarea::placeholder {
+  color: var(--color-school-muted);
+}
+
+.advanced {
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-surface);
+  overflow: hidden;
+}
+
+.advanced summary {
+  padding: 12px 14px;
+  background: var(--color-school-app);
+  color: var(--color-school-ink);
+  font-size: var(--text-school-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.advancedBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 14px;
+  border-top: 1px solid var(--color-school-border);
+}
+
+.advancedText {
+  margin: 0;
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  line-height: 1.5;
+}
+
+.checkboxText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

@@ -25,9 +25,8 @@ export function getRedisClient(): Redis {
     // Errors are handled at call sites
   });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForRedis.knoroomsRedis = client;
-  }
+  // Cachear siempre el singleton (también en producción) para evitar fugas de conexiones TCP a Redis.
+  globalForRedis.knoroomsRedis = client;
 
   return client;
 }

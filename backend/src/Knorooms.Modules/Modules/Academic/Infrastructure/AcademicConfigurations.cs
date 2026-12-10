@@ -48,6 +48,8 @@ internal sealed class GradeLevelConfiguration : IEntityTypeConfiguration<GradeLe
         builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
         builder.Property(x => x.Stage).HasColumnName("stage").HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(x => x.Cycle).HasColumnName("cycle").HasConversion<string>().HasMaxLength(24).HasDefaultValue(EducationalCycle.FirstCycle).IsRequired();
+        builder.Property(x => x.Modality).HasColumnName("modality").HasConversion<string>().HasMaxLength(32).HasDefaultValue(SecondaryModality.General).IsRequired();
         builder.Property(x => x.OfficialGradeNumber).HasColumnName("official_grade_number").IsRequired();
         builder.Property(x => x.Code).HasColumnName("code").HasMaxLength(32).IsRequired();
         builder.Property(x => x.DisplayName).HasColumnName("display_name").HasMaxLength(120).IsRequired();
@@ -139,6 +141,8 @@ internal sealed class TeacherAssignmentConfiguration : IEntityTypeConfiguration<
     {
         builder.ToTable("teacher_assignments");
         builder.HasKey(x => x.Id);
+        builder.HasAlternateKey(x => new { x.TenantId, x.Id })
+            .HasName("ak_teacher_assignments_tenant_id");
 
         builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();

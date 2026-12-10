@@ -20,6 +20,14 @@ internal sealed class StudentEnrollmentConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.AcademicYearId).HasColumnName("academic_year_id").IsRequired();
         builder.Property(x => x.SectionId).HasColumnName("section_id").IsRequired();
         builder.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(x => x.AdmissionType).HasColumnName("admission_type").HasConversion<string>().HasMaxLength(24).HasDefaultValue(EnrollmentAdmissionType.NewAdmission).IsRequired();
+        builder.Property(x => x.IsRepeatingGrade).HasColumnName("is_repeating_grade").HasDefaultValue(false).IsRequired();
+        builder.Property(x => x.ScholarshipStatus).HasColumnName("scholarship_status").HasConversion<string>().HasMaxLength(24).HasDefaultValue(ScholarshipStatus.None).IsRequired();
+        builder.Property(x => x.ScholarshipNotes).HasColumnName("scholarship_notes").HasMaxLength(200);
+        builder.Property(x => x.PreviousSchoolName).HasColumnName("previous_school_name").HasMaxLength(160);
+        builder.Property(x => x.PreviousSchoolMinerdCode).HasColumnName("previous_school_minerd_code").HasMaxLength(32);
+        builder.Property(x => x.StatusReason).HasColumnName("status_reason").HasMaxLength(300);
+        builder.Property(x => x.StatusChangedAtUtc).HasColumnName("status_changed_at_utc");
         builder.Property(x => x.EnrolledAtUtc).HasColumnName("enrolled_at_utc").IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");

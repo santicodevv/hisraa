@@ -8,6 +8,7 @@ import type { EnrollmentsWorkspaceData } from "../schemas/enrollment-types";
 import { EnrollmentSections } from "./enrollment-sections";
 import { EnrollmentRoster } from "./enrollment-roster";
 import { EnrollmentPanel } from "./enrollment-panel";
+import { EnrollmentStatusPanel } from "./enrollment-status-panel";
 import styles from "./enrollments.module.css";
 
 export function EnrollmentsWorkspace({ data }: { data: EnrollmentsWorkspaceData }) {
@@ -91,6 +92,7 @@ export function EnrollmentsWorkspace({ data }: { data: EnrollmentsWorkspaceData 
         </>
       )}
       {s.panelOpen && <EnrollmentPanel state={s} />}
+      {s.statusTarget && <EnrollmentStatusPanel state={s} />}
     </div>
   );
 }

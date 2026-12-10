@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
+import { getProblemPresentation } from "@/lib/api/problem-presentation";
 import {
   getInstitutionSetup,
   inviteAdministrator,
@@ -52,8 +53,7 @@ export function useAdministratorDialog(id: string, csrfToken: string, onChanged:
     try {
       const result = await operation();
       if (!result.ok) {
-        setProblem(result.problem);
-        toast.error(result.problem.detail ?? "No se pudo completar la invitación.", {
+        toast.error(getProblemPresentation(result.problem).message, {
           id: toastId,
         });
         await refresh();

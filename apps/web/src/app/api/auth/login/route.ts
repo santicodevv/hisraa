@@ -1,6 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { loginWithPassword, toSessionUser } from "@/lib/auth/backend-auth";
 import { validateOriginMatchesHost } from "@/lib/auth/csrf";
+import {
+  buildRateLimitProblemResponse,
+  checkIpRateLimit,
+  extractClientIp,
+} from "@/lib/auth/rate-limit";
 import { deriveRequestOrigin } from "@/lib/auth/request-origin";
 import { sanitizeReturnTo } from "@/lib/auth/return-to";
 import {
@@ -79,11 +84,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  const clientIp = extractClientIp(request.headers);
+  const rateLimit = await checkIpRateLimit({
+    bucket: "auth-login",
+    clientIp,
+    host,
+    limit: 10,
+    windowSeconds: 60,
+  });
+  if (!rateLimit.allowed) {
+    return buildRateLimitProblemResponse(rateLimit);
+  }
+
   const result = await loginWithPassword({
     email,
     password,
     forwardedHost: host,
     forwardedProto: proto,
+    clientIp,
   });
 
   if (!result.ok) {
@@ -97,6 +115,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         status: result.problem.status,
         headers: {
           "Content-Type": "application/problem+json",
+          "Cache-Control": "no-store",
+        },
+      },
+    );
+  }
+
+  if (result.mfaRequired) {
+    return NextResponse.json(
+      {
+        authenticated: false,
+        mfaRequired: true,
+        challengeToken: result.challengeToken,
+        challengeExpiresAtUtc: result.challengeExpiresAtUtc,
+        returnTo,
+      },
+      {
+        status: 200,
+        headers: {
           "Cache-Control": "no-store",
         },
       },

@@ -1,0 +1,331 @@
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: calc(100dvh - var(--spacing-school-content-y) * 2);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.headerText {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px 24px;
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-card);
+  background: var(--color-school-surface);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card {
+    transition: border-color 160ms var(--ease-school-out);
+  }
+  .card:hover {
+    border-color: var(--color-school-secondary);
+  }
+}
+
+.cardTop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cardTitleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cardTitleButton {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-card);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+}
+
+.cardTitleButton:focus-visible {
+  outline: 2px solid var(--color-school-ink);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.cardDescription {
+  margin: 0;
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-small);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.cardMetaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cardFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-school-border);
+}
+
+.cardFooterActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.editorPanel {
+  max-width: 560px;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--color-school-border);
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-surface);
+  color: var(--color-school-ink);
+  font-size: var(--text-school-body);
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.textarea::placeholder {
+  color: var(--color-school-muted);
+}
+
+.readonlyMeta {
+  padding: 14px 16px;
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-app);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.readonlyMetaName {
+  color: var(--color-school-ink);
+  font-size: var(--text-school-body);
+  font-weight: 600;
+}
+
+.readonlyMetaDesc {
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-small);
+  line-height: 1.5;
+}
+
+.readonlyMetaHint {
+  margin-top: 4px;
+  color: var(--color-school-muted);
+  font-size: var(--text-school-label);
+}
+
+.groupsSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.groupsHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.groupsHeading h3 {
+  margin: 0;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-button);
+  font-weight: 600;
+}
+
+.groupsHeading span {
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.groupCard {
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-surface);
+  overflow: hidden;
+}
+
+.groupHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--color-school-app);
+}
+
+.groupToggleButton {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-small);
+  font-weight: 600;
+}
+
+.groupToggleButton:focus-visible {
+  outline: 2px solid var(--color-school-ink);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.groupChevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--color-school-secondary);
+  transition: transform 160ms var(--ease-school-out);
+}
+
+.groupChevron[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.groupCount {
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.groupList {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-school-border);
+}
+
+.permissionRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  border-top: 1px solid var(--color-school-border);
+}
+
+.permissionRow:first-child {
+  border-top: 0;
+}
+
+.permissionRow[data-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.permissionText {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.permissionName {
+  color: var(--color-school-ink);
+  font-size: var(--text-school-small);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.permissionDescription {
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  line-height: 1.45;
+}
+
+.permissionNote {
+  color: var(--color-school-muted);
+  font-size: var(--text-school-label);
+}
+
+.emptyCard {
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-card);
+  background: var(--color-school-surface);
+  padding: 40px 24px;
+}
+
+.notice {
+  padding: 12px 14px;
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-app);
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .groupChevron {
+    transition: none;
+  }
+}

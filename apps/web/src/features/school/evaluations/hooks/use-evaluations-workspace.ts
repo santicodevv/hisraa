@@ -1,10 +1,12 @@
 "use client";
+import { useSchoolFeedback } from "../../hooks/use-school-feedback";
 
 import { useCallback, useMemo, useState } from "react";
 import type {
   AcademicStructureOverviewDto,
   AttendanceStatus,
   GradingWorkspaceOverviewDto,
+  ProblemDetails,
   ReportCardSnapshotDto,
   ReportCardsOverviewDto,
   SectionAttendanceOverviewDto,
@@ -40,6 +42,9 @@ export interface FeedbackBanner {
   tone: "success" | "error";
   title: string;
   detail: string;
+  status?: number;
+  type?: string;
+  errors?: Record<string, string[]>;
 }
 
 export interface AttendanceDraftEntry {
@@ -113,6 +118,8 @@ export function useEvaluationsWorkspace({
   const [isLoadingFilters, setIsLoadingFilters] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
+  useSchoolFeedback(feedback);
+  const [problem, setProblem] = useState<ProblemDetails | null>(null);
 
   const dismissFeedback = useCallback(() => {
     setFeedback(null);
@@ -151,9 +158,13 @@ export function useEvaluationsWorkspace({
           view === "gradebook" || view === "policies"
             ? getGradingWorkspaceOverview({
                 academicYearId: nextYearId || undefined,
-                sectionId: nextSectionId || undefined,
-                subjectId: nextSubjectId || undefined,
-                periodCode: nextPeriod || undefined,
+                ...(view === "gradebook"
+                  ? {
+                      sectionId: nextSectionId || undefined,
+                      subjectId: nextSubjectId || undefined,
+                      periodCode: nextPeriod || undefined,
+                    }
+                  : {}),
               })
             : Promise.resolve(null),
           view === "report-cards"
@@ -166,12 +177,7 @@ export function useEvaluationsWorkspace({
         ]);
 
         const failed = [attRes, gradRes, rcRes].find((result) => result && !result.ok);
-        if (failed && !failed.ok)
-          setFeedback({
-            tone: "error",
-            title: failed.problem.title,
-            detail: failed.problem.detail ?? "No se pudieron actualizar los registros.",
-          });
+        setProblem(failed && !failed.ok ? { ...failed.problem, status: failed.status } : null);
         if (attRes?.ok) {
           setAttendanceOverview(attRes.data);
           setAttendanceDrafts({});
@@ -355,6 +361,8 @@ export function useEvaluationsWorkspace({
       if (!res.ok) {
         setFeedback({
           tone: "error",
+          ...res.problem,
+          status: res.status,
           title: res.problem.title || "No se pudo guardar la asistencia",
           detail:
             res.problem.detail ||
@@ -468,7 +476,8 @@ export function useEvaluationsWorkspace({
             versionNumber: values.versionNumber,
             name: values.name.trim(),
             minPassingScore: values.minPassingScore,
-            enabledPeriods: ["P1", "P2", "P3", "P4", "FINAL"],
+            enabledPeriods: ["P1", "P2", "P3", "P4"],
+            finalCalculation: values.finalCalculation,
             notes: values.notes?.trim() || null,
             isValidatedWithPilotSchool: values.isValidatedWithPilotSchool,
           },
@@ -478,6 +487,8 @@ export function useEvaluationsWorkspace({
         if (!res.ok) {
           setFeedback({
             tone: "error",
+            ...res.problem,
+            status: res.status,
             title: res.problem.title || "Error al crear la política",
             detail:
               res.problem.detail ||
@@ -486,7 +497,12 @@ export function useEvaluationsWorkspace({
           return false;
         }
 
-        await refreshWorkspace();
+        if (values.academicYearId && values.academicYearId !== selectedAcademicYearId) {
+          setSelectedAcademicYearId(values.academicYearId);
+          await refreshWorkspace({ academicYearId: values.academicYearId });
+        } else {
+          await refreshWorkspace();
+        }
         setFeedback({
           tone: "success",
           title: "Política de evaluación configurada",
@@ -497,7 +513,7 @@ export function useEvaluationsWorkspace({
         setIsSubmitting(false);
       }
     },
-    [csrfToken, refreshWorkspace],
+    [csrfToken, refreshWorkspace, selectedAcademicYearId],
   );
 
   const handleSaveGradesBatch = useCallback(async () => {
@@ -576,6 +592,8 @@ export function useEvaluationsWorkspace({
       if (!res.ok) {
         setFeedback({
           tone: "error",
+          ...res.problem,
+          status: res.status,
           title: res.problem.title || "No se pudieron guardar las calificaciones",
           detail: res.problem.detail || "Verifica los datos ingresados e inténtalo nuevamente.",
         });
@@ -613,6 +631,8 @@ export function useEvaluationsWorkspace({
         if (!res.ok) {
           setFeedback({
             tone: "error",
+            ...res.problem,
+            status: res.status,
             title: res.problem.title || "No se pudo aprobar la calificación",
             detail:
               res.problem.detail ||
@@ -674,6 +694,8 @@ export function useEvaluationsWorkspace({
         if (!res.ok) {
           setFeedback({
             tone: "error",
+            ...res.problem,
+            status: res.status,
             title: res.problem.title || "No se pudo emitir el boletín",
             detail:
               res.problem.detail ||
@@ -740,6 +762,7 @@ export function useEvaluationsWorkspace({
     isLoadingFilters,
     isSubmitting,
     feedback,
+    problem,
     dismissFeedback,
   };
 }

@@ -21,6 +21,9 @@ export const EVALUATION_PERIOD_OPTIONS = [
 ] as const;
 
 export const createEvaluationPolicySchema = z.object({
+  finalCalculation: z.enum(["FourPeriodArithmeticMean"], {
+    error: "Selecciona explícitamente cómo se calcula la final.",
+  }),
   academicYearId: z.string().uuid("Selecciona un año escolar válido."),
   policyCode: z
     .string()

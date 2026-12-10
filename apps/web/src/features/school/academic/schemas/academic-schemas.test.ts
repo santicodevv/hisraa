@@ -7,6 +7,8 @@ import {
   createGradeLevelSchema,
   createSchoolSectionSchema,
   createSubjectSchema,
+  getGradeCycleMeta,
+  getGradeModalityMeta,
   getInitials,
 } from "./academic-schemas";
 
@@ -190,5 +192,19 @@ describe("límites de los formularios académicos", () => {
     );
     expect(createSchoolSectionSchema.safeParse({ ...section, shift: "Night" }).success).toBe(false);
     expect(createGradeLevelSchema.safeParse({ ...grade, stage: "University" }).success).toBe(false);
+  });
+
+  it("valida ciclo y modalidad MINERD en grados académicos", () => {
+    expect(
+      createGradeLevelSchema.safeParse({
+        ...grade,
+        stage: "Secondary",
+        cycle: "SecondCycle",
+        modality: "TechnicalProfessional",
+      }).success,
+    ).toBe(true);
+    expect(getGradeCycleMeta("SecondCycle").label).toBe("2.º ciclo");
+    expect(getGradeModalityMeta("TechnicalProfessional").label).toBe("Técnico-Profesional");
+    expect(getGradeModalityMeta("Arts").label).toBe("Artes");
   });
 });

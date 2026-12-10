@@ -1,5 +1,39 @@
 import { z } from "zod";
-import type { EducationalStage, SchoolShift } from "@/lib/api/types";
+import type { EducationalStage, GradeCycle, GradeModality, SchoolShift } from "@/lib/api/types";
+
+export const GRADE_CYCLE_OPTIONS: Array<{ value: GradeCycle; label: string }> = [
+  { value: "FirstCycle", label: "1.º ciclo" },
+  { value: "SecondCycle", label: "2.º ciclo" },
+];
+
+export const GRADE_MODALITY_OPTIONS: Array<{ value: GradeModality; label: string }> = [
+  { value: "General", label: "General" },
+  { value: "Academic", label: "Académica" },
+  { value: "TechnicalProfessional", label: "Técnico-Profesional" },
+  { value: "Arts", label: "Artes" },
+];
+
+export const SECONDARY_SECOND_CYCLE_MODALITIES = GRADE_MODALITY_OPTIONS.filter(
+  (item) => item.value !== "General",
+);
+
+export function getGradeCycleMeta(cycle?: GradeCycle | null) {
+  return (
+    GRADE_CYCLE_OPTIONS.find((item) => item.value === cycle) ?? {
+      value: "FirstCycle" as GradeCycle,
+      label: "1.º ciclo",
+    }
+  );
+}
+
+export function getGradeModalityMeta(modality?: GradeModality | null) {
+  return (
+    GRADE_MODALITY_OPTIONS.find((item) => item.value === modality) ?? {
+      value: "General" as GradeModality,
+      label: "General",
+    }
+  );
+}
 
 export const EDUCATIONAL_STAGE_OPTIONS: Array<{
   value: EducationalStage;
@@ -166,6 +200,8 @@ export const createGradeLevelSchema = z.object({
     .trim()
     .min(3, "El nombre oficial del grado es obligatorio (ej. 4.º de Secundaria).")
     .max(120, "Máximo 120 caracteres."),
+  cycle: z.enum(["FirstCycle", "SecondCycle"]).optional(),
+  modality: z.enum(["General", "Academic", "TechnicalProfessional", "Arts"]).optional(),
 });
 
 export type CreateGradeLevelFormValues = z.infer<typeof createGradeLevelSchema>;

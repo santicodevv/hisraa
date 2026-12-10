@@ -48,7 +48,8 @@ describe("estados del workspace escolar", () => {
         initialProblem: { title: "Error de consulta QA", status: 503 },
       }),
     );
-    expect(markup).toContain("Error de consulta QA");
+    expect(markup).toContain("El servicio no está disponible en este momento");
+    expect(markup).not.toContain("Error de consulta QA");
     expect(markup).toContain("No se pudo cargar la información");
     expect(markup).toContain("Reintentar");
     expect(markup).not.toContain("Sin permiso para crear registros");

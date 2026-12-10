@@ -1,85 +1,56 @@
-import { headers } from "next/headers";
-import { MembersManager } from "@/components/school/members-manager";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
-import { StaffInvitationsPanel } from "@/features/school/components/staff-invitations-panel";
 import { SchoolRouteBoundary } from "@/features/school/components/school-route-boundary";
-import { getServerSession } from "@/lib/auth/session-store";
+import { MembersWorkspace } from "@/features/school/members/components/members-workspace";
+import { getSchoolContext } from "@/features/school/server/school-context";
 import { serverApiFetch } from "@/lib/api/server-api";
-import { resolveHost } from "@/lib/tenancy/host";
-import type {
-  InstitutionStaffInvitationDto,
-  MemberDto,
-  RoleDto,
-  TenantContextDto,
-} from "@/lib/api/types";
+import type { InstitutionStaffInvitationDto, MemberDto, RoleDto } from "@/lib/api/types";
 
 async function SchoolMembersPage() {
-  const incomingHeaders = await headers();
-  const rawHost =
-    incomingHeaders.get("x-forwarded-host") ??
-    incomingHeaders.get("host") ??
-    "colegio.localhost:3000";
-  const resolution = resolveHost(rawHost);
-  const slug = resolution.kind === "tenant" ? resolution.slug : "";
+  const data = await getSchoolContext();
+  const context = data.contextResult?.ok ? data.contextResult.data : null;
 
-  const session = await getServerSession();
-  const contextResult = session
-    ? await serverApiFetch<TenantContextDto>("/api/tenant/context")
-    : null;
-  const membersResult =
-    session && contextResult?.ok ? await serverApiFetch<MemberDto[]>("/api/tenant/members") : null;
-  const canManageMembers = Boolean(
-    contextResult?.ok && contextResult.data.permissions.includes("institution.members.manage"),
+  const canReadMembers = Boolean(context?.permissions.includes("institution.members.read"));
+  const canManageMembers = Boolean(context?.permissions.includes("institution.members.manage"));
+  const canReadRoles = Boolean(
+    context?.permissions.includes("institution.roles.read") || canManageMembers,
   );
-  const [invitationsResult, rolesResult] = canManageMembers
-    ? await Promise.all([
-        serverApiFetch<InstitutionStaffInvitationDto[]>("/api/tenant/staff-invitations"),
-        serverApiFetch<RoleDto[]>("/api/tenant/roles"),
-      ])
-    : [null, null];
+  const isAdmin = Boolean(context?.roles.some((role) => role.code === "InstitutionAdmin"));
 
-  const assignableRoles =
-    rolesResult?.ok && contextResult?.ok
-      ? rolesResult.data.filter((role) =>
-          role.permissions.every((permission) =>
-            contextResult.data.permissions.includes(permission),
-          ),
-        )
-      : [];
+  const [membersResult, invitationsResult, rolesResult] =
+    data.session && context && canReadMembers
+      ? await Promise.all([
+          serverApiFetch<MemberDto[]>("/api/tenant/members"),
+          canManageMembers
+            ? serverApiFetch<InstitutionStaffInvitationDto[]>("/api/tenant/staff-invitations")
+            : Promise.resolve(null),
+          canReadRoles ? serverApiFetch<RoleDto[]>("/api/tenant/roles") : Promise.resolve(null),
+        ])
+      : [null, null, null];
+
+  const initialProblem =
+    membersResult && !membersResult.ok
+      ? membersResult.problem
+      : invitationsResult && !invitationsResult.ok
+        ? invitationsResult.problem
+        : rolesResult && !rolesResult.ok && canManageMembers
+          ? rolesResult.problem
+          : null;
 
   return (
-    <SchoolPageAccess
-      session={session}
-      rawHost={rawHost}
-      slug={slug}
-      returnTo="/members"
-      activeTab="members"
-      contextResult={contextResult}
-    >
-      {session && contextResult?.ok ? (
-        <div className="space-y-6">
-          <MembersManager
-            initialMembers={membersResult?.ok ? membersResult.data : []}
-            initialProblem={membersResult && !membersResult.ok ? membersResult.problem : null}
-            csrfToken={session.csrfToken}
-            canManageMembers={canManageMembers}
-          />
-          {canManageMembers ? (
-            <StaffInvitationsPanel
-              initialInvitations={invitationsResult?.ok ? invitationsResult.data : []}
-              roles={assignableRoles}
-              csrfToken={session.csrfToken}
-              initialProblem={
-                invitationsResult && !invitationsResult.ok
-                  ? invitationsResult.problem
-                  : rolesResult && !rolesResult.ok
-                    ? rolesResult.problem
-                    : null
-              }
-            />
-          ) : null}
-        </div>
-      ) : null}
+    <SchoolPageAccess {...data} activeTab="members" returnTo="/members">
+      {data.session && context && (
+        <MembersWorkspace
+          initialMembers={membersResult?.ok ? membersResult.data : []}
+          initialInvitations={invitationsResult?.ok ? invitationsResult.data : []}
+          initialRoles={rolesResult?.ok ? rolesResult.data : []}
+          initialProblem={initialProblem}
+          actorPermissions={context.permissions}
+          isAdmin={isAdmin}
+          canReadMembers={canReadMembers}
+          canManageMembers={canManageMembers}
+          csrfToken={data.session.csrfToken}
+        />
+      )}
     </SchoolPageAccess>
   );
 }

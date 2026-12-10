@@ -1,7 +1,13 @@
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Controller } from "react-hook-form";
 import { SchoolFormField } from "../../components/school-form-field";
-import { EDUCATIONAL_STAGE_OPTIONS, getEducationalStageMeta } from "../schemas/academic-schemas";
-import { AcademicIcon } from "./academic-icon";
+import {
+  EDUCATIONAL_STAGE_OPTIONS,
+  GRADE_CYCLE_OPTIONS,
+  SECONDARY_SECOND_CYCLE_MODALITIES,
+  getEducationalStageMeta,
+} from "../schemas/academic-schemas";
 import type { AcademicState } from "../hooks/use-academic-workspace";
 import styles from "./academic.module.css";
 export function GradeLevelFields({ state: s }: { state: AcademicState }) {
@@ -15,31 +21,33 @@ export function GradeLevelFields({ state: s }: { state: AcademicState }) {
         error={e.stage?.message}
         hint={s.gradeStage ? getEducationalStageMeta(s.gradeStage).minerdNote : undefined}
       >
-        <div className={styles.fieldSelect}>
-          <select
-            id="academic-grade-stage"
-            disabled={s.isPending}
-            aria-invalid={!!e.stage}
-            aria-describedby={
-              e.stage
-                ? "academic-grade-stage-error"
-                : s.gradeStage
-                  ? "academic-grade-stage-hint"
-                  : undefined
-            }
-            {...f.register("stage")}
-          >
-            <option value="">Selecciona un nivel</option>
-            {EDUCATIONAL_STAGE_OPTIONS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-          <span>
-            <AcademicIcon name="select-down" />
-          </span>
-        </div>
+        <Controller
+          name="stage"
+          control={f.control}
+          render={({ field }) => (
+            <Select
+              id="academic-grade-stage"
+              name={field.name}
+              ref={field.ref}
+              value={field.value}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              options={EDUCATIONAL_STAGE_OPTIONS}
+              placeholder="Selecciona un nivel"
+              aria-label="Nivel educativo"
+              disabled={s.isPending}
+              aria-invalid={!!e.stage}
+              aria-describedby={
+                [
+                  s.gradeStage && "academic-grade-stage-hint",
+                  e.stage && "academic-grade-stage-error",
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+            />
+          )}
+        />
       </SchoolFormField>
       <div className={styles.fieldGrid}>
         <SchoolFormField
@@ -84,6 +92,58 @@ export function GradeLevelFields({ state: s }: { state: AcademicState }) {
           {...f.register("displayName")}
         />
       </SchoolFormField>
+      <div className={styles.fieldGrid}>
+        <SchoolFormField id="academic-grade-cycle" label="Ciclo" error={e.cycle?.message}>
+          <Controller
+            name="cycle"
+            control={f.control}
+            render={({ field }) => (
+              <Select
+                id="academic-grade-cycle"
+                name={field.name}
+                ref={field.ref}
+                value={field.value ?? "FirstCycle"}
+                onValueChange={field.onChange}
+                onBlur={field.onBlur}
+                options={GRADE_CYCLE_OPTIONS}
+                placeholder="Selecciona un ciclo"
+                aria-label="Ciclo educativo"
+                disabled={s.isPending}
+                aria-invalid={!!e.cycle}
+                aria-describedby={e.cycle ? "academic-grade-cycle-error" : undefined}
+              />
+            )}
+          />
+        </SchoolFormField>
+        {s.gradeStage === "Secondary" && s.gradeCycle === "SecondCycle" && (
+          <SchoolFormField
+            id="academic-grade-modality"
+            label="Modalidad"
+            error={e.modality?.message}
+          >
+            <Controller
+              name="modality"
+              control={f.control}
+              render={({ field }) => (
+                <Select
+                  id="academic-grade-modality"
+                  name={field.name}
+                  ref={field.ref}
+                  value={field.value && field.value !== "General" ? field.value : "Academic"}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                  options={SECONDARY_SECOND_CYCLE_MODALITIES}
+                  placeholder="Selecciona una modalidad"
+                  aria-label="Modalidad de Secundaria"
+                  disabled={s.isPending}
+                  aria-invalid={!!e.modality}
+                  aria-describedby={e.modality ? "academic-grade-modality-error" : undefined}
+                />
+              )}
+            />
+          </SchoolFormField>
+        )}
+      </div>
     </>
   );
 }

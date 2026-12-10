@@ -3,6 +3,13 @@ using Knorooms.SharedKernel.Results;
 
 namespace Knorooms.Modules.Modules.Students.Domain;
 
+public enum BiologicalSex
+{
+    Unspecified = 0,
+    Female = 1,
+    Male = 2
+}
+
 /// <summary>
 /// Expediente permanente del estudiante dentro de una institución educativa.
 /// No se duplica por cada año escolar; las matrículas anuales referencian este expediente.
@@ -17,7 +24,25 @@ public sealed class StudentRecord : TenantScopedEntity
 
     public DateOnly BirthDate { get; private set; }
 
+    public BiologicalSex Sex { get; private set; } = BiologicalSex.Unspecified;
+
+    public string Nationality { get; private set; } = "Dominicana";
+
+    public string? BirthPlace { get; private set; }
+
+    public string? NationalIdNumber { get; private set; }
+
+    public string? BirthCertificateReference { get; private set; }
+
     public string? SigerdExternalId { get; private set; }
+
+    public string? Province { get; private set; }
+
+    public string? Municipality { get; private set; }
+
+    public string? Sector { get; private set; }
+
+    public string? StreetAddress { get; private set; }
 
     public bool IsActive { get; private set; } = true;
 
@@ -31,7 +56,16 @@ public sealed class StudentRecord : TenantScopedEntity
         string firstName,
         string lastName,
         DateOnly birthDate,
-        string? sigerdExternalId = null)
+        string? sigerdExternalId = null,
+        BiologicalSex sex = BiologicalSex.Unspecified,
+        string? nationality = null,
+        string? birthPlace = null,
+        string? nationalIdNumber = null,
+        string? birthCertificateReference = null,
+        string? province = null,
+        string? municipality = null,
+        string? sector = null,
+        string? streetAddress = null)
     {
         if (tenantId == Guid.Empty)
         {
@@ -56,9 +90,55 @@ public sealed class StudentRecord : TenantScopedEntity
             FirstName = firstName.Trim(),
             LastName = lastName.Trim(),
             BirthDate = birthDate,
-            SigerdExternalId = string.IsNullOrWhiteSpace(sigerdExternalId) ? null : sigerdExternalId.Trim(),
+            Sex = sex,
+            Nationality = string.IsNullOrWhiteSpace(nationality) ? "Dominicana" : nationality.Trim(),
+            BirthPlace = NormalizeOptional(birthPlace, 160),
+            NationalIdNumber = NormalizeOptional(nationalIdNumber, 32),
+            BirthCertificateReference = NormalizeOptional(birthCertificateReference, 120),
+            SigerdExternalId = NormalizeOptional(sigerdExternalId, 64),
+            Province = NormalizeOptional(province, 64),
+            Municipality = NormalizeOptional(municipality, 64),
+            Sector = NormalizeOptional(sector, 80),
+            StreetAddress = NormalizeOptional(streetAddress, 200),
             IsActive = true
         });
+    }
+
+    public Result UpdateProfile(
+        string firstName,
+        string lastName,
+        DateOnly birthDate,
+        string? sigerdExternalId,
+        BiologicalSex sex,
+        string? nationality,
+        string? birthPlace,
+        string? nationalIdNumber,
+        string? birthCertificateReference,
+        string? province,
+        string? municipality,
+        string? sector,
+        string? streetAddress)
+    {
+        if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName))
+        {
+            return Result.Failure(Error.Validation("Student.InvalidName", "Nombre y apellidos del estudiante son obligatorios."));
+        }
+
+        FirstName = firstName.Trim();
+        LastName = lastName.Trim();
+        BirthDate = birthDate;
+        Sex = sex;
+        Nationality = string.IsNullOrWhiteSpace(nationality) ? "Dominicana" : nationality.Trim();
+        BirthPlace = NormalizeOptional(birthPlace, 160);
+        NationalIdNumber = NormalizeOptional(nationalIdNumber, 32);
+        BirthCertificateReference = NormalizeOptional(birthCertificateReference, 120);
+        SigerdExternalId = NormalizeOptional(sigerdExternalId, 64);
+        Province = NormalizeOptional(province, 64);
+        Municipality = NormalizeOptional(municipality, 64);
+        Sector = NormalizeOptional(sector, 80);
+        StreetAddress = NormalizeOptional(streetAddress, 200);
+        MarkUpdated();
+        return Result.Success();
     }
 
     public Result Deactivate()
@@ -88,18 +168,38 @@ public sealed class StudentRecord : TenantScopedEntity
         MarkUpdated();
         return Result.Success();
     }
+
+    private static string? NormalizeOptional(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
+    }
 }
 
 /// <summary>
 /// Responsable o tutor familiar registrado en el colegio.
+/// El correo es opcional para soportar realidades escolares de República Dominicana.
 /// </summary>
 public sealed class Guardian : TenantScopedEntity
 {
     public string FullName { get; private set; } = string.Empty;
 
-    public string Email { get; private set; } = string.Empty;
+    public string? Email { get; private set; }
 
     public string? PhoneNumber { get; private set; }
+
+    public string? SecondaryPhoneNumber { get; private set; }
+
+    public string? NationalIdNumber { get; private set; }
+
+    public string? Occupation { get; private set; }
+
+    public string? Workplace { get; private set; }
 
     public Guid? UserAccountId { get; private set; }
 
@@ -110,9 +210,13 @@ public sealed class Guardian : TenantScopedEntity
     public static Result<Guardian> Create(
         Guid tenantId,
         string fullName,
-        string email,
+        string? email = null,
         string? phoneNumber = null,
-        Guid? userAccountId = null)
+        Guid? userAccountId = null,
+        string? nationalIdNumber = null,
+        string? secondaryPhoneNumber = null,
+        string? occupation = null,
+        string? workplace = null)
     {
         if (tenantId == Guid.Empty)
         {
@@ -124,9 +228,16 @@ public sealed class Guardian : TenantScopedEntity
             return Result.Failure<Guardian>(Error.Validation("Guardian.InvalidName", "El nombre del responsable es obligatorio."));
         }
 
-        if (string.IsNullOrWhiteSpace(email) || !email.Contains('@', StringComparison.Ordinal))
+        string? normalizedEmail = null;
+        if (!string.IsNullOrWhiteSpace(email))
         {
-            return Result.Failure<Guardian>(Error.Validation("Guardian.InvalidEmail", "El correo del responsable es obligatorio."));
+            var trimmed = email.Trim().ToLowerInvariant();
+            if (!trimmed.Contains('@', StringComparison.Ordinal))
+            {
+                return Result.Failure<Guardian>(Error.Validation("Guardian.InvalidEmail", "El correo del responsable no tiene un formato válido."));
+            }
+
+            normalizedEmail = trimmed;
         }
 
         return Result.Success(new Guardian
@@ -134,10 +245,62 @@ public sealed class Guardian : TenantScopedEntity
             Id = Guid.CreateVersion7(),
             TenantId = tenantId,
             FullName = fullName.Trim(),
-            Email = email.Trim().ToLowerInvariant(),
-            PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim(),
+            Email = normalizedEmail,
+            PhoneNumber = NormalizeOptional(phoneNumber, 32),
+            SecondaryPhoneNumber = NormalizeOptional(secondaryPhoneNumber, 32),
+            NationalIdNumber = NormalizeOptional(nationalIdNumber, 32),
+            Occupation = NormalizeOptional(occupation, 100),
+            Workplace = NormalizeOptional(workplace, 120),
             UserAccountId = userAccountId
         });
+    }
+
+    public Result Update(
+        string fullName,
+        string? email,
+        string? phoneNumber,
+        string? nationalIdNumber,
+        string? secondaryPhoneNumber,
+        string? occupation,
+        string? workplace)
+    {
+        if (string.IsNullOrWhiteSpace(fullName))
+        {
+            return Result.Failure(Error.Validation("Guardian.InvalidName", "El nombre del responsable es obligatorio."));
+        }
+
+        string? normalizedEmail = null;
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var trimmed = email.Trim().ToLowerInvariant();
+            if (!trimmed.Contains('@', StringComparison.Ordinal))
+            {
+                return Result.Failure(Error.Validation("Guardian.InvalidEmail", "El correo del responsable no tiene un formato válido."));
+            }
+
+            normalizedEmail = trimmed;
+        }
+
+        FullName = fullName.Trim();
+        Email = normalizedEmail;
+        PhoneNumber = NormalizeOptional(phoneNumber, 32);
+        SecondaryPhoneNumber = NormalizeOptional(secondaryPhoneNumber, 32);
+        NationalIdNumber = NormalizeOptional(nationalIdNumber, 32);
+        Occupation = NormalizeOptional(occupation, 100);
+        Workplace = NormalizeOptional(workplace, 120);
+        MarkUpdated();
+        return Result.Success();
+    }
+
+    private static string? NormalizeOptional(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
     }
 }
 

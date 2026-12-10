@@ -8,12 +8,21 @@ using Knorooms.Modules.Modules.Identity.Contracts;
 using Microsoft.Extensions.Options;
 namespace Knorooms.Modules.Modules.Identity.Infrastructure;
 
-internal sealed class ResendInvitationEmailSender(HttpClient http, IOptions<InvitationOptions> options) : IInvitationEmailSender, IDisposable
+internal sealed class ResendInvitationEmailSender(HttpClient http, IOptions<InvitationOptions> options) : IInvitationEmailSender, IPasswordResetEmailSender, IDisposable
 {
     public void Dispose() => http.Dispose();
     public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.ResendApiKey) && MailAddress.TryCreate(options.Value.FromAddress, out _);
-    public async Task SendAsync(string email, string acceptanceUrl, CancellationToken cancellationToken = default)
+    public Task SendAsync(string email, string acceptanceUrl, CancellationToken cancellationToken = default) =>
+        SendMessageAsync(email, acceptanceUrl, "Active su acceso a KNOROOMS",
+            "Ha recibido una invitación para administrar su colegio. Abra el enlace para establecer su contraseña o confirmar la actual si ya tiene cuenta. El enlace vence en 48 horas y es de un solo uso.", cancellationToken);
+
+    public Task SendPasswordResetAsync(string email, string resetUrl, CancellationToken cancellationToken = default) =>
+        SendMessageAsync(email, resetUrl, "Restablezca su contraseña de KNOROOMS",
+            "Abra el enlace para establecer una nueva contraseña. Vence en 30 minutos y es de un solo uso. Si no solicitó este cambio, ignore este correo.", cancellationToken);
+
+    private async Task SendMessageAsync(string email, string acceptanceUrl, string subject, string body, CancellationToken cancellationToken)
     {
+        StagingMailGuard.EnsureAllowed(options.Value, email);
         if (!IsConfigured) throw new InvalidOperationException("Resend no está configurado.");
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.resend.com/emails");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.ResendApiKey);
@@ -22,8 +31,8 @@ internal sealed class ResendInvitationEmailSender(HttpClient http, IOptions<Invi
         {
             from = options.Value.FromAddress,
             to = new[] { email },
-            subject = "Active su acceso a KNOROOMS",
-            text = "Ha recibido una invitación para administrar su colegio. Abra el enlace para establecer su contraseña o confirmar la actual si ya tiene cuenta. El enlace vence en 48 horas y es de un solo uso.\n\n" + acceptanceUrl
+            subject,
+            text = body + "\n\n" + acceptanceUrl
         });
         using var response = await http.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)

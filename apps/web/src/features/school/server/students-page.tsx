@@ -36,6 +36,17 @@ export async function SchoolStudentsPage({ path = [] }: { path?: string[] } = {}
     contextResult.data.permissions.includes("institution.students.manage") &&
     writable("students"),
   );
+  const canReadDocuments = Boolean(
+    contextResult?.ok &&
+    contextResult.data.permissions.includes("institution.documents.read") &&
+    readable("students"),
+  );
+  const canManageDocuments = Boolean(
+    canReadDocuments &&
+    contextResult?.ok &&
+    contextResult.data.permissions.includes("institution.documents.manage") &&
+    writable("students"),
+  );
   const canReadEnrollments = Boolean(
     contextResult?.ok &&
     contextResult.data.permissions.includes("institution.enrollments.read") &&
@@ -94,6 +105,8 @@ export async function SchoolStudentsPage({ path = [] }: { path?: string[] } = {}
           initialProblem={initialProblem}
           csrfToken={session.csrfToken}
           canManageStudents={canManageStudents}
+          canReadDocuments={canReadDocuments}
+          canManageDocuments={canManageDocuments}
           canManageEnrollments={canManageEnrollments}
           canReadStudents={canReadStudents}
           canReadEnrollments={canReadEnrollments}

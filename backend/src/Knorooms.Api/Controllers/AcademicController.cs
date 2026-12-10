@@ -71,6 +71,40 @@ public sealed class AcademicController(
         return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
     }
 
+    [HttpGet("years/{id:guid}/periods")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicRead)]
+    public async Task<ActionResult<IReadOnlyList<AcademicPeriodDto>>> ListYearPeriods(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await academicStructureService.ListAcademicPeriodsAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPut("years/{id:guid}/periods")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<ActionResult<IReadOnlyList<AcademicPeriodDto>>> UpsertYearPeriods(
+        Guid id,
+        [FromBody] UpsertAcademicPeriodsRequest request,
+        [FromServices] IValidator<UpsertAcademicPeriodsRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var actorUserId = HttpContext.GetAuthenticatedUserId();
+        var result = await academicStructureService.UpsertAcademicPeriodsAsync(
+            actorUserId,
+            id,
+            request.Periods,
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
     [HttpGet("grade-levels")]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicRead)]
     public async Task<ActionResult<IReadOnlyList<GradeLevelDto>>> ListGradeLevels(CancellationToken cancellationToken)
@@ -99,12 +133,92 @@ public sealed class AcademicController(
                 request.Stage,
                 request.OfficialGradeNumber,
                 request.Code,
-                request.DisplayName),
+                request.DisplayName,
+                request.Cycle,
+                request.Modality),
             cancellationToken);
 
         return result.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, result.Value)
             : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPut("grade-levels/{id:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<ActionResult<GradeLevelDto>> UpdateGradeLevel(
+        Guid id,
+        [FromBody] UpdateGradeLevelRequest request,
+        [FromServices] IValidator<UpdateGradeLevelRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var actorUserId = HttpContext.GetAuthenticatedUserId();
+        var result = await academicStructureService.UpdateGradeLevelAsync(
+            actorUserId,
+            id,
+            new UpdateGradeLevelCommand(
+                request.Stage,
+                request.OfficialGradeNumber,
+                request.Code,
+                request.DisplayName,
+                request.Cycle,
+                request.Modality),
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPut("sections/{id:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<ActionResult<SchoolSectionDto>> UpdateSection(
+        Guid id,
+        [FromBody] UpdateSchoolSectionRequest request,
+        [FromServices] IValidator<UpdateSchoolSectionRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var actorUserId = HttpContext.GetAuthenticatedUserId();
+        var result = await academicStructureService.UpdateSectionAsync(
+            actorUserId,
+            id,
+            new UpdateSchoolSectionCommand(request.Code, request.Shift, request.Capacity),
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPut("subjects/{id:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<ActionResult<SubjectDto>> UpdateSubject(
+        Guid id,
+        [FromBody] UpdateSubjectRequest request,
+        [FromServices] IValidator<UpdateSubjectRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var actorUserId = HttpContext.GetAuthenticatedUserId();
+        var result = await academicStructureService.UpdateSubjectAsync(
+            actorUserId,
+            id,
+            new UpdateSubjectCommand(request.Code, request.Name),
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 
     [HttpGet("sections")]
@@ -219,5 +333,24 @@ public sealed class AcademicController(
         return result.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, result.Value)
             : this.ToProblemResult(result.Error);
+    }
+
+    [HttpGet("sections/{sectionId:guid}/tutor")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicRead)]
+    public async Task<IActionResult> GetSectionTutor(Guid sectionId, CancellationToken cancellationToken)
+    {
+        var result = await academicStructureService.GetSectionTutorAsync(sectionId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPut("sections/{sectionId:guid}/tutor")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<IActionResult> AssignSectionTutor(Guid sectionId, AssignSectionTutorRequest request,
+        [FromServices] IValidator<AssignSectionTutorRequest> validator, CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid) return this.ToValidationProblem(validation);
+        var result = await academicStructureService.AssignSectionTutorAsync(HttpContext.GetAuthenticatedUserId(), sectionId, request.TeacherMembershipId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 }

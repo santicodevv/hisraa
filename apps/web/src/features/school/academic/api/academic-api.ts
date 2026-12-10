@@ -1,5 +1,7 @@
 import { bffFetch } from "@/lib/api/bff-client";
+import type { SectionTutorDto } from "../schemas/section-tutor";
 import type {
+  AcademicPeriodDto,
   AcademicStructureOverviewDto,
   AcademicYearDto,
   ApiResult,
@@ -12,6 +14,10 @@ import type {
   SchoolSectionDto,
   SubjectDto,
   TeacherAssignmentDto,
+  UpdateGradeLevelRequest,
+  UpdateSchoolSectionRequest,
+  UpdateSubjectRequest,
+  UpsertAcademicPeriodItem,
 } from "@/lib/api/types";
 
 export async function fetchAcademicOverview(): Promise<ApiResult<AcademicStructureOverviewDto>> {
@@ -60,12 +66,39 @@ export async function createGradeLevel(
   });
 }
 
+export async function updateGradeLevel(
+  gradeLevelId: string,
+  payload: UpdateGradeLevelRequest,
+  csrfToken: string,
+): Promise<ApiResult<GradeLevelDto>> {
+  return bffFetch<GradeLevelDto>(
+    `tenant/academic/grade-levels/${encodeURIComponent(gradeLevelId)}`,
+    {
+      method: "PUT",
+      body: payload,
+      csrfToken,
+    },
+  );
+}
+
 export async function createSchoolSection(
   payload: CreateSchoolSectionRequest,
   csrfToken: string,
 ): Promise<ApiResult<SchoolSectionDto>> {
   return bffFetch<SchoolSectionDto>("tenant/academic/sections", {
     method: "POST",
+    body: payload,
+    csrfToken,
+  });
+}
+
+export async function updateSchoolSection(
+  sectionId: string,
+  payload: UpdateSchoolSectionRequest,
+  csrfToken: string,
+): Promise<ApiResult<SchoolSectionDto>> {
+  return bffFetch<SchoolSectionDto>(`tenant/academic/sections/${encodeURIComponent(sectionId)}`, {
+    method: "PUT",
     body: payload,
     csrfToken,
   });
@@ -82,6 +115,18 @@ export async function createSubject(
   });
 }
 
+export async function updateSubject(
+  subjectId: string,
+  payload: UpdateSubjectRequest,
+  csrfToken: string,
+): Promise<ApiResult<SubjectDto>> {
+  return bffFetch<SubjectDto>(`tenant/academic/subjects/${encodeURIComponent(subjectId)}`, {
+    method: "PUT",
+    body: payload,
+    csrfToken,
+  });
+}
+
 export async function assignTeacher(
   payload: AssignTeacherRequest,
   csrfToken: string,
@@ -91,4 +136,40 @@ export async function assignTeacher(
     body: payload,
     csrfToken,
   });
+}
+
+export const getSectionTutor = (sectionId: string) =>
+  bffFetch<SectionTutorDto | null>(
+    `tenant/academic/sections/${encodeURIComponent(sectionId)}/tutor`,
+  );
+export const assignSectionTutor = (
+  sectionId: string,
+  teacherMembershipId: string,
+  csrfToken: string,
+) =>
+  bffFetch<SectionTutorDto>(`tenant/academic/sections/${encodeURIComponent(sectionId)}/tutor`, {
+    method: "PUT",
+    body: { teacherMembershipId },
+    csrfToken,
+  });
+
+export async function listAcademicPeriods(yearId: string): Promise<ApiResult<AcademicPeriodDto[]>> {
+  return bffFetch<AcademicPeriodDto[]>(
+    `tenant/academic/years/${encodeURIComponent(yearId)}/periods`,
+  );
+}
+
+export async function upsertAcademicPeriods(
+  yearId: string,
+  periods: UpsertAcademicPeriodItem[],
+  csrfToken: string,
+): Promise<ApiResult<AcademicPeriodDto[]>> {
+  return bffFetch<AcademicPeriodDto[]>(
+    `tenant/academic/years/${encodeURIComponent(yearId)}/periods`,
+    {
+      method: "PUT",
+      body: { periods },
+      csrfToken,
+    },
+  );
 }

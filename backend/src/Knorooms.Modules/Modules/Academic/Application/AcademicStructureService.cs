@@ -3,13 +3,14 @@ using Knorooms.Modules.Modules.Academic.Contracts;
 using Knorooms.Modules.Modules.Academic.Domain;
 using Knorooms.Modules.Modules.Audit.Domain;
 using Knorooms.Modules.Modules.Authorization.Domain;
+using Knorooms.SharedKernel.Authorization;
 using Knorooms.SharedKernel.Results;
 using Knorooms.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace Knorooms.Modules.Modules.Academic.Application;
 
-internal sealed class AcademicStructureService(
+internal sealed partial class AcademicStructureService(
     ApplicationDbContext dbContext,
     ITenantContextAccessor tenantContextAccessor) : IAcademicStructureService
 {
@@ -64,6 +65,9 @@ internal sealed class AcademicStructureService(
                 "No existe un contexto institucional activo."));
         }
 
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(scope.TenantId.Value, cancellationToken);
+
         var normalizedCode = command.Code.Trim().ToUpperInvariant();
         var exists = await dbContext.AcademicYears
             .AsNoTracking()
@@ -88,6 +92,12 @@ internal sealed class AcademicStructureService(
             return Result.Failure<AcademicYearDto>(createResult.Error);
         }
 
+        var openYearError = await FindOpenYearConflictAsync(scope.TenantId.Value, null, cancellationToken);
+        if (openYearError is not null)
+        {
+            return Result.Failure<AcademicYearDto>(openYearError);
+        }
+
         var year = createResult.Value;
         dbContext.AcademicYears.Add(year);
         dbContext.AuditLogs.Add(AuditLogEntry.Create(
@@ -101,6 +111,7 @@ internal sealed class AcademicStructureService(
             summary: $"Año escolar '{year.Name}' ({year.Code}) creado ({year.StartDate:yyyy-MM-dd} a {year.EndDate:yyyy-MM-dd})."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return Result.Success(new AcademicYearDto(
             year.Id,
@@ -123,6 +134,9 @@ internal sealed class AcademicStructureService(
         {
             return Result.Failure(Error.Forbidden("Tenant.NotResolved", "No existe un contexto institucional activo."));
         }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(scope.TenantId.Value, cancellationToken);
 
         var year = await dbContext.AcademicYears
             .FirstOrDefaultAsync(y => y.TenantId == scope.TenantId.Value && y.Id == academicYearId, cancellationToken);
@@ -149,6 +163,7 @@ internal sealed class AcademicStructureService(
             summary: $"Año escolar '{year.Name}' ({year.Code}) cerrado."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Result.Success();
     }
 
@@ -163,12 +178,24 @@ internal sealed class AcademicStructureService(
             return Result.Failure(Error.Forbidden("Tenant.NotResolved", "No existe un contexto institucional activo."));
         }
 
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(scope.TenantId.Value, cancellationToken);
+
         var year = await dbContext.AcademicYears
             .FirstOrDefaultAsync(y => y.TenantId == scope.TenantId.Value && y.Id == academicYearId, cancellationToken);
 
         if (year is null)
         {
             return Result.Failure(Error.NotFound("AcademicYear.NotFound", "El año escolar no existe en este colegio."));
+        }
+
+        if (year.IsClosed)
+        {
+            var openYearError = await FindOpenYearConflictAsync(scope.TenantId.Value, year.Id, cancellationToken);
+            if (openYearError is not null)
+            {
+                return Result.Failure(openYearError);
+            }
         }
 
         var reopenResult = year.Reopen();
@@ -188,7 +215,28 @@ internal sealed class AcademicStructureService(
             summary: $"Año escolar '{year.Name}' ({year.Code}) reabierto."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Result.Success();
+    }
+
+    private async Task<Error?> FindOpenYearConflictAsync(
+        Guid tenantId,
+        Guid? excludedYearId,
+        CancellationToken cancellationToken)
+    {
+        var openYearCode = await dbContext.AcademicYears
+            .AsNoTracking()
+            .Where(y => y.TenantId == tenantId && !y.IsClosed &&
+                (excludedYearId == null || y.Id != excludedYearId))
+            .OrderBy(y => y.StartDate)
+            .Select(y => y.Code)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return openYearCode is null
+            ? null
+            : Error.Conflict(
+                "AcademicYear.OpenYearExists",
+                $"Debes cerrar el año escolar '{openYearCode}' antes de crear o reabrir otro, aunque sus fechas sean posteriores.");
     }
 
     public async Task<IReadOnlyList<GradeLevelDto>> ListGradeLevelsAsync(
@@ -213,7 +261,9 @@ internal sealed class AcademicStructureService(
                 g.Code,
                 g.DisplayName,
                 dbContext.SchoolSections.Count(s => s.TenantId == tenantId.Value && s.GradeLevelId == g.Id),
-                g.CreatedAtUtc))
+                g.CreatedAtUtc,
+                g.Cycle.ToString(),
+                g.Modality.ToString()))
             .ToListAsync(cancellationToken);
     }
 
@@ -237,6 +287,9 @@ internal sealed class AcademicStructureService(
                 "Nivel educativo inválido. Valores permitidos: EarlyChildhood, Primary, Secondary."));
         }
 
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(scope.TenantId.Value, cancellationToken);
+
         var normalizedCode = command.Code.Trim().ToUpperInvariant();
         var exists = await dbContext.GradeLevels
             .AsNoTracking()
@@ -249,12 +302,33 @@ internal sealed class AcademicStructureService(
                 $"Ya existe un grado con el código '{normalizedCode}' en esta institución."));
         }
 
+        var normalizedName = NormalizeGradeName(command.DisplayName);
+        var existingGrades = await dbContext.GradeLevels.AsNoTracking()
+            .Where(g => g.TenantId == scope.TenantId.Value && g.Stage == stage)
+            .ToListAsync(cancellationToken);
+        if (existingGrades.Any(g => g.OfficialGradeNumber == command.OfficialGradeNumber ||
+                                    NormalizeGradeName(g.DisplayName) == normalizedName))
+        {
+            return Result.Failure<GradeLevelDto>(Error.Conflict(
+                "GradeLevel.DuplicateGrade",
+                "Ya existe un grado con el mismo nombre o número oficial en este nivel educativo. Utiliza el grado existente."));
+        }
+
+        EducationalCycle? cycle = Enum.TryParse<EducationalCycle>(command.Cycle, ignoreCase: true, out var parsedCycle)
+            ? parsedCycle
+            : null;
+        var modality = Enum.TryParse<SecondaryModality>(command.Modality, ignoreCase: true, out var parsedModality)
+            ? parsedModality
+            : SecondaryModality.General;
+
         var createResult = GradeLevel.Create(
             scope.TenantId.Value,
             stage,
             command.OfficialGradeNumber,
             normalizedCode,
-            command.DisplayName);
+            command.DisplayName,
+            cycle,
+            modality);
 
         if (createResult.IsFailure)
         {
@@ -274,6 +348,7 @@ internal sealed class AcademicStructureService(
             summary: $"Grado '{grade.DisplayName}' ({grade.Code}) registrado en nivel {grade.Stage}."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return Result.Success(new GradeLevelDto(
             grade.Id,
@@ -282,7 +357,9 @@ internal sealed class AcademicStructureService(
             grade.Code,
             grade.DisplayName,
             SectionsCount: 0,
-            grade.CreatedAtUtc));
+            grade.CreatedAtUtc,
+            grade.Cycle.ToString(),
+            grade.Modality.ToString()));
     }
 
     public async Task<IReadOnlyList<SchoolSectionDto>> ListSectionsAsync(
@@ -361,6 +438,9 @@ internal sealed class AcademicStructureService(
                 "Tanda escolar inválida. Valores permitidos: Morning, Afternoon, FullDay."));
         }
 
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(scope.TenantId.Value, cancellationToken);
+
         var academicYear = await dbContext.AcademicYears
             .AsNoTracking()
             .FirstOrDefaultAsync(y => y.TenantId == scope.TenantId.Value && y.Id == command.AcademicYearId, cancellationToken);
@@ -391,12 +471,20 @@ internal sealed class AcademicStructureService(
         }
 
         var normalizedCode = command.Code.Trim().ToUpperInvariant();
+        var normalizedName = NormalizeGradeName(gradeLevel.DisplayName);
+        var grades = await dbContext.GradeLevels.AsNoTracking()
+            .Where(g => g.TenantId == scope.TenantId.Value && g.Stage == gradeLevel.Stage)
+            .ToListAsync(cancellationToken);
+        var equivalentGradeIds = grades
+            .Where(g => g.Id == gradeLevel.Id || g.OfficialGradeNumber == gradeLevel.OfficialGradeNumber ||
+                        NormalizeGradeName(g.DisplayName) == normalizedName)
+            .Select(g => g.Id).ToArray();
         var duplicate = await dbContext.SchoolSections
             .AsNoTracking()
             .AnyAsync(
                 s => s.TenantId == scope.TenantId.Value &&
                      s.AcademicYearId == command.AcademicYearId &&
-                     s.GradeLevelId == command.GradeLevelId &&
+                     equivalentGradeIds.Contains(s.GradeLevelId) &&
                      s.Code == normalizedCode,
                 cancellationToken);
 
@@ -433,6 +521,7 @@ internal sealed class AcademicStructureService(
             summary: $"Sección '{gradeLevel.DisplayName} - {section.Code}' ({section.Shift}, cupo {section.Capacity}) creada en año {academicYear.Code}."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return Result.Success(new SchoolSectionDto(
             section.Id,
@@ -598,13 +687,15 @@ internal sealed class AcademicStructureService(
         CancellationToken cancellationToken = default)
     {
         var scope = tenantContextAccessor.Current;
-        if (scope.TenantId is null)
+        if (scope.TenantId is null || scope.ExecutionMode != DatabaseExecutionMode.Tenant)
         {
             return Result.Failure<TeacherAssignmentDto>(Error.Forbidden(
                 "Tenant.NotResolved",
                 "No existe un contexto institucional activo."));
         }
 
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(scope.TenantId.Value, cancellationToken);
         var sectionData = await (
             from sec in dbContext.SchoolSections.AsNoTracking()
             join y in dbContext.AcademicYears.AsNoTracking()
@@ -654,11 +745,27 @@ internal sealed class AcademicStructureService(
                 User = u
             }).FirstOrDefaultAsync(cancellationToken);
 
-        if (teacherData is null || teacherData.Membership.Status != MembershipStatus.Active)
+        if (teacherData is null || teacherData.Membership.Status != MembershipStatus.Active || !teacherData.User.IsActive)
         {
             return Result.Failure<TeacherAssignmentDto>(Error.Validation(
                 "TeacherAssignment.InactiveOrMissingMember",
-                "El docente seleccionado no posee una membresía activa en esta institución."));
+                "El docente seleccionado debe tener una cuenta y una membresía activas en esta institución."));
+        }
+
+        var hasTeacherRole = await (
+            from membershipRole in dbContext.TenantMembershipRoles.AsNoTracking()
+            join role in dbContext.InstitutionRoles.AsNoTracking()
+                on new { membershipRole.TenantId, Id = membershipRole.RoleId } equals new { role.TenantId, role.Id }
+            where membershipRole.TenantId == scope.TenantId.Value &&
+                  membershipRole.MembershipId == teacherData.Membership.Id &&
+                  role.Code == SystemRoleCatalog.Teacher
+            select membershipRole.Id).AnyAsync(cancellationToken);
+
+        if (!hasTeacherRole)
+        {
+            return Result.Failure<TeacherAssignmentDto>(Error.Validation(
+                "TeacherAssignment.NotTeacher",
+                "El miembro seleccionado debe tener el rol de docente en esta institución."));
         }
 
         var duplicate = await dbContext.TeacherAssignments
@@ -702,6 +809,7 @@ internal sealed class AcademicStructureService(
             summary: $"Docente {teacherData.User.Email} asignado a {subject.Code} en sección {sectionData.Grade.Code}-{sectionData.Section.Code} ({assignment.WeeklyHours}h/sem)."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return Result.Success(new TeacherAssignmentDto(
             assignment.Id,
@@ -719,4 +827,7 @@ internal sealed class AcademicStructureService(
             assignment.WeeklyHours,
             assignment.CreatedAtUtc));
     }
+    private static string NormalizeGradeName(string value) =>
+        string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+
 }

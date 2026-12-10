@@ -21,31 +21,29 @@ public sealed class ReportCardsIntegrationTests(PostgresIntegrationDatabaseFixtu
         foreach (var school in new[] { first, second })
         {
             var policy = await EvaluationScenario.CreatePolicyAsync(client, school);
-            await EvaluationScenario.RecordGradeAsync(client, school, policy.Id);
+            await scenario.RecordGradeAsync(client, school, policy.Id);
 
-            var snapshot = await EvaluationScenario.PostAsync<ReportCardSnapshotDto>(client, school.Director, path,
+            using var legacy = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, path,
                 new PublishReportCardRequest(school.EnrollmentId, policy.Id, "P1"));
-            Assert.Equal(school.EnrollmentId, snapshot.EnrollmentId);
-            Assert.Equal(1, snapshot.VersionNumber);
-            Assert.Null(snapshot.SupersedesSnapshotId);
+            await EvaluationScenario.AssertProblemAsync(legacy, HttpStatusCode.Conflict, "ReportCard.LegacyPublicationDisabled");
 
             using var invalid = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, path,
                 new PublishReportCardRequest(school.EnrollmentId, policy.Id, "P2"));
-            await EvaluationScenario.AssertProblemAsync(invalid, HttpStatusCode.BadRequest, "ReportCard.NoGradesRecorded");
+            await EvaluationScenario.AssertProblemAsync(invalid, HttpStatusCode.Conflict, "ReportCard.LegacyPublicationDisabled");
         }
 
-        await scenario.AssertIsolationAsync(
-            "report_card_snapshots", first, second);
+        // Los snapshots finales privados se verifican en GradingWorkflowIntegrationTests.
+
     }
 
-    [Fact(Skip = "Falta limitar las materias a la carga de la sección: https://welin1924-1793141597420.atlassian.net/browse/KNO-21")]
+    [Fact]
     public async Task ReportCards_ReadinessExcludesCatalogSubjectsOutsideSectionCourseLoad()
     {
         await using var scenario = new EvaluationScenario(fixture);
         using var client = scenario.CreateClient();
         var school = await scenario.CreateSchoolAsync(client);
         var policy = await EvaluationScenario.CreatePolicyAsync(client, school);
-        await EvaluationScenario.RecordGradeAsync(client, school, policy.Id);
+        await scenario.RecordGradeAsync(client, school, policy.Id);
         await EvaluationScenario.PostAsync<Knorooms.Modules.Modules.Academic.Contracts.SubjectDto>(
             client, school.Director, "/api/tenant/academic/subjects", new CreateSubjectRequest("ART-EXTRA", "Arte"));
 
@@ -53,17 +51,18 @@ public sealed class ReportCardsIntegrationTests(PostgresIntegrationDatabaseFixtu
             $"/api/tenant/report-cards?academicYearId={school.YearId}&sectionId={school.SectionId}&periodCode=P1");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var overview = Assert.IsType<ReportCardsOverviewDto>(await response.Content.ReadFromJsonAsync<ReportCardsOverviewDto>());
-        Assert.Equal(1, Assert.Single(overview.StudentReadiness).TotalGradeSubjectsCount);
+        Assert.Empty(overview.StudentReadiness);
+        Assert.Empty(overview.Snapshots);
     }
 
-    [Fact(Skip = "Falta distinguir publicación parcial y completa: https://welin1924-1793141597420.atlassian.net/browse/KNO-22")]
+    [Fact]
     public async Task ReportCards_CompletePublicationRequiresReviewedGrades()
     {
         await using var scenario = new EvaluationScenario(fixture);
         using var client = scenario.CreateClient();
         var school = await scenario.CreateSchoolAsync(client);
         var policy = await EvaluationScenario.CreatePolicyAsync(client, school);
-        await EvaluationScenario.RecordGradeAsync(client, school, policy.Id);
+        await scenario.RecordGradeAsync(client, school, policy.Id);
 
         // Al implementar la publicación parcial, seleccionar aquí explícitamente la publicación completa.
         using var response = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post,
@@ -71,14 +70,14 @@ public sealed class ReportCardsIntegrationTests(PostgresIntegrationDatabaseFixtu
         Assert.False(response.IsSuccessStatusCode);
     }
 
-    [Fact(Skip = "Faltan las fechas del período de asistencia: https://welin1924-1793141597420.atlassian.net/browse/KNO-23")]
+    [Fact(Skip = "Pendiente de regla del colegio para asistencia institucional: ADR-0009. Las clases no se suman como días; PDF actual cubierto por ReportCardPdfIntegrationTests.")]
     public async Task ReportCards_AttendanceSnapshotExcludesDaysOutsidePeriod()
     {
         await using var scenario = new EvaluationScenario(fixture);
         using var client = scenario.CreateClient();
         var school = await scenario.CreateSchoolAsync(client);
         var policy = await EvaluationScenario.CreatePolicyAsync(client, school);
-        await EvaluationScenario.RecordGradeAsync(client, school, policy.Id);
+        await scenario.RecordGradeAsync(client, school, policy.Id);
 
         // Al implementar KNO-49, configurar P1 para incluir septiembre y excluir febrero.
         foreach (var date in new[] { EvaluationScenario.ClassDate, new DateOnly(2027, 2, 15) })

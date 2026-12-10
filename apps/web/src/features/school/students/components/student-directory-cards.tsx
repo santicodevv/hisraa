@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import type { StudentDto } from "@/lib/api/types";
 import { studentProfileHref } from "../student-navigation";
+import { StudentGuardiansSummary } from "./student-guardians-summary";
 import styles from "./students.module.css";
 export function StudentDirectoryCards({
   students,
@@ -37,7 +38,10 @@ export function StudentDirectoryCards({
                 : "Sin sección"}
             </span>
             <span className="text-school-small text-school-secondary">
-              {student.guardians[0]?.fullName ?? "Sin responsable vinculado"}
+              <StudentGuardiansSummary
+                guardians={student.guardians}
+                emptyLabel="Sin responsable vinculado"
+              />
             </span>
           </Link>
         </li>

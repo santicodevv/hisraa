@@ -1,5 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { validateOriginMatchesHost } from "@/lib/auth/csrf";
+import {
+  buildRateLimitProblemResponse,
+  checkIpRateLimit,
+  extractClientIp,
+} from "@/lib/auth/rate-limit";
 import { deriveRequestOrigin } from "@/lib/auth/request-origin";
 import { resolveHost } from "@/lib/tenancy/host";
 import { acceptInvitationSchema } from "@/features/auth/schemas/invitation-schema";
@@ -19,6 +24,18 @@ export async function POST(request: NextRequest) {
       { status: 403, title: "Solicitud no autorizada" },
       { status: 403, headers },
     );
+  }
+
+  const clientIp = extractClientIp(request.headers);
+  const rateLimit = await checkIpRateLimit({
+    bucket: "auth-staff-invitation",
+    clientIp,
+    host,
+    limit: 15,
+    windowSeconds: 60,
+  });
+  if (!rateLimit.allowed) {
+    return buildRateLimitProblemResponse(rateLimit);
   }
 
   let body: unknown;
@@ -43,7 +60,11 @@ export async function POST(request: NextRequest) {
     const api = (process.env.API_BASE_URL ?? "http://localhost:5080").replace(/\/$/, "");
     const response = await fetch(`${api}/api/invitations/staff/accept`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Forwarded-Host": host },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-Host": host,
+        ...(clientIp !== "unknown" ? { "X-Forwarded-For": clientIp } : {}),
+      },
       body: JSON.stringify(parsed.data),
       cache: "no-store",
       signal: AbortSignal.timeout(20000),

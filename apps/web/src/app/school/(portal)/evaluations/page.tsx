@@ -1,9 +1,5 @@
-import { SchoolEvaluationsPage } from "@/features/school/server/evaluations-page";
-import { SchoolRouteBoundary } from "@/features/school/components/school-route-boundary";
+import { redirect } from "next/navigation";
+
 export default function Page() {
-  return (
-    <SchoolRouteBoundary>
-      <SchoolEvaluationsPage path={["attendance"]} />
-    </SchoolRouteBoundary>
-  );
+  redirect("/attendance");
 }

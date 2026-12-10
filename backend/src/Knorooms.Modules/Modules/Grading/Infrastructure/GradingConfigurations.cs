@@ -50,6 +50,7 @@ internal sealed class GradeEntryConfiguration : IEntityTypeConfiguration<GradeEn
         builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
         builder.Property(x => x.EnrollmentId).HasColumnName("enrollment_id").IsRequired();
+        builder.Property(x => x.TeacherAssignmentId).HasColumnName("teacher_assignment_id");
         builder.Property(x => x.SubjectId).HasColumnName("subject_id").IsRequired();
         builder.Property(x => x.EvaluationPolicyVersionId).HasColumnName("evaluation_policy_version_id").IsRequired();
         builder.Property(x => x.PeriodCode).HasColumnName("period_code").HasMaxLength(16).IsRequired();
@@ -74,6 +75,11 @@ internal sealed class GradeEntryConfiguration : IEntityTypeConfiguration<GradeEn
         builder.HasOne<Subject>()
             .WithMany()
             .HasForeignKey(x => new { x.TenantId, x.SubjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<TeacherAssignment>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.TeacherAssignmentId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id })
             .OnDelete(DeleteBehavior.Restrict);
 

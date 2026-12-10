@@ -6,7 +6,20 @@ export interface LoginSuccessResponse {
   returnTo: string;
 }
 
+export interface LoginMfaChallengeResponse {
+  authenticated: false;
+  mfaRequired: true;
+  challengeToken: string;
+  challengeExpiresAtUtc: string;
+  returnTo: string;
+}
+
 export type LoginResult =
+  | { ok: true; data: LoginSuccessResponse }
+  | { ok: true; mfaChallenge: LoginMfaChallengeResponse }
+  | { ok: false; problem: ProblemDetails };
+
+export type MfaVerifyLoginResult =
   { ok: true; data: LoginSuccessResponse } | { ok: false; problem: ProblemDetails };
 
 /**
@@ -55,11 +68,30 @@ async function fetchLogin(payload: {
 
 async function parseLoginResponse(response: Response): Promise<LoginResult> {
   if (response.ok) {
-    const data = (await response.json()) as LoginSuccessResponse;
+    const data = (await response.json()) as {
+      authenticated?: unknown;
+      mfaRequired?: unknown;
+      challengeToken?: unknown;
+      challengeExpiresAtUtc?: unknown;
+      returnTo?: unknown;
+    };
+    if (data.mfaRequired === true && typeof data.challengeToken === "string") {
+      return {
+        ok: true,
+        mfaChallenge: {
+          authenticated: false,
+          mfaRequired: true,
+          challengeToken: data.challengeToken,
+          challengeExpiresAtUtc:
+            typeof data.challengeExpiresAtUtc === "string" ? data.challengeExpiresAtUtc : "",
+          returnTo: typeof data.returnTo === "string" ? data.returnTo : "/",
+        },
+      };
+    }
     if (data.authenticated !== true || typeof data.returnTo !== "string") {
       throw new Error("Invalid login response");
     }
-    return { ok: true, data };
+    return { ok: true, data: { authenticated: true, returnTo: data.returnTo } };
   }
 
   let problem: ProblemDetails = {
@@ -82,4 +114,62 @@ async function parseLoginResponse(response: Response): Promise<LoginResult> {
   }
 
   return { ok: false, problem };
+}
+
+/**
+ * Envía el código TOTP o de recuperación para completar un desafío de login MFA.
+ */
+export async function submitMfaLoginVerification(payload: {
+  challengeToken: string;
+  code: string;
+  returnTo: string;
+}): Promise<MfaVerifyLoginResult> {
+  try {
+    const response = await fetch("/api/auth/mfa/verify-login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, application/problem+json",
+      },
+      body: JSON.stringify(payload),
+      credentials: "same-origin",
+      signal: AbortSignal.timeout(LOGIN_REQUEST_TIMEOUT_MS),
+    });
+
+    if (response.ok) {
+      const data = (await response.json()) as Partial<LoginSuccessResponse>;
+      if (data.authenticated !== true || typeof data.returnTo !== "string") {
+        throw new Error("Invalid MFA verification response");
+      }
+      return { ok: true, data: { authenticated: true, returnTo: data.returnTo } };
+    }
+
+    let problem: ProblemDetails = {
+      title: "Código de verificación inválido",
+      status: response.status,
+    };
+    try {
+      const parsed = (await response.json()) as Partial<ProblemDetails>;
+      problem = {
+        type: parsed.type,
+        title: parsed.title ?? problem.title,
+        status: parsed.status ?? response.status,
+        detail: parsed.detail,
+        traceId: parsed.traceId,
+        errors: parsed.errors,
+      };
+    } catch {
+      // Conservar error por defecto.
+    }
+    return { ok: false, problem };
+  } catch {
+    return {
+      ok: false,
+      problem: {
+        title: "No fue posible verificar el código",
+        status: 503,
+        detail: "El servicio no respondió a tiempo. Inténtelo nuevamente.",
+      },
+    };
+  }
 }

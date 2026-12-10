@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Controller } from "react-hook-form";
 import { SchoolFormField } from "../../components/school-form-field";
-import { AcademicIcon } from "./academic-icon";
 import type { AcademicState } from "../hooks/use-academic-workspace";
 import styles from "./academic.module.css";
 export function AcademicYearFields({ state: s }: { state: AcademicState }) {
@@ -38,19 +39,26 @@ export function AcademicYearFields({ state: s }: { state: AcademicState }) {
               label={index ? "Fecha de cierre *" : "Fecha de inicio *"}
               error={e[name]?.message}
             >
-              <div className={styles.fieldDate}>
-                <Input
-                  id={id}
-                  type="date"
-                  disabled={s.isPending}
-                  aria-invalid={!!e[name]}
-                  aria-describedby={e[name] ? id + "-error" : undefined}
-                  {...f.register(name)}
-                />
-                <span>
-                  <AcademicIcon name="calendar" />
-                </span>
-              </div>
+              <Controller
+                name={name}
+                control={f.control}
+                render={({ field }) => (
+                  <DatePicker
+                    id={id}
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    aria-label={index ? "Fecha de cierre" : "Fecha de inicio"}
+                    placeholder="Selecciona una fecha"
+                    required
+                    disabled={s.isPending}
+                    aria-invalid={!!e[name]}
+                    aria-describedby={e[name] ? id + "-error" : undefined}
+                  />
+                )}
+              />
             </SchoolFormField>
           );
         })}

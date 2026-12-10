@@ -47,6 +47,10 @@ public sealed partial class ApplicationDbContext(
     public DbSet<AdministratorInvitation> AdministratorInvitations => Set<AdministratorInvitation>();
     public DbSet<UserAccount> Users => Set<UserAccount>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<UserMfaEnrollment> UserMfaEnrollments => Set<UserMfaEnrollment>();
+    public DbSet<UserMfaRecoveryCode> UserMfaRecoveryCodes => Set<UserMfaRecoveryCode>();
+    public DbSet<MfaLoginChallenge> MfaLoginChallenges => Set<MfaLoginChallenge>();
     public DbSet<InstitutionStaffInvitation> InstitutionStaffInvitations => Set<InstitutionStaffInvitation>();
     public DbSet<InstitutionStaffInvitationRole> InstitutionStaffInvitationRoles => Set<InstitutionStaffInvitationRole>();
     // 3. Authorization
@@ -70,28 +74,38 @@ public sealed partial class ApplicationDbContext(
 
     // 7. Students
     public DbSet<StudentRecord> Students => Set<StudentRecord>();
+    public DbSet<StudentHealthProfile> StudentHealthProfiles => Set<StudentHealthProfile>();
     public DbSet<Guardian> Guardians => Set<Guardian>();
+    public DbSet<GuardianIdentityDocument> GuardianIdentityDocuments => Set<GuardianIdentityDocument>();
     public DbSet<StudentGuardianLink> StudentGuardianLinks => Set<StudentGuardianLink>();
+    public DbSet<EnrollmentDocumentRequirement> EnrollmentDocumentRequirements => Set<EnrollmentDocumentRequirement>();
+    public DbSet<StudentDocumentSubmission> StudentDocumentSubmissions => Set<StudentDocumentSubmission>();
 
     // 8. Academic
     public DbSet<AcademicYear> AcademicYears => Set<AcademicYear>();
+    public DbSet<AcademicPeriod> AcademicPeriods => Set<AcademicPeriod>();
     public DbSet<GradeLevel> GradeLevels => Set<GradeLevel>();
     public DbSet<SchoolSection> SchoolSections => Set<SchoolSection>();
     public DbSet<Subject> Subjects => Set<Subject>();
     public DbSet<TeacherAssignment> TeacherAssignments => Set<TeacherAssignment>();
+    public DbSet<SectionTutorAssignment> SectionTutorAssignments => Set<SectionTutorAssignment>();
 
     // 9. Enrollments
     public DbSet<StudentEnrollment> StudentEnrollments => Set<StudentEnrollment>();
 
     // 10. Attendance
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
+    public DbSet<CourseAttendanceRecord> CourseAttendanceRecords => Set<CourseAttendanceRecord>();
 
     // 11. Grading
     public DbSet<EvaluationPolicyVersion> EvaluationPolicyVersions => Set<EvaluationPolicyVersion>();
     public DbSet<GradeEntry> GradeEntries => Set<GradeEntry>();
+    public DbSet<GradePeriodPublication> GradePeriodPublications => Set<GradePeriodPublication>();
+    public DbSet<PublishedGradeScore> PublishedGradeScores => Set<PublishedGradeScore>();
 
     // 12. ReportCards
     public DbSet<ReportCardSnapshot> ReportCardSnapshots => Set<ReportCardSnapshot>();
+    public DbSet<SectionFinalReview> SectionFinalReviews => Set<SectionFinalReview>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -138,13 +152,28 @@ public sealed partial class ApplicationDbContext(
         modelBuilder.Entity<StudentRecord>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
 
+        modelBuilder.Entity<StudentHealthProfile>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+
+        modelBuilder.Entity<EnrollmentDocumentRequirement>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+
+        modelBuilder.Entity<StudentDocumentSubmission>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+
         modelBuilder.Entity<Guardian>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+
+        modelBuilder.Entity<GuardianIdentityDocument>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<StudentGuardianLink>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<AcademicYear>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+
+        modelBuilder.Entity<AcademicPeriod>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<GradeLevel>()
@@ -158,6 +187,8 @@ public sealed partial class ApplicationDbContext(
 
         modelBuilder.Entity<TeacherAssignment>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+        modelBuilder.Entity<SectionTutorAssignment>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<StudentEnrollment>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
@@ -165,13 +196,22 @@ public sealed partial class ApplicationDbContext(
         modelBuilder.Entity<AttendanceRecord>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
 
+        modelBuilder.Entity<CourseAttendanceRecord>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+
         modelBuilder.Entity<EvaluationPolicyVersion>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<GradeEntry>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+        modelBuilder.Entity<GradePeriodPublication>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+        modelBuilder.Entity<PublishedGradeScore>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<ReportCardSnapshot>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+        modelBuilder.Entity<SectionFinalReview>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
     }
 

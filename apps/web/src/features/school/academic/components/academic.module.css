@@ -247,22 +247,6 @@
   pointer-events: none;
   display: flex;
 }
-.fieldDate {
-  position: relative;
-}
-.fieldDate > span {
-  position: absolute;
-  right: 1rem;
-  top: 0.9375rem;
-  pointer-events: none;
-  display: flex;
-}
-.fieldDate input {
-  padding-right: 2.75rem;
-}
-.fieldDate input::-webkit-calendar-picker-indicator {
-  opacity: 0;
-}
 .fieldHelp {
   color: var(--color-school-secondary);
   font-size: var(--text-school-label);

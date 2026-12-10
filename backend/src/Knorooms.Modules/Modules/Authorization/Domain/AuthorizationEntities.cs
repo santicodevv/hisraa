@@ -83,7 +83,13 @@ public sealed class InstitutionRole : TenantScopedEntity
 
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length is < 2 or > 120)
         {
-            return Result.Failure<InstitutionRole>(Error.Validation("Role.InvalidName", "Role name must be between 2 and 120 characters."));
+            return Result.Failure<InstitutionRole>(Error.Validation("Role.InvalidName", "El nombre del rol debe tener entre 2 y 120 caracteres."));
+        }
+
+        var trimmedDescription = description?.Trim() ?? string.Empty;
+        if (trimmedDescription.Length > 500)
+        {
+            return Result.Failure<InstitutionRole>(Error.Validation("Role.InvalidDescription", "La descripción del rol no puede exceder los 500 caracteres."));
         }
 
         var distinctPermissions = permissionCodes?.Distinct(StringComparer.Ordinal).ToArray() ?? [];
@@ -110,7 +116,7 @@ public sealed class InstitutionRole : TenantScopedEntity
             TenantId = tenantId,
             Code = code.Trim(),
             Name = name.Trim(),
-            Description = description?.Trim() ?? string.Empty,
+            Description = trimmedDescription,
             IsSystemRole = isSystemRole
         };
 
@@ -120,6 +126,37 @@ public sealed class InstitutionRole : TenantScopedEntity
         }
 
         return Result.Success(role);
+    }
+
+    public Result UpdateDetails(string name, string? description)
+    {
+        if (IsSystemRole)
+        {
+            return Result.Failure(Error.Conflict(
+                "Role.SystemRoleLocked",
+                "No se pueden modificar el nombre ni la descripción de un rol predefinido del sistema."));
+        }
+
+        var trimmedName = name?.Trim() ?? string.Empty;
+        if (trimmedName.Length is < 2 or > 120)
+        {
+            return Result.Failure(Error.Validation(
+                "Role.InvalidName",
+                "El nombre del rol debe tener entre 2 y 120 caracteres."));
+        }
+
+        var trimmedDescription = description?.Trim() ?? string.Empty;
+        if (trimmedDescription.Length > 500)
+        {
+            return Result.Failure(Error.Validation(
+                "Role.InvalidDescription",
+                "La descripción del rol no puede exceder los 500 caracteres."));
+        }
+
+        Name = trimmedName;
+        Description = trimmedDescription;
+        MarkUpdated();
+        return Result.Success();
     }
 
     internal void ReplacePermissions(IReadOnlySet<string> permissions)
@@ -254,17 +291,26 @@ public sealed class TenantMembership : TenantScopedEntity
 
     public Result ReplaceRoles(IEnumerable<InstitutionRole> roles)
     {
+        if (Status != MembershipStatus.Active)
+        {
+            return Result.Failure(Error.Conflict(
+                "Membership.NotActive",
+                "Solo se pueden modificar los roles de una membresía activa."));
+        }
+
         var roleList = roles?.DistinctBy(role => role.Id).ToList() ?? [];
 
         if (roleList.Count == 0)
-            return Result.Failure(Error.Validation("Membership.EmptyRoles", "A membership must have at least one institutional role."));
+            return Result.Failure(Error.Validation("Membership.EmptyRoles", "Una membresía debe tener al menos un rol institucional."));
 
         if (roleList.Any(role => role.TenantId != TenantId))
             return Result.Failure(Error.Conflict("Membership.CrossTenantRoleDenied", "No se puede asignar un rol de otro colegio."));
 
-        _roles.Clear();
+        var targetRoleIds = roleList.Select(role => role.Id).ToHashSet();
+        _roles.RemoveAll(existing => !targetRoleIds.Contains(existing.RoleId));
+        var currentRoleIds = _roles.Select(existing => existing.RoleId).ToHashSet();
 
-        foreach (var role in roleList)
+        foreach (var role in roleList.Where(role => !currentRoleIds.Contains(role.Id)))
             _roles.Add(new TenantMembershipRole(TenantId, Id, role.Id));
 
         MarkUpdated();

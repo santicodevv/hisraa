@@ -20,7 +20,12 @@ export function SchoolHomeSections({
       description={hasData ? undefined : "Matrículas activas y capacidad registrada."}
       actions={
         allowed && (
-          <ButtonLink href="/enrollments" variant="outline" size={hasData ? "sm" : "default"}>
+          <ButtonLink
+            href="/enrollments"
+            variant="outline"
+            size={hasData ? "sm" : "default"}
+            className={styles.outlineAction}
+          >
             Ver matrículas
           </ButtonLink>
         )

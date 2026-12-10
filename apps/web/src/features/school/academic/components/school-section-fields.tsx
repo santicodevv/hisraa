@@ -7,6 +7,7 @@ import styles from "./academic.module.css";
 export function SchoolSectionFields({ state: s }: { state: AcademicState }) {
   const f = s.sectionForm,
     e = f.formState.errors;
+  const isEditing = s.editingTarget?.kind === "section";
   return (
     <>
       <SchoolFormField
@@ -17,14 +18,14 @@ export function SchoolSectionFields({ state: s }: { state: AcademicState }) {
         <div className={styles.fieldSelect}>
           <select
             id="academic-section-year"
-            disabled={s.isPending}
+            disabled={s.isPending || isEditing}
             aria-invalid={!!e.academicYearId}
             aria-describedby={e.academicYearId ? "academic-section-year-error" : undefined}
             {...f.register("academicYearId")}
           >
             <option value="">Selecciona un año</option>
             {s.overview.academicYears
-              .filter((item) => !item.isClosed)
+              .filter((item) => isEditing || !item.isClosed)
               .map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.code}
@@ -40,7 +41,7 @@ export function SchoolSectionFields({ state: s }: { state: AcademicState }) {
         <div className={styles.fieldSelect}>
           <select
             id="academic-section-grade"
-            disabled={s.isPending}
+            disabled={s.isPending || isEditing}
             aria-invalid={!!e.gradeLevelId}
             aria-describedby={e.gradeLevelId ? "academic-section-grade-error" : undefined}
             {...f.register("gradeLevelId")}

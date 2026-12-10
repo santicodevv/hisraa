@@ -1,10 +1,9 @@
-import { Suspense } from "react";
 import { SchoolHomeContent } from "@/features/school/server/home-page";
-import { SchoolHomeLoading } from "@/features/school/components/home/school-home-loading";
+import { SchoolRouteBoundary } from "@/features/school/components/school-route-boundary";
 export default function Page() {
   return (
-    <Suspense fallback={<SchoolHomeLoading />}>
+    <SchoolRouteBoundary>
       <SchoolHomeContent />
-    </Suspense>
+    </SchoolRouteBoundary>
   );
 }

@@ -15,13 +15,16 @@ import { useGuardianDirectory } from "../hooks/use-student-directory";
 import { linkedGuardianStudents, studentInitials } from "../schemas/student-directory";
 import { StudentIcon } from "./student-icon";
 import type { ReturnTypeOfStudents } from "../hooks/use-students-workspace";
+import type { GuardianDocumentsState } from "../hooks/use-guardian-documents";
 import styles from "./students.module.css";
 export function GuardianDirectory({
   state: s,
   canCreate = false,
+  documents,
 }: {
   state: ReturnTypeOfStudents;
   canCreate?: boolean;
+  documents?: GuardianDocumentsState;
 }) {
   const list = useGuardianDirectory(s.directory.guardians);
   return (
@@ -67,7 +70,7 @@ export function GuardianDirectory({
                 <col className="w-[32%]" />
                 <col className="w-[17%]" />
                 <col />
-                <col className="w-[8%]" />
+                <col className="w-[16%]" />
               </colgroup>
               <TableHeader className="school:bg-school-surface school:border-t-0">
                 <TableRow>
@@ -75,7 +78,7 @@ export function GuardianDirectory({
                   <TableHead>Teléfono</TableHead>
                   <TableHead>Estudiantes vinculados</TableHead>
                   <TableHead>
-                    <span className="sr-only">Ver estudiante</span>
+                    <span className="sr-only">Acciones del responsable</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -89,11 +92,20 @@ export function GuardianDirectory({
                           <span className={styles.avatar}>{studentInitials(g.fullName)}</span>
                           <span>
                             <span className={styles.name}>{g.fullName}</span>
-                            <span className={styles.meta + " block"}>{g.email}</span>
+                            <span className={styles.meta + " block"}>
+                              {[g.email || "Sin correo", g.nationalIdNumber, g.occupation]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
                           </span>
                         </span>
                       </TableCell>
-                      <TableCell>{g.phoneNumber || "—"}</TableCell>
+                      <TableCell>
+                        {g.phoneNumber || "—"}
+                        {g.secondaryPhoneNumber ? (
+                          <span className={styles.meta + " block"}>{g.secondaryPhoneNumber}</span>
+                        ) : null}
+                      </TableCell>
                       <TableCell>
                         <span className="flex flex-wrap gap-x-3 gap-y-1">
                           {students.length
@@ -110,15 +122,43 @@ export function GuardianDirectory({
                         </span>
                       </TableCell>
                       <TableCell>
-                        {students[0] && (
-                          <Link
-                            aria-label={`Ver estudiantes de ${g.fullName}`}
-                            href={`/students/${students[0].id}?tab=guardians`}
-                            className="ui-button flex min-h-11 items-center justify-end"
-                          >
-                            <StudentIcon name="chevron" />
-                          </Link>
-                        )}
+                        <div className="flex items-center justify-end gap-2">
+                          {canCreate && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="shrink-0"
+                              disabled={s.isPending}
+                              aria-label={`Editar a ${g.fullName}`}
+                              onClick={() => s.openEditGuardian(g)}
+                            >
+                              Editar
+                            </Button>
+                          )}
+                          {documents?.canRead && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="shrink-0"
+                              disabled={s.isPending}
+                              aria-label={`Ver documentos de ${g.fullName}`}
+                              onClick={() => documents.open(g.id, g.fullName)}
+                            >
+                              Documentos
+                            </Button>
+                          )}
+                          {students[0] ? (
+                            <Link
+                              aria-label={`Ver estudiantes de ${g.fullName}`}
+                              href={`/students/${students[0].id}?tab=guardians`}
+                              className="ui-button flex size-11 shrink-0 items-center justify-center"
+                            >
+                              <StudentIcon name="chevron" />
+                            </Link>
+                          ) : (
+                            <span className="size-11 shrink-0" aria-hidden="true" />
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -130,8 +170,36 @@ export function GuardianDirectory({
             {list.rows.map((g) => (
               <li key={g.id} className="space-y-2 p-5">
                 <p className={styles.name}>{g.fullName}</p>
-                <p className={styles.meta}>{g.email}</p>
+                <p className={styles.meta}>
+                  {[g.email || "Sin correo", g.nationalIdNumber, g.occupation]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
                 <p className="text-school-small">{g.phoneNumber || "Sin teléfono"}</p>
+                <div className="flex flex-wrap gap-2">
+                  {canCreate && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={s.isPending}
+                      aria-label={`Editar a ${g.fullName}`}
+                      onClick={() => s.openEditGuardian(g)}
+                    >
+                      Editar
+                    </Button>
+                  )}
+                  {documents?.canRead && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={s.isPending}
+                      aria-label={`Ver documentos de ${g.fullName}`}
+                      onClick={() => documents.open(g.id, g.fullName)}
+                    >
+                      Documentos
+                    </Button>
+                  )}
+                </div>
                 {linkedGuardianStudents(s.directory.students, g.id).map((student) => (
                   <Link
                     key={student.id}

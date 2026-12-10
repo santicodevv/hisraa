@@ -1,6 +1,5 @@
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ProblemAlert } from "@/components/api/problem-alert";
 import { useSchoolDialog } from "../../hooks/use-school-dialog";
 import type { AcademicState } from "../hooks/use-academic-workspace";
 export function AcademicYearConfirmation({ state: s }: { state: AcademicState }) {
@@ -30,15 +29,6 @@ export function AcademicYearConfirmation({ state: s }: { state: AcademicState })
             ? "Se habilitarán nuevamente las nuevas secciones, asignaciones docentes y matrículas en este año escolar."
             : "No podrás crear nuevas secciones, asignaciones docentes ni matrículas en este año. La estructura y el historial se conservan y podrás volver a abrirlo."}
         </p>
-        {s.feedback?.tone === "error" && (
-          <ProblemAlert
-            problem={{
-              title: s.feedback.title,
-              status: s.feedback.status ?? 500,
-              detail: s.feedback.detail,
-            }}
-          />
-        )}
         <div className="flex justify-end gap-3">
           <Button variant="outline" disabled={s.isPending} onClick={s.closeConfirmation}>
             Cancelar

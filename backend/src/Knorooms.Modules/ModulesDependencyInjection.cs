@@ -100,14 +100,18 @@ public static class ModulesDependencyInjection
         services.AddScoped<IInstitutionModulesService, InstitutionModulesService>();
         services.AddScoped<ITenantLookupService, TenantLookupService>();
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<IPasswordService, PasswordService>();
+        services.AddScoped<IMfaService, MfaService>();
         services.AddOptions<InvitationOptions>().BindConfiguration(InvitationOptions.SectionName);
         services.AddScoped<IAdministratorInvitationService, AdministratorInvitationService>();
         services.AddScoped<IInstitutionStaffInvitationService, InstitutionStaffInvitationService>();
-        services.AddScoped<SmtpInvitationEmailSender>();
-        services.AddScoped<ResendInvitationEmailSender>(sp => new ResendInvitationEmailSender(
+        services.AddSingleton<SmtpInvitationEmailSender>();
+        services.AddSingleton<ResendInvitationEmailSender>(sp => new ResendInvitationEmailSender(
             new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(15) },
             sp.GetRequiredService<IOptions<InvitationOptions>>()));
-        services.AddScoped<IInvitationEmailSender>(sp => sp.GetRequiredService<IOptions<InvitationOptions>>().Value.Provider == "Smtp"
+        services.AddSingleton<IInvitationEmailSender>(sp => sp.GetRequiredService<IOptions<InvitationOptions>>().Value.Provider == "Smtp"
+            ? sp.GetRequiredService<SmtpInvitationEmailSender>() : sp.GetRequiredService<ResendInvitationEmailSender>());
+        services.AddSingleton<IPasswordResetEmailSender>(sp => sp.GetRequiredService<IOptions<InvitationOptions>>().Value.Provider == "Smtp"
             ? sp.GetRequiredService<SmtpInvitationEmailSender>() : sp.GetRequiredService<ResendInvitationEmailSender>());
         services.AddScoped<IInstitutionProfileService, InstitutionProfileService>();
         services.AddScoped<IInstitutionSetupService, InstitutionSetupService>();
@@ -120,6 +124,8 @@ public static class ModulesDependencyInjection
         services.AddScoped<IAuditQueryService, AuditQueryService>();
         services.AddScoped<IAcademicStructureService, AcademicStructureService>();
         services.AddScoped<IStudentDirectoryService, StudentDirectoryService>();
+        services.AddScoped<IGuardianIdentityDocumentService, GuardianIdentityDocumentService>();
+        services.AddScoped<IStudentDocumentService, StudentDocumentService>();
         services.AddScoped<IStudentEnrollmentService, StudentEnrollmentService>();
         services.AddScoped<IAttendanceService, AttendanceService>();
         services.AddScoped<IGradingService, GradingService>();

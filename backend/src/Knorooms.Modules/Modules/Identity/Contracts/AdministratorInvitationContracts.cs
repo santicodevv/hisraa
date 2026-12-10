@@ -16,6 +16,8 @@ public sealed class InvitationOptions
     public bool SmtpEnableSsl { get; set; } = true;
     public string SmtpUsername { get; set; } = string.Empty;
     public string SmtpPassword { get; set; } = string.Empty;
+    public bool RestrictRecipients { get; set; }
+    public string[] AllowedRecipients { get; set; } = [];
     public string FromAddress { get; set; } = string.Empty;
 }
 public sealed record AdministratorInvitationDto(Guid Id, string Email, string Status, string DeliveryStatus,

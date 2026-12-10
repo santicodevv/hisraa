@@ -2,6 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isMutatingMethod, verifyCsrfProtection } from "@/lib/auth/csrf";
 import { deriveRequestOrigin } from "@/lib/auth/request-origin";
 import { getSessionCookieName, getValidSessionById } from "@/lib/auth/session-store";
+import {
+  BffBodyTooLargeError,
+  MAX_MULTIPART_BODY_BYTES,
+  readBoundedBody,
+} from "@/lib/api/bff-body";
 
 export function isAllowedBffPath(segments: string[]): boolean {
   if (!segments || segments.length === 0) {
@@ -114,9 +119,12 @@ async function handleBffProxy(
   }
 
   const hasBody = !["GET", "HEAD"].includes(request.method.toUpperCase());
-  const bodyBuffer = hasBody ? await request.arrayBuffer() : undefined;
-
   try {
+    const bodyBuffer = hasBody
+      ? contentType?.toLowerCase().startsWith("multipart/form-data")
+        ? await readBoundedBody(request, MAX_MULTIPART_BODY_BYTES)
+        : await request.arrayBuffer()
+      : undefined;
     const upstreamResponse = await fetch(upstreamUrl, {
       method: request.method,
       headers: upstreamHeaders,
@@ -127,6 +135,9 @@ async function handleBffProxy(
 
     const responseHeaders = new Headers();
     responseHeaders.set("Cache-Control", "no-store");
+    responseHeaders.set("X-Content-Type-Options", "nosniff");
+    const disposition = upstreamResponse.headers.get("content-disposition");
+    if (disposition) responseHeaders.set("Content-Disposition", disposition);
 
     const upstreamContentType = upstreamResponse.headers.get("content-type");
     if (upstreamContentType) {
@@ -145,7 +156,20 @@ async function handleBffProxy(
       status: upstreamResponse.status,
       headers: responseHeaders,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof BffBodyTooLargeError) {
+      return NextResponse.json(
+        {
+          title: "Archivo demasiado grande",
+          status: 413,
+          detail: "La carga supera el tamaño máximo permitido.",
+        },
+        {
+          status: 413,
+          headers: { "Content-Type": "application/problem+json", "Cache-Control": "no-store" },
+        },
+      );
+    }
     return NextResponse.json(
       {
         title: "Servicio de API no disponible",

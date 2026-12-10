@@ -10,16 +10,17 @@ export function SchoolShell(props: SchoolPageAccessProps) {
   const { session, contextResult, returnTo, children } = props;
   if (!session || !contextResult?.ok) return <SchoolPageAccess {...props} />;
   const context = contextResult.data;
-  const navItems = getSchoolNavigationItems(context.permissions);
+  const navItems = getSchoolNavigationItems(context.permissions, context.roles);
   const activeKey = getActiveSchoolNavigationItem(navItems, returnTo)?.key ?? "/";
   return (
     <SchoolPageAccess {...props} hideCommercialStatus>
       <AppShell
         sidebar={{
           variant: "school",
-          brandName: "KNOROOMS",
-          brandSubtitle: context.tenant.name,
+          brandName: context.tenant.name,
+          brandSubtitle: "Portal escolar",
           brandIcon: "building",
+          brandLogoUrl: props.brandLogoUrl ?? "/api/bff/tenant/settings/logo",
           navItems,
           activeKey,
           navAriaLabel: "Navegación del portal institucional",

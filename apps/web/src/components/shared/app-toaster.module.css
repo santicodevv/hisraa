@@ -1,0 +1,81 @@
+.toast {
+  width: min(24rem, calc(100vw - 2rem));
+  max-width: 100%;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-card);
+  background: var(--color-school-surface);
+  color: var(--color-school-ink);
+  box-shadow: 0 8px 24px #00000014;
+  pointer-events: auto;
+  font-size: var(--text-school-button);
+  line-height: 1.5;
+  animation: toast-enter 180ms var(--ease-school-out);
+}
+.toast[data-visible="false"] {
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-0.375rem);
+  transition:
+    opacity 160ms var(--ease-school-out),
+    transform 160ms var(--ease-school-out);
+}
+.toast [role="status"],
+.toast [role="alert"] {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0.75rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font: inherit;
+}
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.dismiss {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.375rem;
+  border-radius: var(--radius-school-control);
+  color: var(--color-school-secondary);
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-school-out),
+    color 140ms var(--ease-school-out);
+}
+.dismiss:focus-visible {
+  outline: 2px solid var(--color-school-ink);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dismiss:hover {
+    background: var(--color-school-app);
+    color: var(--color-school-ink);
+  }
+}
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+  .toast[data-visible="false"],
+  .dismiss {
+    transition: none;
+    transform: none;
+  }
+}

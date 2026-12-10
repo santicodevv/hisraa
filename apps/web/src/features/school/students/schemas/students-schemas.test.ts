@@ -3,12 +3,20 @@ import { describe, expect, it, vi } from "vitest";
 import {
   calculateSectionOccupancyPercent,
   calculateStudentAge,
+  changeEnrollmentStatusSchema,
   createGuardianSchema,
   createStudentSchema,
   enrollStudentSchema,
+  getAdmissionTypeLabel,
+  getBiologicalSexLabel,
   getEnrollmentStatusMeta,
+  getScholarshipStatusLabel,
+  getStudentDocumentStatusMeta,
   linkStudentGuardianSchema,
+  studentHealthProfileSchema,
   transferStudentSectionSchema,
+  updateStudentSchema,
+  validateStudentDocumentFile,
 } from "./students-schemas";
 
 describe("students-schemas", () => {
@@ -170,5 +178,72 @@ describe("validaciones de alta y acciones del expediente", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("permite crear responsable sin correo y con campos RD opcionales", () => {
+    expect(
+      createGuardianSchema.safeParse({
+        fullName: "Juana Pérez",
+        email: "",
+        phoneNumber: "809-555-0101",
+        nationalIdNumber: "001-0000001-2",
+        secondaryPhoneNumber: "829-555-0102",
+        occupation: "Enfermera",
+        workplace: "Hospital Central",
+      }).success,
+    ).toBe(true);
+    expect(createGuardianSchema.safeParse({ fullName: "Pedro Gómez" }).success).toBe(true);
+  });
+
+  it("valida edición de expediente RD y perfil de salud", () => {
+    expect(
+      updateStudentSchema.safeParse({
+        firstName: "Camila",
+        lastName: "Rodríguez",
+        birthDate: "2016-05-14",
+        sex: "Female",
+        nationality: "Dominicana",
+        province: "Distrito Nacional",
+        municipality: "Santo Domingo",
+      }).success,
+    ).toBe(true);
+    expect(
+      studentHealthProfileSchema.safeParse({
+        bloodType: "O+",
+        insuranceProvider: "ARS Humano",
+        allergies: "Maní",
+        emergencyContactName: "Laura Ureña",
+        emergencyContactPhone: "809-555-0192",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("exige motivo en retiro o traslado y lo deja opcional en otros estados de matrícula", () => {
+    expect(
+      changeEnrollmentStatusSchema.safeParse({ targetStatus: "Active", reason: "" }).success,
+    ).toBe(true);
+    expect(
+      changeEnrollmentStatusSchema.safeParse({ targetStatus: "Withdrawn", reason: "" }).success,
+    ).toBe(false);
+    expect(
+      changeEnrollmentStatusSchema.safeParse({
+        targetStatus: "Transferred",
+        reason: "Traslado a otro centro",
+      }).success,
+    ).toBe(true);
+    expect(getEnrollmentStatusMeta("PreEnrolled").shortLabel).toBe("Preinscrito");
+    expect(getEnrollmentStatusMeta("Admitted").shortLabel).toBe("Admitido");
+    expect(getEnrollmentStatusMeta("Repeated").shortLabel).toBe("Repitente");
+    expect(getBiologicalSexLabel("Female")).toBe("Femenino");
+    expect(getAdmissionTypeLabel("Transfer")).toBe("Transferido");
+    expect(getScholarshipStatusLabel("Partial")).toBe("Parcial");
+  });
+
+  it("valida archivos y etiquetas de documentos de inscripción", () => {
+    expect(getStudentDocumentStatusMeta("Verified").label).toBe("Verificado");
+    expect(getStudentDocumentStatusMeta("Waived").label).toBe("Exonerado");
+    expect(validateStudentDocumentFile({ type: "application/pdf", size: 1024 })).toBeNull();
+    expect(validateStudentDocumentFile({ type: "text/plain", size: 1024 })).not.toBeNull();
+    expect(validateStudentDocumentFile({ type: "image/png", size: 0 })).not.toBeNull();
   });
 });

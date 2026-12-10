@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { ProblemDetails } from "@/lib/api/types";
+import { getProblemPresentation } from "@/lib/api/problem-presentation";
 
 interface SchoolAccessErrorViewProps {
   status: number;
@@ -32,6 +33,7 @@ export function SchoolAccessErrorView({
   csrfToken,
   returnTo,
 }: SchoolAccessErrorViewProps) {
+  const presentation = getProblemPresentation({ ...problem, status });
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
@@ -60,7 +62,7 @@ export function SchoolAccessErrorView({
             <CardHeader>
               <div className="flex items-center gap-2 text-slate-800">
                 <AlertOctagon className="size-5 text-slate-700" />
-                <CardTitle>Colegio No Encontrado (404)</CardTitle>
+                <CardTitle>Colegio no encontrado</CardTitle>
               </div>
               <CardDescription>
                 No existe ninguna institución educativa registrada bajo el subdominio{" "}
@@ -68,7 +70,7 @@ export function SchoolAccessErrorView({
               </CardDescription>
             </CardHeader>
             <CardContent className="text-sm text-slate-600">
-              {problem.detail ??
+              {presentation.description ??
                 "Verifique la dirección institucional o contacte a la administración de KNOROOMS."}
             </CardContent>
           </Card>
@@ -77,7 +79,7 @@ export function SchoolAccessErrorView({
             <CardHeader>
               <div className="flex items-center gap-2 text-amber-900">
                 <Lock className="size-5 text-amber-700" />
-                <CardTitle>Institución Suspendida Temporalmente (423)</CardTitle>
+                <CardTitle>Colegio suspendido temporalmente</CardTitle>
               </div>
               <CardDescription className="text-amber-800">
                 El portal del colegio <code className="font-mono font-semibold">{slug}</code> se
@@ -86,12 +88,9 @@ export function SchoolAccessErrorView({
             </CardHeader>
             <CardContent className="space-y-2 text-sm text-amber-900">
               <p>
-                {problem.detail ??
+                {presentation.description ??
                   "Las operaciones académicas y administrativas de esta institución han sido suspendidas temporalmente por la administración global."}
               </p>
-              {problem.traceId ? (
-                <p className="font-mono text-xs text-amber-700">Trace ID: {problem.traceId}</p>
-              ) : null}
             </CardContent>
           </Card>
         ) : status === 403 && isMfaRequiredProblem(problem) ? (
@@ -99,7 +98,7 @@ export function SchoolAccessErrorView({
             <CardHeader>
               <div className="flex items-center gap-2 text-amber-900">
                 <ShieldAlert className="size-5 text-amber-700" />
-                <CardTitle>Autenticación Multifactor (MFA) Requerida (403)</CardTitle>
+                <CardTitle>Verificación adicional requerida</CardTitle>
               </div>
               <CardDescription>
                 Esta institución exige verificación de segundo factor (MFA) activa en su sesión.
@@ -107,7 +106,7 @@ export function SchoolAccessErrorView({
             </CardHeader>
             <CardContent className="space-y-2 text-sm text-slate-600">
               <p>
-                {problem.detail ??
+                {presentation.description ??
                   "Por políticas de seguridad institucional, debe iniciar sesión completando el segundo factor de autenticación."}
               </p>
             </CardContent>
@@ -123,7 +122,7 @@ export function SchoolAccessErrorView({
             <CardHeader>
               <div className="flex items-center gap-2 text-red-800">
                 <Ban className="size-5 text-red-600" />
-                <CardTitle>Sin Membresía Activa en este Colegio (403)</CardTitle>
+                <CardTitle>Sin acceso activo a este colegio</CardTitle>
               </div>
               <CardDescription>
                 Su usuario (<span className="font-medium">{userEmail}</span>) no posee una membresía
@@ -133,7 +132,7 @@ export function SchoolAccessErrorView({
             </CardHeader>
             <CardContent className="space-y-2 text-sm text-slate-600">
               <p>
-                {problem.detail ??
+                {presentation.description ??
                   "El subdominio identifica a la institución, pero el acceso exige una membresía institucional activa o una concesión de soporte previamente aprobada por el colegio."}
               </p>
             </CardContent>

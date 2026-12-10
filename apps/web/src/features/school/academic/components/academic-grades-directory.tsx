@@ -2,17 +2,28 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { AcademicIcon } from "./academic-icon";
-import { SchoolIcon } from "@/components/shared/school-icon";
-import { getEducationalStageMeta, getSchoolShiftMeta } from "../schemas/academic-schemas";
+import { Select } from "@/components/ui/select";
+import {
+  getEducationalStageMeta,
+  getGradeCycleMeta,
+  getGradeModalityMeta,
+  getSchoolShiftMeta,
+} from "../schemas/academic-schemas";
 import { AcademicYearFilter } from "./academic-filters";
 import type { AcademicState } from "../hooks/use-academic-workspace";
+import type { SectionTutorEntry } from "../hooks/use-section-tutor";
+import { SectionTutorSummary } from "./section-tutor-summary";
 import styles from "./academic.module.css";
 export function AcademicGradesDirectory({
   state: s,
   canManage,
+  onManageTutor,
+  tutors,
 }: {
   state: AcademicState;
   canManage: boolean;
+  onManageTutor?: (sectionId: string) => void;
+  tutors?: Record<string, SectionTutorEntry>;
 }) {
   const grades = s.overview.gradeLevels.filter(
     (item) => s.gradeFilterId === "all" || item.id === s.gradeFilterId,
@@ -22,29 +33,21 @@ export function AcademicGradesDirectory({
     <>
       <div className={styles.filters}>
         <AcademicYearFilter state={s} />
-        <label className={styles.select}>
-          <span>Grado</span>
-          <select
-            aria-label="Filtrar grado"
-            value={s.gradeFilterId}
-            onChange={(e) => {
-              s.setGradeFilterId(e.target.value);
-              s.setSelectedGradeLevelId(
-                e.target.value === "all" ? (s.overview.gradeLevels[0]?.id ?? "") : e.target.value,
-              );
-            }}
-          >
-            <option value="all">Todos los grados</option>
-            {s.overview.gradeLevels.map((item) => (
-              <option value={item.id} key={item.id}>
-                {item.displayName}
-              </option>
-            ))}
-          </select>
-          <span className={styles.selectIcon}>
-            <SchoolIcon name="down" />
-          </span>
-        </label>
+        <Select
+          aria-label="Filtrar grado"
+          leadingLabel="Grado"
+          value={s.gradeFilterId}
+          onValueChange={(value) => {
+            s.setGradeFilterId(value);
+            s.setSelectedGradeLevelId(
+              value === "all" ? (s.overview.gradeLevels[0]?.id ?? "") : value,
+            );
+          }}
+          options={[
+            { value: "all", label: "Todos los grados" },
+            ...s.overview.gradeLevels.map((item) => ({ value: item.id, label: item.displayName })),
+          ]}
+        />
       </div>
       <div className={styles.gradeLayout}>
         <section className={styles.surface} aria-label="Grados">
@@ -69,6 +72,10 @@ export function AcademicGradesDirectory({
                 <span className="text-school-button block font-semibold">{item.displayName}</span>
                 <span className="text-school-label text-school-secondary mt-1 block">
                   {item.code} · {getEducationalStageMeta(item.stage).label}
+                  {item.cycle ? ` · ${getGradeCycleMeta(item.cycle).label}` : ""}
+                  {item.modality && item.modality !== "General"
+                    ? ` · ${getGradeModalityMeta(item.modality).label}`
+                    : ""}
                 </span>
               </button>
             ))}
@@ -89,14 +96,25 @@ export function AcademicGradesDirectory({
               </p>
             </div>
             {canManage && (
-              <Button
-                variant="outline"
-                disabled={!grade || !s.activeAcademicYear || s.activeAcademicYear.isClosed}
-                onClick={() => s.toggleDrawer("section")}
-              >
-                <AcademicIcon name="plus-dark" />
-                Crear sección
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {grade && (
+                  <Button
+                    variant="outline"
+                    disabled={s.isPending}
+                    onClick={() => s.openEditGradeLevel(grade)}
+                  >
+                    Editar grado
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  disabled={!grade || !s.activeAcademicYear || s.activeAcademicYear.isClosed}
+                  onClick={() => s.toggleDrawer("section")}
+                >
+                  <AcademicIcon name="plus-dark" />
+                  Crear sección
+                </Button>
+              </div>
             )}
           </header>
           {!s.filteredSections.length ? (
@@ -119,13 +137,40 @@ export function AcademicGradesDirectory({
                   <article key={section.id} className={styles.section}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-school-card">Sección {section.code}</h3>
-                      <Badge variant="secondary">
-                        {getSchoolShiftMeta(section.shift).shortLabel}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="secondary">
+                          {getSchoolShiftMeta(section.shift).shortLabel}
+                        </Badge>
+                        {canManage &&
+                          s.overview.academicYears.find(
+                            (year) => year.id === section.academicYearId,
+                          )?.isClosed === false && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={s.isPending}
+                              aria-label={`Editar sección ${section.code}`}
+                              onClick={() => s.openEditSection(section)}
+                            >
+                              Editar
+                            </Button>
+                          )}
+                      </div>
                     </div>
                     <p className="text-school-small text-school-secondary mt-3">
                       Año escolar {section.academicYearCode}
                     </p>
+                    <SectionTutorSummary
+                      entry={tutors?.[section.id]}
+                      sectionLabel={`${section.gradeLevelName} ${section.code}`}
+                      canManage={canManage && !!onManageTutor}
+                      disabled={
+                        s.isPending ||
+                        s.overview.academicYears.find((year) => year.id === section.academicYearId)
+                          ?.isClosed !== false
+                      }
+                      onManage={onManageTutor ? () => onManageTutor(section.id) : undefined}
+                    />
                     <div className="mt-4 flex items-center gap-2">
                       {occupancy ? (
                         <>

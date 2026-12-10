@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Shield, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AccountMenu } from "./account-menu";
 import { APP_SIDEBAR_ICONS, type AppSidebarProps } from "./sidebar-types";
 import { SchoolSidebarContent } from "./school-sidebar-content";
 export function SidebarContent({
@@ -8,6 +9,7 @@ export function SidebarContent({
   brandName,
   brandSubtitle,
   brandIcon,
+  brandLogoUrl,
   navItems,
   activeKey,
   user,
@@ -22,6 +24,7 @@ export function SidebarContent({
         brandName={brandName}
         brandSubtitle={brandSubtitle}
         brandIcon={brandIcon}
+        brandLogoUrl={brandLogoUrl}
         navItems={navItems}
         activeKey={activeKey}
         user={user}
@@ -121,32 +124,7 @@ export function SidebarContent({
             </p>
           </div>
         ) : null}
-        <div className="mb-3 min-w-0">
-          <div className="truncate text-sm font-semibold text-slate-900">{user.name}</div>
-          <div className="truncate text-xs text-slate-500">{user.email}</div>
-          {user.roleLabels && user.roleLabels.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-1">
-              {user.roleLabels.map((role) => (
-                <span
-                  key={
-                    role === "PlatformSuperAdmin"
-                      ? "Superadministrador"
-                      : role === "PlatformSupport"
-                        ? "Soporte"
-                        : role
-                  }
-                  className="inline-flex items-center rounded border border-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-600"
-                >
-                  {role === "PlatformSuperAdmin"
-                    ? "Superadministrador"
-                    : role === "PlatformSupport"
-                      ? "Soporte"
-                      : role}
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </div>
+        <AccountMenu user={user} variant="platform" onNavigate={onNavigate} />
         {footer}
       </div>
     </div>

@@ -30,7 +30,15 @@ public sealed record StudentEnrollmentDto(
     string GradeLevelName,
     string Shift,
     string Status,
-    DateTimeOffset EnrolledAtUtc);
+    DateTimeOffset EnrolledAtUtc,
+    string AdmissionType = "NewAdmission",
+    bool IsRepeatingGrade = false,
+    string ScholarshipStatus = "None",
+    string? ScholarshipNotes = null,
+    string? PreviousSchoolName = null,
+    string? PreviousSchoolMinerdCode = null,
+    string? StatusReason = null,
+    DateTimeOffset? StatusChangedAtUtc = null);
 
 public sealed record EnrollmentsOverviewDto(
     IReadOnlyList<StudentEnrollmentDto> Enrollments,
@@ -38,11 +46,23 @@ public sealed record EnrollmentsOverviewDto(
 
 public sealed record EnrollStudentCommand(
     Guid StudentId,
-    Guid SectionId);
+    Guid SectionId,
+    string? AdmissionType = null,
+    bool IsRepeatingGrade = false,
+    string? ScholarshipStatus = null,
+    string? ScholarshipNotes = null,
+    string? PreviousSchoolName = null,
+    string? PreviousSchoolMinerdCode = null,
+    string? InitialStatus = null);
 
 public sealed record TransferStudentSectionCommand(
     Guid EnrollmentId,
     Guid TargetSectionId);
+
+public sealed record ChangeEnrollmentStatusCommand(
+    Guid EnrollmentId,
+    string TargetStatus,
+    string? Reason);
 
 public interface IStudentEnrollmentService
 {
@@ -69,5 +89,10 @@ public interface IStudentEnrollmentService
     Task<Result> WithdrawEnrollmentAsync(
         Guid actorUserId,
         Guid enrollmentId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<StudentEnrollmentDto>> ChangeStatusAsync(
+        Guid actorUserId,
+        ChangeEnrollmentStatusCommand command,
         CancellationToken cancellationToken = default);
 }

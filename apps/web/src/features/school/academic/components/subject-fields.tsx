@@ -14,16 +14,25 @@ export function SubjectFields({ state: s }: { state: AcademicState }) {
       >
         <Input
           id="academic-subject-code"
-          placeholder="MAT-P1"
+          autoFocus
+          autoComplete="off"
+          required
+          maxLength={32}
+          placeholder="MAT-S4"
           disabled={s.isPending}
           aria-invalid={!!e.code}
-          aria-describedby={"academic-subject-code-" + (e.code ? "error" : "hint")}
+          aria-describedby={["academic-subject-code-hint", e.code && "academic-subject-code-error"]
+            .filter(Boolean)
+            .join(" ")}
           {...f.register("code")}
         />
       </SchoolFormField>
       <SchoolFormField id="academic-subject-name" label="Nombre *" error={e.name?.message}>
         <Input
           id="academic-subject-name"
+          autoComplete="off"
+          required
+          maxLength={120}
           placeholder="Matemática"
           disabled={s.isPending}
           aria-invalid={!!e.name}

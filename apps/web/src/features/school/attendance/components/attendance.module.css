@@ -1,0 +1,394 @@
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+.headingActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.date {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.date [data-ui="date-picker"] {
+  width: 190px;
+  min-height: 44px;
+}
+.surface {
+  overflow: hidden;
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-card);
+  background: var(--color-school-surface);
+}
+.coursesSection {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.sectionHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.courses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+.courseSearch {
+  position: relative;
+  flex: 1 1 300px;
+  min-width: 0;
+  max-width: 560px;
+}
+.courseSearch > svg {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--color-school-secondary);
+}
+.courseSearch input {
+  padding-left: 44px;
+  box-shadow: 0 0 0 1px transparent;
+}
+.courseSearch:focus-within > svg {
+  color: var(--color-school-ink);
+}
+.courseSearch:focus-within input {
+  outline: none;
+  border-color: var(--color-school-secondary);
+  box-shadow: 0 0 0 1px var(--color-school-secondary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .courseSearch input {
+    transition:
+      border-color 160ms var(--ease-school-out),
+      box-shadow 160ms var(--ease-school-out);
+  }
+  .courseSearch > svg {
+    transition: color 160ms var(--ease-school-out);
+  }
+}
+@media (forced-colors: active) {
+  .courseSearch input:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+.course {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-height: 246px;
+  padding: 24px;
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-card);
+  background: var(--color-school-surface);
+  transition:
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+.course:focus-visible {
+  outline: 2px solid var(--color-school-ink);
+  outline-offset: 4px;
+}
+.courseTop,
+.courseBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.courseIcon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--color-school-app);
+}
+.courseIcon svg {
+  width: 20px;
+  height: 20px;
+}
+.courseTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.courseBottom {
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-school-border);
+  font-size: var(--text-school-label);
+  line-height: var(--text-school-label--line-height);
+  color: var(--color-school-secondary);
+}
+.courseAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-school-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rosterHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--color-school-border);
+}
+.readonly {
+  padding: 16px 24px;
+  background: var(--color-school-app);
+  font-size: var(--text-school-small);
+  color: var(--color-school-secondary);
+}
+.roster {
+  display: flex;
+  flex-direction: column;
+}
+.rosterToolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--color-school-border);
+}
+.rosterColumns {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) 370px;
+  gap: 24px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--color-school-border);
+  background: var(--color-school-app);
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  font-weight: 500;
+}
+.rosterFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px;
+  border-top: 1px solid var(--color-school-border);
+  background: var(--color-school-surface);
+}
+.student {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) auto;
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 10px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--color-school-border);
+}
+.student[data-dirty="true"] {
+  box-shadow: inset 3px 0 0 var(--color-school-warning);
+}
+.student:focus-within {
+  background: var(--color-school-app);
+}
+.student:last-child {
+  border-bottom: 0;
+}
+.studentIdentity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.studentNumber {
+  min-width: 22px;
+  font-size: var(--text-school-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-school-muted);
+}
+.statusControl {
+  flex-wrap: nowrap;
+  border-radius: 10px;
+  background: var(--color-school-app);
+  width: 370px;
+  max-width: 100%;
+}
+.statusControl > label {
+  display: flex;
+  flex: 1;
+}
+.statusControl > label > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  width: 100%;
+  padding: 7px 12px;
+  font-size: 13px;
+  border-radius: 7px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .roster {
+    animation: roster-reveal 140ms var(--ease-school-out);
+  }
+}
+@keyframes roster-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.statusControl input[value="Present"]:checked + span {
+  color: var(--color-school-success);
+  background: var(--color-school-success-bg);
+}
+.statusControl input[value="Absent"]:checked + span {
+  color: var(--color-school-error);
+  background: var(--color-school-error-bg);
+}
+.statusControl input[value="Late"]:checked + span {
+  color: var(--color-school-warning);
+  background: var(--color-school-warning-bg);
+}
+.statusControl input[value="Excused"]:checked + span {
+  color: var(--color-school-ink);
+  background: var(--color-school-surface);
+}
+.note {
+  grid-column: 1 / -1;
+  padding-left: 36px;
+  max-width: 100%;
+}
+.note summary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  cursor: pointer;
+  font-size: var(--text-school-label);
+  color: var(--color-school-secondary);
+  overflow-wrap: anywhere;
+}
+.note summary svg {
+  flex: 0 0 auto;
+  align-self: center;
+}
+.note summary:focus-visible {
+  outline: 2px solid var(--color-school-ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.note input {
+  min-height: 36px;
+  background: var(--color-school-app);
+  max-width: 600px;
+}
+.loading {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .course:hover {
+    border-color: var(--color-school-ink);
+    transform: translateY(-2px);
+  }
+}
+@media (max-width: 1100px) {
+  .rosterColumns {
+    display: none;
+  }
+  .student {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .statusControl {
+    justify-self: start;
+    margin-left: 36px;
+    width: min(370px, calc(100% - 36px));
+  }
+}
+@media (max-width: 640px) {
+  .heading {
+    align-items: flex-start;
+  }
+  .headingActions {
+    width: 100%;
+  }
+  .date {
+    flex: 1;
+  }
+  .date [data-ui="date-picker"] {
+    width: 100%;
+  }
+  .course {
+    padding: 20px;
+  }
+  .rosterHeading,
+  .rosterToolbar,
+  .rosterFooter,
+  .student {
+    padding: 18px;
+  }
+  .rosterHeading > div:last-child {
+    width: 100%;
+  }
+  .rosterHeading button {
+    flex: 1 1 auto;
+  }
+  .rosterFooter > button {
+    width: 100%;
+  }
+  .studentIdentity {
+    gap: 10px;
+  }
+  .statusControl {
+    width: 100%;
+    margin-left: 0;
+  }
+  .statusControl > label {
+    flex: 1;
+  }
+  .statusControl > label > span {
+    width: 100%;
+    padding: 9px 4px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .note {
+    padding-left: 0;
+  }
+  .loading {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .course {
+    transition: none;
+  }
+  .course:hover {
+    transform: none;
+  }
+}

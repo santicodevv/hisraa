@@ -5,6 +5,7 @@ import {
   filterAcademicSubjects,
   groupTeacherAssignments,
   selectAcademicSections,
+  selectAcademicTeachers,
 } from "./academic-view";
 
 function assignment(overrides: Partial<TeacherAssignmentDto> = {}): TeacherAssignmentDto {
@@ -42,6 +43,32 @@ function section(yearId: string, gradeId: string): SchoolSectionDto {
   };
 }
 describe("selección y agrupación académica con registros reales", () => {
+  it("selecciona membresías activas con el código Teacher, incluyendo docentes con varios roles", () => {
+    const base = {
+      membershipId: randomUUID(),
+      displayName: "Persona de prueba",
+      status: "Active" as const,
+    };
+    const teacher = { ...base, roles: ["Teacher"] };
+    const multiRoleTeacher = {
+      ...base,
+      membershipId: randomUUID(),
+      roles: ["InstitutionAdmin", "Teacher"],
+    };
+    const admin = {
+      ...base,
+      membershipId: randomUUID(),
+      displayName: "Teacher",
+      roles: ["InstitutionAdmin"],
+    };
+    const revoked = { ...teacher, membershipId: randomUUID(), status: "Revoked" as const };
+    const customRole = { ...base, membershipId: randomUUID(), roles: ["Docente"] };
+    const noRole = { ...base, membershipId: randomUUID(), roles: [] };
+    expect(
+      selectAcademicTeachers([teacher, admin, revoked, customRole, noRole, multiRoleTeacher]),
+    ).toEqual([teacher, multiRoleTeacher]);
+    expect(selectAcademicTeachers([])).toEqual([]);
+  });
   it("agrupa por membresía sin mezclar docentes homónimos", () => {
     const first = assignment();
     const otherMembership = assignment({ teacherDisplayName: first.teacherDisplayName });

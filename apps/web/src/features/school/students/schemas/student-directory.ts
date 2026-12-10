@@ -1,4 +1,4 @@
-import type { GuardianDto, StudentDto } from "@/lib/api/types";
+import type { GuardianDto, StudentDto, StudentGuardianSummaryDto } from "@/lib/api/types";
 
 export type StudentStatusFilter = "all" | "active" | "inactive" | "unassigned";
 const normalize = (value: string) =>
@@ -30,14 +30,27 @@ export function filterGuardians(guardians: readonly GuardianDto[], query: string
   return guardians.filter(
     (guardian) =>
       !search ||
-      normalize(guardian.fullName).includes(search) ||
-      normalize(guardian.email).includes(search),
+      [
+        guardian.fullName,
+        guardian.email ?? "",
+        guardian.nationalIdNumber ?? "",
+        guardian.phoneNumber ?? "",
+      ].some((value) => normalize(value).includes(search)),
   );
 }
 export function linkedGuardianStudents(students: readonly StudentDto[], guardianId: string) {
   return students.filter((student) =>
     student.guardians.some((link) => link.guardianId === guardianId),
   );
+}
+export function summarizeStudentGuardians(
+  guardians: readonly Pick<StudentGuardianSummaryDto, "fullName">[],
+) {
+  return {
+    displayName: guardians[0]?.fullName ?? null,
+    additionalCount: Math.max(0, guardians.length - 1),
+    additionalNames: guardians.slice(1).map((guardian) => guardian.fullName),
+  };
 }
 export function paginateRecords<T>(rows: readonly T[], page: number, size = 10) {
   const safeSize = Number.isFinite(size) ? Math.max(1, Math.floor(size)) : 10;

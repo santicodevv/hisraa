@@ -1,5 +1,8 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { FormFieldError } from "@/components/shared/form-field-error";
+import { useRetainedFieldError } from "@/components/shared/hooks/use-retained-field-error";
 import { cn } from "@/lib/utils";
 import styles from "./school-form.module.css";
 
@@ -18,6 +21,7 @@ export function SchoolFormField({
   children: ReactNode;
   className?: string;
 }) {
+  const fieldError = useRetainedFieldError(error);
   return (
     <div className={cn(styles.field, className)}>
       <label htmlFor={id}>{label}</label>
@@ -27,7 +31,16 @@ export function SchoolFormField({
           {hint}
         </p>
       )}
-      <FormFieldError id={id + "-error"} message={error} />
+      <div
+        id={id + "-error"}
+        className={styles.fieldError}
+        data-visible={fieldError.visible}
+        aria-hidden={!fieldError.visible}
+      >
+        <div className={styles.fieldErrorContent}>
+          <FormFieldError message={fieldError.message} />
+        </div>
+      </div>
     </div>
   );
 }

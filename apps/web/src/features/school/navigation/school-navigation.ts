@@ -10,6 +10,7 @@ export type SchoolNavigationTab =
   | "grading"
   | "report-cards"
   | "members"
+  | "roles"
   | "settings"
   | "moodle"
   | "support-access";
@@ -20,6 +21,7 @@ export interface SchoolNavItem {
   icon: AppSidebarIconName;
   group?: string;
   permission?: string;
+  requiredRole?: string;
   description?: string;
 }
 export const SCHOOL_NAV_GROUPS = [
@@ -113,7 +115,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "settings",
     href: "/settings",
-    label: "Colegio",
+    label: "Configuración",
     icon: "building",
     group: "Ajustes",
     permission: "institution.context.read",
@@ -127,12 +129,21 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     permission: "institution.members.read",
   },
   {
+    tab: "roles",
+    href: "/roles",
+    label: "Roles",
+    icon: "shieldCheck",
+    group: "Ajustes",
+    permission: "institution.roles.manage",
+    requiredRole: "InstitutionAdmin",
+  },
+  {
     tab: "settings",
     href: "/settings/policies",
-    label: "Políticas de evaluación",
+    label: "Reglas de calificación",
     icon: "clipboardCheck",
     group: "Ajustes",
-    permission: "institution.grading.read",
+    permission: "institution.academic.manage",
   },
   {
     tab: "moodle",
@@ -143,9 +154,14 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     permission: "institution.context.read",
   },
 ];
-export function getSchoolNavigationItems(permissions: readonly string[]): AppSidebarNavItem[] {
+export function getSchoolNavigationItems(
+  permissions: readonly string[],
+  roles: readonly { code: string }[] = [],
+): AppSidebarNavItem[] {
   return SCHOOL_NAV_ITEMS.filter(
-    (item) => !item.permission || permissions.includes(item.permission),
+    (item) =>
+      (!item.permission || permissions.includes(item.permission)) &&
+      (!item.requiredRole || roles.some((role) => role.code === item.requiredRole)),
   ).map((item) => ({
     key: item.href,
     href: item.href,

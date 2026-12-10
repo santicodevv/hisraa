@@ -9,7 +9,11 @@ import {
   TableRow,
   TableCell,
 } from "@/components/ui/table";
-import { getEnrollmentStatusMeta } from "../schemas/students-schemas";
+import {
+  getAdmissionTypeLabel,
+  getEnrollmentStatusMeta,
+  getScholarshipStatusLabel,
+} from "../schemas/students-schemas";
 import { StudentIcon } from "./student-icon";
 import type { ReturnTypeOfStudents } from "../hooks/use-students-workspace";
 import styles from "./students.module.css";
@@ -65,9 +69,19 @@ export function StudentProfileEnrollments({
                   {item.gradeLevelName} {item.sectionCode}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={item.status === "Active" ? "success" : "secondary"}>
-                    {getEnrollmentStatusMeta(item.status).shortLabel}
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant={item.status === "Active" ? "success" : "secondary"}>
+                      {getEnrollmentStatusMeta(item.status).shortLabel}
+                    </Badge>
+                    {item.admissionType && (
+                      <Badge variant="outline">{getAdmissionTypeLabel(item.admissionType)}</Badge>
+                    )}
+                    {item.scholarshipStatus && item.scholarshipStatus !== "None" && (
+                      <Badge variant="secondary">
+                        Beca {getScholarshipStatusLabel(item.scholarshipStatus).toLowerCase()}
+                      </Badge>
+                    )}
+                  </div>
                 </TableCell>
                 <TableCell>
                   {canManage && item.status === "Active" && (

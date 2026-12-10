@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import toast from "react-hot-toast";
 import { listInstitutionDirectory } from "../api/institution-management-api";
 import {
   directoryQuery,
@@ -50,7 +49,6 @@ export function useInstitutionDirectory(
       setProblem(null);
     } else {
       setProblem(result.problem);
-      toast.error(result.problem.detail ?? "No se pudo cargar el listado.");
     }
     setLoading(false);
   }

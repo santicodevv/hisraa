@@ -1,4 +1,5 @@
 using FluentValidation;
+using System.Text.Json.Serialization;
 using Knorooms.SharedKernel.Tenancy;
 
 namespace Knorooms.Api.Contracts;
@@ -72,7 +73,9 @@ public sealed record CreateGradeLevelRequest(
     string Stage,
     int OfficialGradeNumber,
     string Code,
-    string DisplayName);
+    string DisplayName,
+    string? Cycle = null,
+    string? Modality = null);
 
 public sealed record CreateSchoolSectionRequest(
     Guid AcademicYearId,
@@ -202,12 +205,25 @@ public sealed record CreateStudentRequest(
     string FirstName,
     string LastName,
     DateOnly BirthDate,
-    string? SigerdExternalId = null);
+    string? SigerdExternalId = null,
+    string? Sex = null,
+    string? Nationality = null,
+    string? BirthPlace = null,
+    string? NationalIdNumber = null,
+    string? BirthCertificateReference = null,
+    string? Province = null,
+    string? Municipality = null,
+    string? Sector = null,
+    string? StreetAddress = null);
 
 public sealed record CreateGuardianRequest(
     string FullName,
-    string Email,
-    string? PhoneNumber = null);
+    string? Email = null,
+    string? PhoneNumber = null,
+    string? NationalIdNumber = null,
+    string? SecondaryPhoneNumber = null,
+    string? Occupation = null,
+    string? Workplace = null);
 
 public sealed record LinkStudentGuardianRequest(
     Guid GuardianId,
@@ -218,7 +234,14 @@ public sealed record LinkStudentGuardianRequest(
 
 public sealed record EnrollStudentRequest(
     Guid StudentId,
-    Guid SectionId);
+    Guid SectionId,
+    string? AdmissionType = null,
+    bool IsRepeatingGrade = false,
+    string? ScholarshipStatus = null,
+    string? ScholarshipNotes = null,
+    string? PreviousSchoolName = null,
+    string? PreviousSchoolMinerdCode = null,
+    string? InitialStatus = null);
 
 public sealed record TransferStudentSectionRequest(
     Guid TargetSectionId);
@@ -261,13 +284,21 @@ public sealed class CreateGuardianRequestValidator : AbstractValidator<CreateGua
             .MaximumLength(160);
 
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("El correo electrónico del responsable es obligatorio.")
             .EmailAddress().WithMessage("El formato del correo electrónico no es válido.")
-            .MaximumLength(254);
+            .MaximumLength(254)
+            .When(x => !string.IsNullOrWhiteSpace(x.Email));
+
+        RuleFor(x => x.NationalIdNumber)
+            .MaximumLength(32)
+            .When(x => !string.IsNullOrWhiteSpace(x.NationalIdNumber));
 
         RuleFor(x => x.PhoneNumber)
             .MaximumLength(32)
             .When(x => !string.IsNullOrWhiteSpace(x.PhoneNumber));
+
+        RuleFor(x => x.SecondaryPhoneNumber)
+            .MaximumLength(32)
+            .When(x => !string.IsNullOrWhiteSpace(x.SecondaryPhoneNumber));
     }
 }
 
@@ -314,7 +345,8 @@ public sealed record AttendanceEntryItemRequest(
 public sealed record RecordSectionAttendanceBatchRequest(
     Guid SectionId,
     DateOnly AttendanceDate,
-    IReadOnlyList<AttendanceEntryItemRequest> Entries);
+    IReadOnlyList<AttendanceEntryItemRequest> Entries,
+    Guid TeacherAssignmentId = default);
 
 public sealed record CreateEvaluationPolicyRequest(
     Guid AcademicYearId,
@@ -324,11 +356,12 @@ public sealed record CreateEvaluationPolicyRequest(
     decimal MinPassingScore = 70m,
     IReadOnlyList<string>? EnabledPeriods = null,
     string? Notes = null,
-    bool IsValidatedWithPilotSchool = false);
+    bool IsValidatedWithPilotSchool = false,
+    string? FinalCalculation = null);
 
 public sealed record StudentGradeItemRequest(
     Guid EnrollmentId,
-    decimal NumericScore,
+    [property: JsonRequired] decimal NumericScore,
     string? CorrectionReason = null);
 
 public sealed record RecordSectionGradesBatchRequest(
@@ -336,7 +369,7 @@ public sealed record RecordSectionGradesBatchRequest(
     Guid SubjectId,
     Guid EvaluationPolicyVersionId,
     string PeriodCode,
-    IReadOnlyList<StudentGradeItemRequest> Grades);
+    IReadOnlyList<StudentGradeItemRequest> Grades, Guid? TeacherAssignmentId = null);
 
 public sealed record PublishReportCardRequest(
     Guid EnrollmentId,
@@ -348,13 +381,18 @@ public sealed class RecordSectionAttendanceBatchRequestValidator : AbstractValid
 {
     public RecordSectionAttendanceBatchRequestValidator()
     {
+        RuleFor(x => x.TeacherAssignmentId)
+            .NotEmpty().WithMessage("Debe seleccionar una materia de sus cursos asignados.");
+
         RuleFor(x => x.SectionId)
             .NotEmpty().WithMessage("Debe especificar la sección escolar.");
 
         RuleFor(x => x.Entries)
             .NotEmpty().WithMessage("Debe incluir al menos un estudiante en el registro de asistencia.");
 
-        RuleForEach(x => x.Entries).ChildRules(entry =>
+        RuleForEach(x => x.Entries).NotNull()
+            .WithMessage("Cada registro de asistencia debe contener un estudiante y su estado.")
+            .ChildRules(entry =>
         {
             entry.RuleFor(e => e.EnrollmentId)
                 .NotEmpty().WithMessage("El identificador de matrícula es obligatorio.");
@@ -364,6 +402,11 @@ public sealed class RecordSectionAttendanceBatchRequestValidator : AbstractValid
 
             entry.RuleFor(e => e.JustificationNote)
                 .MaximumLength(300).WithMessage("La nota de justificación no puede exceder 300 caracteres.");
+
+            entry.RuleFor(e => e.JustificationNote)
+                .Must(note => !string.IsNullOrWhiteSpace(note))
+                .WithMessage("Debes indicar el motivo de la excusa.")
+                .When(e => string.Equals(e.Status, "Excused", StringComparison.OrdinalIgnoreCase));
         });
     }
 }
@@ -372,6 +415,10 @@ public sealed class CreateEvaluationPolicyRequestValidator : AbstractValidator<C
 {
     public CreateEvaluationPolicyRequestValidator()
     {
+        RuleFor(x => x.FinalCalculation).Equal("FourPeriodArithmeticMean")
+            .WithMessage("Selecciona explícitamente el promedio de los cuatro períodos P1–P4.");
+        RuleFor(x => x.EnabledPeriods).Must(x => x is not null && x.Order().SequenceEqual(new[] { "P1", "P2", "P3", "P4" }))
+            .WithMessage("La política debe incluir exactamente P1, P2, P3 y P4.");
         RuleFor(x => x.AcademicYearId)
             .NotEmpty().WithMessage("Debe seleccionar el año escolar de la política de evaluación.");
 
@@ -407,19 +454,20 @@ public sealed class RecordSectionGradesBatchRequestValidator : AbstractValidator
             .NotEmpty().WithMessage("Debe especificar la versión de la política de evaluación vigente.");
 
         RuleFor(x => x.PeriodCode)
-            .NotEmpty().WithMessage("El período de evaluación (ej. P1, P2, P3, P4, FINAL) es obligatorio.")
+            .NotEmpty().WithMessage("El período de evaluación (P1, P2, P3 o P4) es obligatorio.")
             .MaximumLength(16);
 
         RuleFor(x => x.Grades)
             .NotEmpty().WithMessage("Debe proporcionar al menos una calificación para guardar.");
 
-        RuleForEach(x => x.Grades).ChildRules(grade =>
+        RuleForEach(x => x.Grades).NotNull().WithMessage("Cada calificación debe contener una matrícula y una nota.").ChildRules(grade =>
         {
             grade.RuleFor(g => g.EnrollmentId)
                 .NotEmpty().WithMessage("El identificador de matrícula es obligatorio.");
 
             grade.RuleFor(g => g.NumericScore)
-                .InclusiveBetween(0m, 100m).WithMessage("La calificación debe estar en el rango de 0 a 100 puntos.");
+                .InclusiveBetween(0m, 100m).WithMessage("La calificación debe estar en el rango de 0 a 100 puntos.")
+                .Must(score => decimal.Round(score, 2) == score).WithMessage("La calificación admite como máximo dos decimales.");
 
             grade.RuleFor(g => g.CorrectionReason)
                 .MaximumLength(400).WithMessage("El motivo de corrección no puede exceder 400 caracteres.");

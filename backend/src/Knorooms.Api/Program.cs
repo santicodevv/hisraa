@@ -35,8 +35,17 @@ builder.Services.Configure<TokenSigningOptions>(
     builder.Configuration.GetSection(TokenSigningOptions.SectionName));
 builder.Services.Configure<PasswordPolicyOptions>(
     builder.Configuration.GetSection(PasswordPolicyOptions.SectionName));
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    var proxyOptions = builder.Configuration.GetSection(ReverseProxyOptions.SectionName).Get<ReverseProxyOptions>()
+        ?? new ReverseProxyOptions();
+    proxyOptions.ApplyTo(options);
+});
 
-var enableOutboxWorker = builder.Configuration.GetValue("Database:EnableOutboxWorker", true);
+var isMigrateAndSeedCommand = args.Contains("--migrate-and-seed", StringComparer.OrdinalIgnoreCase);
+var isBootstrapAdminCommand = args.Contains("--bootstrap-platform-admin", StringComparer.OrdinalIgnoreCase);
+var enableOutboxWorker = !isMigrateAndSeedCommand && !isBootstrapAdminCommand &&
+    builder.Configuration.GetValue("Database:EnableOutboxWorker", true);
 
 builder.Services.AddKnoroomsModules(connectionStringOverride: null, enableOutboxWorker);
 
@@ -50,9 +59,54 @@ builder.Services.AddOpenApi();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth-login", context =>
+    {
+        var tenancy = context.RequestServices.GetRequiredService<IOptions<TenancyOptions>>().Value;
+        var host = HostSubdomainParser.Resolve(
+            context.Request.Headers["X-Forwarded-Host"].FirstOrDefault() ?? context.Request.Host.Value,
+            tenancy.BaseDomain, tenancy.PlatformSubdomain);
+        var hostKey = host.IsValid ? $"{host.HostKind}:{host.TenantSlug}" : "invalid";
+        var clientIp = ClientIpResolver.Resolve(context);
+        var partition = $"login:{hostKey}:{clientIp}";
+        return RateLimitPartition.GetFixedWindowLimiter(partition,
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+    });
+    options.AddPolicy("auth-refresh", context =>
+    {
+        var clientIp = ClientIpResolver.Resolve(context);
+        return RateLimitPartition.GetFixedWindowLimiter($"refresh:{clientIp}",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+    });
     options.AddPolicy("invitation-acceptance", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        ClientIpResolver.Resolve(context),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("password-recovery", context =>
+    {
+        var tenancy = context.RequestServices.GetRequiredService<IOptions<TenancyOptions>>().Value;
+        var host = HostSubdomainParser.Resolve(
+            context.Request.Headers["X-Forwarded-Host"].FirstOrDefault() ?? context.Request.Host.Value,
+            tenancy.BaseDomain, tenancy.PlatformSubdomain);
+        var hostKey = host.IsValid ? $"{host.HostKind}:{host.TenantSlug}" : "invalid";
+        var clientIp = ClientIpResolver.Resolve(context);
+        var partition = $"{hostKey}:{context.Request.Path.Value?.ToLowerInvariant()}:{clientIp}";
+        return RateLimitPartition.GetFixedWindowLimiter(partition,
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+    });
+    options.OnRejected = async (rejection, cancellationToken) =>
+    {
+        var response = rejection.HttpContext.Response;
+        response.Headers.RetryAfter = "60";
+        response.ContentType = "application/problem+json";
+        await response.WriteAsJsonAsync(new Microsoft.AspNetCore.Mvc.ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Title = "Demasiadas solicitudes",
+            Detail = "Espere un minuto antes de volver a intentarlo.",
+            Type = "https://knorooms.com/problems/rate-limit",
+            Instance = rejection.HttpContext.Request.Path,
+            Extensions = { ["traceId"] = rejection.HttpContext.TraceIdentifier }
+        }, options: null, contentType: "application/problem+json", cancellationToken: cancellationToken);
+    };
 });
 
 builder.Services
@@ -93,13 +147,52 @@ builder.Services.AddAuthorizationBuilder()
         .RequireAuthenticatedUser()
         .Build());
 
+ProductionConfigurationValidator.ValidateOrThrow(builder.Configuration, builder.Environment, isMigrateAndSeedCommand || isBootstrapAdminCommand);
+
 var app = builder.Build();
+
+if (isMigrateAndSeedCommand)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var tenantAccessor = scope.ServiceProvider.GetRequiredService<ITenantContextAccessor>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseRelease");
+
+    await DatabaseSeedAndInitializer.MigrateAndSeedCatalogAsync(db, tenantAccessor, logger);
+    return;
+}
+
+if (isBootstrapAdminCommand)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var tenantAccessor = scope.ServiceProvider.GetRequiredService<ITenantContextAccessor>();
+    var tokenOptions = scope.ServiceProvider.GetRequiredService<IOptions<TokenSigningOptions>>().Value;
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseRelease");
+
+    var email = app.Configuration["BOOTSTRAP_ADMIN_EMAIL"] ?? string.Empty;
+    var password = app.Configuration["BOOTSTRAP_ADMIN_PASSWORD"] ?? string.Empty;
+    var displayName = app.Configuration["BOOTSTRAP_ADMIN_NAME"];
+
+    await DatabaseSeedAndInitializer.BootstrapPlatformAdminAsync(
+        db,
+        tenantAccessor,
+        email,
+        password,
+        displayName,
+        tokenOptions.Issuer,
+        logger);
+    return;
+}
+
+
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi().AllowAnonymous();
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

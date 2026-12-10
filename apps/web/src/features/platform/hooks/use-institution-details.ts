@@ -5,6 +5,7 @@ import { useInstitutionSetup } from "./use-institution-setup";
 import { togglePlatformInstitutionStatus } from "../api/platform-api";
 import type { InstitutionSetup } from "../schemas/institution-setup-schemas";
 import toast from "react-hot-toast";
+import { getProblemPresentation } from "@/lib/api/problem-presentation";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 export function useInstitutionDetails(
   initial: InstitutionSetup,
@@ -44,9 +45,9 @@ export function useInstitutionDetails(
     if (result.ok) {
       toast.success("Estado de la institución actualizado.");
       setConfirmStatus(false);
-      await setup.refresh();
+      await setup.refreshAfterChange();
       router.refresh();
-    } else toast.error(result.problem.detail ?? "No se pudo cambiar el estado.");
+    } else toast.error(getProblemPresentation(result.problem).message);
   }
   async function copyPortal(url: string) {
     try {
@@ -70,7 +71,7 @@ export function useInstitutionDetails(
       if (canLeave()) router.push(back);
     },
     refreshAll: () => {
-      void setup.refresh();
+      void setup.refreshAfterChange();
       router.refresh();
     },
     ...setup,

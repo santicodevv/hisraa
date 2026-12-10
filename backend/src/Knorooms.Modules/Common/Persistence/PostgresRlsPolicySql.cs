@@ -6,7 +6,7 @@ namespace Knorooms.Modules.Common.Persistence;
 /// DefiniciÃ³n declarativa y auditable de las funciones y polÃ­ticas Row-Level Security (RLS) de PostgreSQL.
 /// Se incorpora en la migraciÃ³n inicial de EF Core y se ejecuta sobre PostgreSQL real.
 /// </summary>
-public static class PostgresRlsPolicySql
+public static partial class PostgresRlsPolicySql
 {
     private static readonly string[] StrictlyIsolatedTenantTables =
     [
@@ -31,6 +31,9 @@ public static class PostgresRlsPolicySql
         "institution_role_permissions",
         "tenant_membership_roles"
     ];
+
+    // Estas tablas se crean en migraciones posteriores; no se incluyen en el generador inicial.
+    private static readonly string[] TeacherOwnedTenantTables = ["course_attendance_records"];
 
     public static string BuildUpSql()
     {
@@ -181,6 +184,65 @@ public static class PostgresRlsPolicySql
 
         return sb.ToString();
     }
+
+    public static string BuildCourseAttendanceUpSql()
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var table in TeacherOwnedTenantTables)
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture, $"""
+                ALTER TABLE public.{table} ENABLE ROW LEVEL SECURITY;
+                ALTER TABLE public.{table} FORCE ROW LEVEL SECURITY;
+                CREATE POLICY rls_{table}_teacher_isolation ON public.{table}
+                FOR ALL USING (
+                    public.app_execution_mode() = 'tenant'
+                    AND public.app_current_tenant_id() IS NOT NULL
+                    AND tenant_id = public.app_current_tenant_id()
+                    AND EXISTS (
+                        SELECT 1 FROM public.tenant_memberships membership
+                        WHERE membership.tenant_id = {table}.tenant_id
+                          AND membership.id = {table}.recorded_by_membership_id
+                          AND membership.user_id = public.app_current_user_id()
+                          AND membership.status = 'Active'
+                    )
+                ) WITH CHECK (
+                    public.app_execution_mode() = 'tenant'
+                    AND public.app_current_tenant_id() IS NOT NULL
+                    AND tenant_id = public.app_current_tenant_id()
+                    AND EXISTS (
+                        SELECT 1 FROM public.tenant_memberships membership
+                        JOIN public.teacher_assignments assignment
+                          ON assignment.tenant_id = membership.tenant_id
+                         AND assignment.teacher_membership_id = membership.id
+                        WHERE membership.tenant_id = {table}.tenant_id
+                          AND membership.id = {table}.recorded_by_membership_id
+                          AND membership.user_id = public.app_current_user_id()
+                          AND membership.status = 'Active'
+                          AND assignment.id = {table}.teacher_assignment_id
+                          AND assignment.section_id = {table}.section_id
+                    )
+                );
+                """);
+        }
+
+        return sb.ToString();
+    }
+
+    public static string BuildGuardianIdentityUpSql() => """
+        ALTER TABLE public.guardian_identity_documents ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE public.guardian_identity_documents FORCE ROW LEVEL SECURITY;
+        CREATE POLICY rls_guardian_identity_documents_tenant_isolation
+        ON public.guardian_identity_documents
+        FOR ALL USING (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        ) WITH CHECK (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        );
+        """;
 
     public static string BuildInvitationUpSql() => """
         ALTER TABLE public.administrator_invitations ENABLE ROW LEVEL SECURITY;

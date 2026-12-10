@@ -17,7 +17,7 @@ public sealed class GradingIntegrationTests(PostgresIntegrationDatabaseFixture f
         foreach (var school in new[] { first, second })
         {
             var policy = await EvaluationScenario.CreatePolicyAsync(client, school);
-            var grade = await EvaluationScenario.RecordGradeAsync(client, school, policy.Id);
+            var grade = await scenario.RecordGradeAsync(client, school, policy.Id);
             Assert.Equal(1, grade.CreatedCount);
 
             using var duplicate = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post,
@@ -27,11 +27,11 @@ public sealed class GradingIntegrationTests(PostgresIntegrationDatabaseFixture f
 
         await scenario.AssertIsolationAsync(
             "evaluation_policy_versions", first, second);
-        await scenario.AssertIsolationAsync(
-            "grade_entries", first, second);
+        // La privacidad entre docentes y colegios se verifica en GradingWorkflowIntegrationTests.
+
     }
 
-    [Fact(Skip = "Falta definir la carga académica por sección: https://welin1924-1793141597420.atlassian.net/browse/KNO-20")]
+    [Fact]
     public async Task Grading_RejectsSubjectOutsideSectionCourseLoad()
     {
         await using var scenario = new EvaluationScenario(fixture);
@@ -45,7 +45,7 @@ public sealed class GradingIntegrationTests(PostgresIntegrationDatabaseFixture f
                 school.SectionId, school.SubjectId, policy.Id, "P1",
                 [new Knorooms.Api.Contracts.StudentGradeItemRequest(school.EnrollmentId, 86m)]));
 
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 

@@ -1,7 +1,9 @@
+import { CalendarRange } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { SchoolIcon } from "@/components/shared/school-icon";
+import type { AcademicYearDto } from "@/lib/api/types";
 import { calculateAcademicYearProgress } from "../schemas/academic-schemas";
 import { formatAcademicDate } from "../schemas/academic-view";
 import type { AcademicState } from "../hooks/use-academic-workspace";
@@ -9,9 +11,11 @@ import styles from "./academic.module.css";
 export function AcademicYearDirectory({
   state: s,
   canManage,
+  onManagePeriods,
 }: {
   state: AcademicState;
   canManage: boolean;
+  onManagePeriods?: (year: AcademicYearDto) => void;
 }) {
   if (!s.overview.academicYears.length)
     return (
@@ -74,16 +78,29 @@ export function AcademicYearDirectory({
                 aria-label={`Progreso temporal del año ${year.code}`}
               />
             </div>
-            {canManage && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={s.isPending}
-                onClick={() => s.handleToggleYearStatus(year.id, year.code, year.isClosed)}
-              >
-                {year.isClosed ? "Reabrir año" : "Cerrar año"}
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {onManagePeriods && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={s.isPending}
+                  onClick={() => onManagePeriods(year)}
+                >
+                  <CalendarRange aria-hidden="true" />
+                  Períodos (P1–P4)
+                </Button>
+              )}
+              {canManage && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={s.isPending}
+                  onClick={() => s.handleToggleYearStatus(year.id, year.code, year.isClosed)}
+                >
+                  {year.isClosed ? "Reabrir año" : "Cerrar año"}
+                </Button>
+              )}
+            </div>
           </article>
         );
       })}
