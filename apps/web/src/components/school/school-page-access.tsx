@@ -14,6 +14,7 @@ export interface SchoolPageAccessProps {
   children?: React.ReactNode;
   contextResult: ApiResult<TenantContextDto> | null;
   hideCommercialStatus?: boolean;
+  brandLogoUrl?: string | null;
 }
 
 export function SchoolPageAccess({

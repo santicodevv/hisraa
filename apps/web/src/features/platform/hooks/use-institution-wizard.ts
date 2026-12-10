@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
+import { getProblemPresentation } from "@/lib/api/problem-presentation";
 import { checkInstitutionSlug, provisionInstitution } from "../api/institution-management-api";
 import {
   provisionDefaults,
@@ -42,7 +43,7 @@ export function useInstitutionWizard(csrfToken: string, back: string) {
       try {
         const result = await checkInstitutionSlug(form.getValues("slug"));
         if (!result.ok) {
-          toast.error(result.problem.detail ?? "No se pudo verificar el subdominio.");
+          toast.error(getProblemPresentation(result.problem).message);
           return;
         }
         if (!result.data.available) {
@@ -69,9 +70,11 @@ export function useInstitutionWizard(csrfToken: string, back: string) {
           form.setError("slug", { message: "Este subdominio ya está en uso." });
           setStep(0);
         }
+        const message = getProblemPresentation(result.problem).message;
         toast.error(
-          result.problem.detail ??
-            "No se confirmó el alta. Revise el listado antes de volver a intentar.",
+          result.status >= 500
+            ? `${message} Revisa el listado antes de volver a intentar crear la institución.`
+            : message,
           { id: toastId },
         );
         return;

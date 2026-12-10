@@ -44,6 +44,7 @@ export function useCommercialManager(
   const [overrides, setOverrides] = useState<Record<string, string>>(overrideValues(initial));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<ProblemDetails | null>(null);
+  const [loadProblem, setLoadProblem] = useState<ProblemDetails | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const planForm = useForm<PlanValues>({
     resolver: zodResolver(planSchema),
@@ -56,17 +57,18 @@ export function useCommercialManager(
   async function refresh() {
     setBusy(true);
     setProblem(null);
+    setLoadProblem(null);
     try {
       const plansResult = await listPlans();
       if (plansResult.ok) setPlans(plansResult.data);
-      else setProblem(plansResult.problem);
+      else setLoadProblem(plansResult.problem);
       if (institutionId) {
         const result = await getSubscription(institutionId);
         if (result.ok) {
           setData(result.data);
           subscriptionForm.reset(defaults(result.data));
           setOverrides(overrideValues(result.data));
-        } else setProblem(result.problem);
+        } else setLoadProblem(result.problem);
       }
     } finally {
       setBusy(false);
@@ -124,6 +126,7 @@ export function useCommercialManager(
       setOverrides((previous) => ({ ...previous, [code]: value })),
     busy,
     problem,
+    loadProblem,
     success,
     planForm,
     subscriptionForm,

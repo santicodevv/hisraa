@@ -19,6 +19,7 @@ import {
 export function useInstitutionSetup(initial: InstitutionSetup, csrfToken: string) {
   const [data, setData] = useState(initial);
   const [problem, setProblem] = useState<ProblemDetails | null>(null);
+  const [loadProblem, setLoadProblem] = useState<ProblemDetails | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const profileForm = useForm<InstitutionProfileValues>({
@@ -30,13 +31,15 @@ export function useInstitutionSetup(initial: InstitutionSetup, csrfToken: string
     defaultValues: { email: "" },
   });
   async function reload(resetProfile = false) {
+    setLoadProblem(null);
     const response = await getInstitutionSetup(data.profile.id);
     if (!response.ok) {
-      setProblem(response.problem);
-      return;
+      setLoadProblem(response.problem);
+      return false;
     }
     setData(response.data);
     if (resetProfile) profileForm.reset(response.data.profile);
+    return true;
   }
   async function run<T>(
     operation: () => Promise<ApiResult<T>>,
@@ -58,9 +61,20 @@ export function useInstitutionSetup(initial: InstitutionSetup, csrfToken: string
       setBusy(false);
     }
   }
+  async function refreshData(notify: boolean) {
+    setBusy(true);
+    setProblem(null);
+    setSuccess(null);
+    try {
+      if ((await reload()) && notify) setSuccess("Estado actualizado.");
+    } finally {
+      setBusy(false);
+    }
+  }
   return {
     data,
     problem,
+    loadProblem,
     success,
     busy,
     profileForm,
@@ -83,6 +97,7 @@ export function useInstitutionSetup(initial: InstitutionSetup, csrfToken: string
         () => revokeAdministratorInvitation(data.profile.id, id, csrfToken),
         "Invitación revocada.",
       ),
-    refresh: () => run(() => getInstitutionSetup(data.profile.id), "Estado actualizado."),
+    refresh: () => refreshData(true),
+    refreshAfterChange: () => refreshData(false),
   };
 }

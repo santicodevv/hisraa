@@ -323,9 +323,11 @@ internal sealed class InstitutionStaffInvitationService : IInstitutionStaffInvit
             await _db.SaveChangesAsync(cancellationToken);
 
             _logger.LogError(
-                "Staff invitation delivery failed. InvitationId={InvitationId}, ErrorType={ErrorType}",
+                "Staff invitation delivery failed. InvitationId={InvitationId}, ErrorType={ErrorType}, Reason={Reason}",
                 invitation.Id,
-                exception.GetType().Name);
+                exception.GetType().Name,
+                // El emisor solo expone código HTTP y código del proveedor; nunca el enlace ni el token.
+                exception is InvalidOperationException ? exception.Message : "transport");
 
             throw new InvalidOperationException(
                 "No se pudo enviar la invitación de personal.");

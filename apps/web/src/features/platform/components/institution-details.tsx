@@ -2,6 +2,7 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FeedbackBanner } from "@/components/shared/feedback-banner";
+import { ProblemAlert } from "@/components/api/problem-alert";
 import { PlatformPageHeading } from "./platform-page-heading";
 import { InstitutionDetailHeader } from "./institution-detail-header";
 import { InstitutionDetailTabs } from "./institution-detail-tabs";
@@ -63,6 +64,7 @@ export function InstitutionDetails({
         <InstitutionDetailTabs tab={s.tab} onChange={s.changeTab} />
         <div className="p-4 sm:p-6">
           <FeedbackBanner problem={s.problem} successMessage={s.success} />
+          {s.loadProblem && <ProblemAlert problem={s.loadProblem} />}
           {s.tab === "summary" ? (
             <InstitutionSummary
               data={s.data}

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { FeedbackBanner } from "@/components/shared/feedback-banner";
+import { ProblemAlert } from "@/components/api/problem-alert";
 import { SectionCard } from "@/components/shared/section-card";
 import { RefreshButton } from "@/components/shared/refresh-button";
 import { InstitutionStatusBadge } from "@/components/shared/status-badge";
@@ -33,6 +34,7 @@ export function InstitutionSetupPanel({
         successTitle="Operación completada"
         successMessage={state.success}
       />
+      {state.loadProblem && <ProblemAlert problem={state.loadProblem} />}
       <SectionCard
         title="Preparación administrativa"
         description="Este porcentaje corresponde a la configuración inicial; no acredita preparación académica ni conexión con Moodle."

@@ -64,7 +64,9 @@ describe("guardas de acceso de cada página escolar", () => {
   it("deniega el contenido cuando no se pudo resolver el contexto", () => {
     const markup = renderAccess({ contextResult: null });
 
-    expect(markup).toContain("Error al obtener el contexto institucional");
+    expect(markup).toContain("El servicio no está disponible en este momento.");
+    expect(markup).not.toContain("HTTP 500");
+    expect(markup).not.toContain("Trace ID");
     expect(renderProtectedContent).not.toHaveBeenCalled();
     expect(mocks.commercialStatus).not.toHaveBeenCalled();
   });

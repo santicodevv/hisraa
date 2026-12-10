@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import toast from "react-hot-toast";
+import { getProblemPresentation } from "@/lib/api/problem-presentation";
 import { updateInstitutionModules, getInstitutionModules } from "../api/institution-management-api";
 import type { ModuleSettings } from "../schemas/institution-management-schemas";
 import { useUnsavedChanges } from "./use-unsaved-changes";
@@ -27,7 +28,7 @@ export function useInstitutionModules(
         onSaved?.();
         return true;
       } else {
-        toast.error(result.problem.detail ?? "No se pudo guardar.", { id: toastId });
+        toast.error(getProblemPresentation(result.problem).message, { id: toastId });
       }
     } finally {
       setBusy(false);
@@ -40,7 +41,7 @@ export function useInstitutionModules(
     if (result.ok) {
       setData(result.data);
       setSelected(result.data.enabledModules);
-    } else toast.error(result.problem.detail ?? "No se pudieron actualizar los módulos.");
+    } else toast.error(getProblemPresentation(result.problem).message);
   }
   return { selected, setSelected, busy, dirty, save, reload };
 }
