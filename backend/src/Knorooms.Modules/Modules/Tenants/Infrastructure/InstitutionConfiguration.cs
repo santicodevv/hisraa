@@ -63,6 +63,7 @@ internal sealed class InstitutionConfiguration : IEntityTypeConfiguration<Instit
         builder.Property(x => x.Address).HasColumnName("address").HasMaxLength(500).HasDefaultValue("").IsRequired();
         builder.Property(x => x.CenterCode).HasColumnName("center_code").HasMaxLength(50).HasDefaultValue("").IsRequired();
         builder.Property(x => x.LogoUrl).HasColumnName("logo_url").HasMaxLength(1000).HasDefaultValue("").IsRequired();
+        builder.Property(x => x.LogoFileId).HasColumnName("logo_file_id");
         builder.Property(x => x.OnboardingOwner).HasColumnName("onboarding_owner").HasMaxLength(160).HasDefaultValue("").IsRequired();
         builder.Property(x => x.OnboardingNotes).HasColumnName("onboarding_notes").HasMaxLength(2000).HasDefaultValue("").IsRequired();
         builder.Property(x => x.WelcomeMeetingCompleted).HasColumnName("welcome_meeting_completed").HasDefaultValue(false);

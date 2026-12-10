@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using Knorooms.SharedKernel.Domain;
 using Knorooms.SharedKernel.Results;
 using Knorooms.SharedKernel.Tenancy;
@@ -59,6 +60,7 @@ public sealed class Institution : Entity
     public string Address { get; private set; } = string.Empty;
     public string CenterCode { get; private set; } = string.Empty;
     public string LogoUrl { get; private set; } = string.Empty;
+    public Guid? LogoFileId { get; private set; }
     public string OnboardingOwner { get; private set; } = string.Empty;
     public string OnboardingNotes { get; private set; } = string.Empty;
     public bool WelcomeMeetingCompleted { get; private set; }
@@ -133,6 +135,71 @@ public sealed class Institution : Entity
         WelcomeMeetingCompleted = welcomeMeetingCompleted;
         MarkUpdated();
         return Result.Success();
+    }
+
+    public Result UpdateTenantSettings(string name, string? contactEmail, string? phone, string? address)
+    {
+        var trimmedName = name?.Trim() ?? string.Empty;
+        if (trimmedName.Length is < 3 or > 160)
+        {
+            return Result.Failure(Error.Validation(
+                "Institution.InvalidName",
+                "El nombre del colegio debe tener entre 3 y 160 caracteres."));
+        }
+
+        var normalizedEmail = contactEmail?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (normalizedEmail.Length > 254)
+        {
+            return Result.Failure(Error.Validation(
+                "Institution.InvalidContactEmail",
+                "El correo de contacto no puede exceder los 254 caracteres."));
+        }
+
+        if (normalizedEmail.Length > 0 &&
+            (!MailAddress.TryCreate(normalizedEmail, out var parsedEmail) ||
+             !string.Equals(parsedEmail.Address, normalizedEmail, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Result.Failure(Error.Validation(
+                "Institution.InvalidContactEmail",
+                "El formato del correo de contacto no es válido."));
+        }
+
+        var trimmedPhone = phone?.Trim() ?? string.Empty;
+        if (trimmedPhone.Length > 40)
+        {
+            return Result.Failure(Error.Validation(
+                "Institution.InvalidPhone",
+                "El teléfono no puede exceder los 40 caracteres."));
+        }
+
+        var trimmedAddress = address?.Trim() ?? string.Empty;
+        if (trimmedAddress.Length > 300)
+        {
+            return Result.Failure(Error.Validation(
+                "Institution.InvalidAddress",
+                "La dirección no puede exceder los 300 caracteres."));
+        }
+
+        Name = trimmedName;
+        ContactEmail = normalizedEmail;
+        Phone = trimmedPhone;
+        Address = trimmedAddress;
+        MarkUpdated();
+        return Result.Success();
+    }
+
+    public void SetLogoFile(Guid fileId, string logoUrl)
+    {
+        LogoFileId = fileId;
+        LogoUrl = logoUrl.Trim();
+        MarkUpdated();
+    }
+
+    public void ClearLogoFile()
+    {
+        LogoFileId = null;
+        LogoUrl = string.Empty;
+        MarkUpdated();
     }
 
     public Result Suspend()
