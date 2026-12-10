@@ -1,10 +1,10 @@
 using Knorooms.Modules.Common.Persistence;
 using Knorooms.Modules.Modules.Audit.Domain;
-using Knorooms.Modules.Modules.Authorization.Domain;
 using Knorooms.Modules.Modules.Authorization.Contracts;
+using Knorooms.Modules.Modules.Authorization.Domain;
 using Knorooms.Modules.Modules.Enrollments.Domain;
-using Knorooms.Modules.Modules.Grading.Contracts;
 using Knorooms.Modules.Modules.Entitlements.Contracts;
+using Knorooms.Modules.Modules.Grading.Contracts;
 using Knorooms.Modules.Modules.Grading.Domain;
 using Knorooms.SharedKernel.Authorization;
 using Knorooms.SharedKernel.Results;
