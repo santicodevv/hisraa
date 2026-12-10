@@ -8,6 +8,8 @@ namespace Knorooms.Modules.Modules.Files.Domain;
 /// </summary>
 public sealed class StoredFile : TenantScopedEntity
 {
+    public string Purpose { get; private set; } = "General";
+
     public string OriginalFileName { get; private set; } = string.Empty;
 
     public string ContentType { get; private set; } = string.Empty;
@@ -34,8 +36,14 @@ public sealed class StoredFile : TenantScopedEntity
         string contentType,
         long sizeBytes,
         string sha256,
-        Guid uploadedByUserId)
+        Guid uploadedByUserId,
+        string purpose = "General")
     {
+        if (purpose is not ("General" or "GuardianIdentity" or "StudentDocument" or "StudentPhoto" or "InstitutionLogo"))
+        {
+            return Result.Failure<StoredFile>(Error.Validation("File.InvalidPurpose", "La finalidad del archivo no es válida."));
+        }
+
         if (tenantId == Guid.Empty || uploadedByUserId == Guid.Empty)
         {
             return Result.Failure<StoredFile>(
@@ -80,6 +88,7 @@ public sealed class StoredFile : TenantScopedEntity
             SizeBytes = sizeBytes,
             Sha256 = sha256.ToLowerInvariant(),
             UploadedByUserId = uploadedByUserId,
+            Purpose = purpose,
             StorageKey = $"tenants/{tenantId:N}/{id:N}"
         });
     }

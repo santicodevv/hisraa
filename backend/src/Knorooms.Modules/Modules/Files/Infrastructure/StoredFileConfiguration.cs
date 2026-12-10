@@ -35,6 +35,12 @@ internal sealed class StoredFileConfiguration : IEntityTypeConfiguration<StoredF
             .HasMaxLength(150)
             .IsRequired();
 
+        builder.Property(x => x.Purpose)
+            .HasColumnName("purpose")
+            .HasMaxLength(32)
+            .HasDefaultValue("General")
+            .IsRequired();
+
         builder.Property(x => x.SizeBytes)
             .HasColumnName("size_bytes")
             .IsRequired();

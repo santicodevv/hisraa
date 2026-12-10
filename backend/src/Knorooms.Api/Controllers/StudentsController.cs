@@ -50,12 +50,101 @@ public sealed class StudentsController(
                 request.FirstName,
                 request.LastName,
                 request.BirthDate,
-                request.SigerdExternalId),
+                request.SigerdExternalId,
+                request.Sex,
+                request.Nationality,
+                request.BirthPlace,
+                request.NationalIdNumber,
+                request.BirthCertificateReference,
+                request.Province,
+                request.Municipality,
+                request.Sector,
+                request.StreetAddress),
             cancellationToken);
 
         return result.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, result.Value)
             : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionStudentsManage)]
+    public async Task<ActionResult<StudentDto>> UpdateStudent(
+        Guid id,
+        [FromBody] UpdateStudentRequest request,
+        [FromServices] IValidator<UpdateStudentRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var actorUserId = HttpContext.GetAuthenticatedUserId();
+        var result = await studentDirectoryService.UpdateStudentAsync(
+            actorUserId,
+            id,
+            new UpdateStudentCommand(
+                request.FirstName,
+                request.LastName,
+                request.BirthDate,
+                request.SigerdExternalId,
+                request.Sex,
+                request.Nationality,
+                request.BirthPlace,
+                request.NationalIdNumber,
+                request.BirthCertificateReference,
+                request.Province,
+                request.Municipality,
+                request.Sector,
+                request.StreetAddress),
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpGet("{id:guid}/health-profile")]
+    [Authorize(Policy = PermissionCatalog.InstitutionStudentsRead)]
+    public async Task<ActionResult<StudentHealthProfileDto>> GetHealthProfile(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await studentDirectoryService.GetHealthProfileAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPut("{id:guid}/health-profile")]
+    [Authorize(Policy = PermissionCatalog.InstitutionStudentsManage)]
+    public async Task<ActionResult<StudentHealthProfileDto>> UpsertHealthProfile(
+        Guid id,
+        [FromBody] UpsertStudentHealthProfileRequest request,
+        [FromServices] IValidator<UpsertStudentHealthProfileRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var actorUserId = HttpContext.GetAuthenticatedUserId();
+        var result = await studentDirectoryService.UpsertHealthProfileAsync(
+            actorUserId,
+            id,
+            new UpsertStudentHealthProfileCommand(
+                request.BloodType,
+                request.InsuranceProvider,
+                request.InsurancePolicyNumber,
+                request.Allergies,
+                request.MedicalConditions,
+                request.SpecialEducationalNeeds,
+                request.EmergencyContactName,
+                request.EmergencyContactRelationship,
+                request.EmergencyContactPhone),
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 
     [HttpPost("{id:guid}/deactivate")]
@@ -100,12 +189,63 @@ public sealed class StudentsController(
         var actorUserId = HttpContext.GetAuthenticatedUserId();
         var result = await studentDirectoryService.CreateGuardianAsync(
             actorUserId,
-            new CreateGuardianCommand(request.FullName, request.Email, request.PhoneNumber),
+            new CreateGuardianCommand(
+                request.FullName,
+                request.Email,
+                request.PhoneNumber,
+                request.NationalIdNumber,
+                request.SecondaryPhoneNumber,
+                request.Occupation,
+                request.Workplace),
             cancellationToken);
 
         return result.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, result.Value)
             : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPut("guardians/{id:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionStudentsManage)]
+    public async Task<ActionResult<GuardianDto>> UpdateGuardian(
+        Guid id,
+        [FromBody] UpdateGuardianRequest request,
+        [FromServices] IValidator<UpdateGuardianRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var actorUserId = HttpContext.GetAuthenticatedUserId();
+        var result = await studentDirectoryService.UpdateGuardianAsync(
+            actorUserId,
+            id,
+            new UpdateGuardianCommand(
+                request.FullName,
+                request.Email,
+                request.PhoneNumber,
+                request.NationalIdNumber,
+                request.SecondaryPhoneNumber,
+                request.Occupation,
+                request.Workplace),
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpDelete("{studentId:guid}/guardians/{guardianId:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionStudentsManage)]
+    public async Task<IActionResult> UnlinkGuardian(
+        Guid studentId,
+        Guid guardianId,
+        CancellationToken cancellationToken)
+    {
+        var actorUserId = HttpContext.GetAuthenticatedUserId();
+        var result = await studentDirectoryService.UnlinkGuardianAsync(
+            actorUserId, studentId, guardianId, cancellationToken);
+        return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
     }
 
     [HttpPost("{studentId:guid}/guardians")]
@@ -137,5 +277,27 @@ public sealed class StudentsController(
         return result.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, result.Value)
             : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPost("import-csv")]
+    [Authorize(Policy = PermissionCatalog.InstitutionStudentsManage)]
+    public async Task<ActionResult<BulkStudentImportResultDto>> ImportStudentsCsv(
+        [FromBody] BulkStudentImportRequest request,
+        [FromServices] IValidator<BulkStudentImportRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var actorUserId = HttpContext.GetAuthenticatedUserId();
+        var result = await studentDirectoryService.ImportStudentsAsync(
+            actorUserId,
+            new BulkStudentImportCommand(request.DryRun, request.SectionId, request.Rows),
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 }

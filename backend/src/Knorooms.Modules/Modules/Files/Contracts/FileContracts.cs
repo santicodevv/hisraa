@@ -18,6 +18,13 @@ public sealed record StoredFileDownload(
 
 public interface IStoredFileService
 {
+    Task<Result<StoredFileDto>> StageGuardianIdentityAsync(Guid actorUserId, string originalFileName, Stream content, bool isPdf, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<StoredFileDto>> GetGuardianIdentityMetadataAsync(IReadOnlyCollection<Guid> fileIds, CancellationToken cancellationToken = default);
+    Task<Result<StoredFileDownload>> DownloadGuardianIdentityAsync(Guid fileId, CancellationToken cancellationToken = default);
+    Task<Result> RetireGuardianIdentityAsync(Guid fileId, CancellationToken cancellationToken = default);
+    Task DiscardStagedGuardianIdentityAsync(IReadOnlyCollection<Guid> fileIds, CancellationToken cancellationToken = default);
+    Task PurgeRetiredGuardianIdentityAsync(Guid fileId, CancellationToken cancellationToken = default);
+
     Task<Result<StoredFileDto>> UploadAsync(
         Guid actorUserId,
         string originalFileName,

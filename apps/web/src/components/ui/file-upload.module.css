@@ -1,0 +1,114 @@
+.control {
+  position: relative;
+  min-width: 0;
+}
+.label {
+  display: inline-block;
+  margin-bottom: 0.625rem;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-button);
+  font-weight: 500;
+}
+.nativeInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+.selection {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.fileName,
+.empty {
+  font-size: var(--text-school-small);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.fileName {
+  color: var(--color-school-ink);
+}
+.empty,
+.size {
+  color: var(--color-school-secondary);
+}
+.size {
+  margin-top: 0.125rem;
+  font-size: var(--text-school-label);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.choose {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.75rem;
+  border: 1.5px solid var(--color-school-border);
+  border-radius: var(--radius-school-control);
+  color: var(--color-school-ink);
+  background: var(--color-school-surface);
+  font-size: var(--text-school-small);
+  font-weight: 600;
+  line-height: 1.25rem;
+  cursor: pointer;
+}
+.control .choose,
+.control .remove {
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    transform 120ms var(--ease-school-out);
+}
+.nativeInput:focus-visible ~ .row .choose {
+  outline: 2px solid var(--color-school-ink);
+  outline-offset: 3px;
+}
+.nativeInput[aria-invalid="true"] ~ .row .choose {
+  border-color: var(--color-school-error);
+}
+.nativeInput:disabled ~ .row .choose {
+  color: var(--color-school-muted);
+  background: var(--color-school-subtle);
+  cursor: not-allowed;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .nativeInput:not(:disabled) ~ .row .choose:hover {
+    background: var(--color-school-app);
+    border-color: var(--color-school-ink);
+  }
+}
+.nativeInput:not(:disabled) ~ .row .choose:active,
+.control .remove:not(:disabled):active {
+  transform: scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .control .choose,
+  .control .remove {
+    transition: none;
+    transform: none;
+  }
+}
+@media (pointer: coarse), (max-width: 480px) {
+  .control .choose,
+  .control .remove {
+    min-height: 2.75rem;
+  }
+}

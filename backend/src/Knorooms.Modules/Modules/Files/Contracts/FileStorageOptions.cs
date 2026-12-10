@@ -3,6 +3,8 @@ namespace Knorooms.Modules.Modules.Files.Contracts;
 public sealed class FileStorageOptions
 {
     public const string SectionName = "FileStorage";
+    public const long GuardianIdentityMaxFileSizeBytes = 10 * 1024 * 1024;
+    public const long GuardianIdentityMaxRequestSizeBytes = 22 * 1024 * 1024;
 
     public string ServiceUrl { get; set; } = "http://localhost:9000";
 
