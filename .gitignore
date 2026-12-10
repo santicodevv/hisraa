@@ -57,3 +57,6 @@ CLAUDE.md
 /output/
 /tmp/
 /nul
+
+# Informes generados (no versionar)
+*.pdf
