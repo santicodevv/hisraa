@@ -72,7 +72,7 @@ internal sealed class InstitutionRoleConfiguration : IEntityTypeConfiguration<In
 
         builder.Property(x => x.Description)
             .HasColumnName("description")
-            .HasMaxLength(400)
+            .HasMaxLength(500)
             .IsRequired();
 
         builder.Property(x => x.IsSystemRole)

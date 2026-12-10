@@ -1,0 +1,384 @@
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: calc(100dvh - var(--spacing-school-content-y) * 2);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.headerText {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.surface {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 26rem;
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-card);
+  background: var(--color-school-surface);
+  overflow: visible;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px;
+  border-bottom: 1px solid var(--color-school-border);
+}
+
+.search {
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-school-muted);
+  pointer-events: none;
+}
+
+.search input {
+  background: var(--color-school-app);
+  border-color: transparent;
+  min-height: 44px;
+  padding-left: 42px;
+}
+
+.roleFilter {
+  min-height: 44px;
+  width: 220px;
+}
+
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-school-button);
+}
+
+.table th {
+  height: 42px;
+  padding: 0 20px;
+  text-align: left;
+  color: var(--color-school-muted);
+  font-size: var(--text-school-label);
+  font-weight: 500;
+  background: var(--color-school-surface);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 14px 20px;
+  color: var(--color-school-secondary);
+  vertical-align: middle;
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--color-school-border);
+}
+
+.clickableRow {
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .clickableRow:hover {
+    background: var(--color-school-app);
+  }
+}
+
+.mutedRow {
+  opacity: 0.62;
+}
+
+.personCell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--color-school-subtle);
+  color: var(--color-school-ink);
+  font-size: var(--text-school-small);
+  font-weight: 600;
+}
+
+.personName {
+  color: var(--color-school-ink);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.personEmail {
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  line-height: 1.4;
+}
+
+.rolesList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dateCell {
+  white-space: nowrap;
+  font-size: var(--text-school-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.actionsCell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.menuWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.menuPopover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 184px;
+  padding: 6px;
+  border: 1px solid var(--color-school-border);
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform-origin: top right;
+}
+
+.menuItem {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-school-ink);
+  font-size: var(--text-school-small);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover:not(:disabled) {
+  background: var(--color-school-subtle);
+}
+
+.menuItem:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.menuItemDanger {
+  color: var(--color-school-error);
+}
+
+.menuItemDanger:hover:not(:disabled) {
+  background: var(--color-school-error-bg);
+}
+
+.textarea {
+  width: 100%;
+  min-height: 104px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--color-school-border);
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-surface);
+  color: var(--color-school-ink);
+  font-size: var(--text-school-body);
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.textarea::placeholder {
+  color: var(--color-school-muted);
+}
+
+.roleCards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.roleCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--color-school-border);
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-surface);
+  cursor: pointer;
+}
+
+.roleCard[data-selected="true"] {
+  border-color: var(--color-school-ink);
+  background: var(--color-school-app);
+}
+
+.roleCard[data-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.roleCardText {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.roleCardName {
+  color: var(--color-school-ink);
+  font-size: var(--text-school-small);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.roleCardDesc {
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  line-height: 1.45;
+}
+
+.note {
+  padding: 12px 14px;
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-app);
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  line-height: 1.5;
+}
+
+.resultsList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resultItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-school-control);
+  font-size: var(--text-school-label);
+}
+
+.resultOk {
+  background: var(--color-school-success-bg);
+  color: var(--color-school-success);
+}
+
+.resultFail {
+  background: var(--color-school-error-bg);
+  color: var(--color-school-error);
+}
+
+.memberHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-app);
+}
+
+.memberMetaGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.memberMetaItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.memberMetaLabel {
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+}
+
+.memberMetaValue {
+  color: var(--color-school-ink);
+  font-size: var(--text-school-small);
+  font-weight: 500;
+}
+
+.dangerZone {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-school-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.emptyWrap {
+  padding: 40px 24px;
+}
+
+@media (max-width: 640px) {
+  .roleFilter {
+    width: 100%;
+  }
+}

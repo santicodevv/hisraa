@@ -12,10 +12,23 @@ public sealed record RoleDto(
     Guid Id,
     string Code,
     string Name,
+    string Description,
     bool IsSystem,
+    IReadOnlyList<string> Permissions,
+    int MemberCount);
+
+public sealed record CreateRoleRequest(
+    string Name,
+    string? Description,
     IReadOnlyList<string> Permissions);
 
+public sealed record UpdateRoleRequest(
+    string Name,
+    string? Description);
+
 public sealed record UpdateRolePermissionsRequest(string[] Permissions);
+
+public sealed record UpdateMemberRolesRequest(IReadOnlyList<Guid> RoleIds);
 
 public sealed record MemberDto(
     Guid MembershipId,
@@ -24,6 +37,7 @@ public sealed record MemberDto(
     string Email,
     string Status,
     IReadOnlyList<string> Roles,
+    IReadOnlyList<Guid> RoleIds,
     DateTimeOffset CreatedAt);
 
 public sealed record TenantAccessContextDto(
@@ -55,8 +69,30 @@ public interface ITenantAuthorizationService
 
     Task<IReadOnlyList<RoleDto>> ListRolesAsync(CancellationToken cancellationToken = default);
 
+    Task<Result<RoleDto>> CreateRoleAsync(
+        CreateRoleRequest request,
+        Guid actorUserId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> UpdateRoleAsync(
+        Guid roleId,
+        UpdateRoleRequest request,
+        Guid actorUserId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> DeleteRoleAsync(
+        Guid roleId,
+        Guid actorUserId,
+        CancellationToken cancellationToken = default);
+
     Task<Result> UpdateRolePermissionsAsync(
         Guid roleId, IReadOnlyList<string> permissions, Guid actorUserId, CancellationToken cancellationToken = default);
+
+    Task<Result> UpdateMemberRolesAsync(
+        Guid membershipId,
+        IReadOnlyList<Guid> roleIds,
+        Guid actorUserId,
+        CancellationToken cancellationToken = default);
 
     Task<Result> RevokeMemberAsync(
         Guid membershipId,
