@@ -2,6 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { resolveProxyRouting } from "@/lib/tenancy/host";
 
 export function proxy(request: NextRequest): NextResponse {
+  // Los probes de salud internos del balanceador/orquestador pueden usar IP interna o localhost.
+  if (request.nextUrl.pathname === "/api/health") {
+    return NextResponse.next();
+  }
+
   const rawHost = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   const decision = resolveProxyRouting(rawHost, request.nextUrl.pathname);
 
@@ -43,6 +48,6 @@ export function proxy(request: NextRequest): NextResponse {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!api/health|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

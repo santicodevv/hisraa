@@ -18,7 +18,15 @@ public static class DatabaseSeedAndInitializer
         CancellationToken cancellationToken = default)
     {
         await dbContext.Database.MigrateAsync(cancellationToken);
+        await SeedPermissionsCatalogAsync(dbContext, tenantContextAccessor, logger, cancellationToken);
+    }
 
+    public static async Task SeedPermissionsCatalogAsync(
+        ApplicationDbContext dbContext,
+        ITenantContextAccessor tenantContextAccessor,
+        ILogger logger,
+        CancellationToken cancellationToken = default)
+    {
         using var platformScope = tenantContextAccessor.BeginScope(new ExecutionScopeContext(
             TenantHostKind.Platform,
             TenantId: null,
@@ -50,6 +58,93 @@ public static class DatabaseSeedAndInitializer
                     missing.Count);
             }
         }
+    }
+
+    /// <summary>
+    /// Crea o promueve de forma idempotente la primera cuenta PlatformAdmin en entornos productivos.
+    /// No sobrescribe la contraseña de cuentas existentes ni registra secretos en logs.
+    /// </summary>
+    public static async Task<bool> BootstrapPlatformAdminAsync(
+        ApplicationDbContext dbContext,
+        ITenantContextAccessor tenantContextAccessor,
+        string email,
+        string password,
+        string? displayName,
+        string tokenIssuer,
+        ILogger logger,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(normalizedEmail) || !normalizedEmail.Contains('@', StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("BOOTSTRAP_ADMIN_EMAIL debe ser un correo electrónico válido.");
+        }
+
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 12)
+        {
+            throw new InvalidOperationException("BOOTSTRAP_ADMIN_PASSWORD debe tener al menos 12 caracteres.");
+        }
+
+        using var platformScope = tenantContextAccessor.BeginScope(new ExecutionScopeContext(
+            TenantHostKind.Platform,
+            TenantId: null,
+            TenantSlug: null,
+            TenantName: null,
+            IsTenantSuspended: false,
+            UserId: null,
+            ExecutionMode: DatabaseExecutionMode.Platform));
+
+        var existing = await dbContext.Users
+            .SingleOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
+
+        if (existing is not null)
+        {
+            if (!existing.IsPlatformAdmin)
+            {
+                existing.SynchronizeFromClaims(
+                    existing.Email,
+                    existing.DisplayName,
+                    isPlatformAdmin: true,
+                    existing.IsPlatformSupport);
+                await dbContext.SaveChangesAsync(cancellationToken);
+                if (logger.IsEnabled(LogLevel.Information))
+                {
+                    logger.LogInformation("Promoted existing account {UserId} to PlatformAdmin.", existing.Id);
+                }
+            }
+            else if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation("PlatformAdmin account {UserId} already exists; no changes applied.", existing.Id);
+            }
+
+            return false;
+        }
+
+        var userId = Guid.CreateVersion7();
+        var name = string.IsNullOrWhiteSpace(displayName) ? "Administrador Global KNOROOMS" : displayName.Trim();
+        var created = UserAccount.Create(
+            externalSubject: userId.ToString("D"),
+            issuer: tokenIssuer,
+            email: normalizedEmail,
+            displayName: name,
+            isPlatformAdmin: true,
+            isPlatformSupport: false,
+            explicitId: userId);
+
+        if (created.IsFailure)
+        {
+            throw new InvalidOperationException(created.Error.Description);
+        }
+
+        created.Value.SetPasswordHash(LocalPassword.Hash(password));
+        dbContext.Users.Add(created.Value);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation("Bootstrapped initial PlatformAdmin account {UserId}.", created.Value.Id);
+        }
+        return true;
     }
 
     public static async Task SeedDevelopmentSampleDataAsync(

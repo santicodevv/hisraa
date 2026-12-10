@@ -17,10 +17,74 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Academic.Domain.AcademicPeriod", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("academic_year_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<bool>("IsClosed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_closed");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("SequenceOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence_order");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_academic_periods_tenant_id");
+
+                    b.HasIndex("TenantId", "AcademicYearId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_academic_periods_tenant_year_code");
+
+                    b.ToTable("academic_periods", (string)null);
+                });
 
             modelBuilder.Entity("Knorooms.Modules.Modules.Academic.Domain.AcademicYear", b =>
                 {
@@ -92,11 +156,27 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<string>("Cycle")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("FirstCycle")
+                        .HasColumnName("cycle");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("display_name");
+
+                    b.Property<string>("Modality")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("General")
+                        .HasColumnName("modality");
 
                     b.Property<int>("OfficialGradeNumber")
                         .HasColumnType("integer")
@@ -184,6 +264,52 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                     b.ToTable("school_sections", (string)null);
                 });
 
+            modelBuilder.Entity("Knorooms.Modules.Modules.Academic.Domain.SectionTutorAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<int>("RevisionNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revision_number");
+
+                    b.Property<Guid>("SectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("section_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("TutorMembershipId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tutor_membership_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_section_tutor_assignments_tenant_id");
+
+                    b.HasIndex("TenantId", "SectionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_section_tutor_assignments_section");
+
+                    b.HasIndex("TenantId", "TutorMembershipId");
+
+                    b.ToTable("section_tutor_assignments", (string)null);
+                });
+
             modelBuilder.Entity("Knorooms.Modules.Modules.Academic.Domain.Subject", b =>
                 {
                     b.Property<Guid>("Id")
@@ -266,6 +392,9 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_teacher_assignments_tenant_id");
+
                     b.HasIndex("TenantId", "AcademicYearId");
 
                     b.HasIndex("TenantId", "SubjectId");
@@ -335,6 +464,73 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasDatabaseName("ux_attendance_records_tenant_enrollment_date");
 
                     b.ToTable("attendance_records", (string)null);
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Attendance.Domain.CourseAttendanceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("AttendanceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("attendance_date");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("EnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrollment_id");
+
+                    b.Property<string>("JustificationNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("justification_note");
+
+                    b.Property<Guid>("RecordedByMembershipId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_membership_id");
+
+                    b.Property<Guid>("SectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("section_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TeacherAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("teacher_assignment_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_course_attendance_records_tenant_id");
+
+                    b.HasIndex("TenantId", "EnrollmentId");
+
+                    b.HasIndex("TenantId", "RecordedByMembershipId");
+
+                    b.HasIndex("TenantId", "SectionId");
+
+                    b.HasIndex("TenantId", "TeacherAssignmentId", "RecordedByMembershipId", "EnrollmentId", "AttendanceDate")
+                        .IsUnique()
+                        .HasDatabaseName("ux_course_attendance_records_teacher_enrollment_date");
+
+                    b.ToTable("course_attendance_records", (string)null);
                 });
 
             modelBuilder.Entity("Knorooms.Modules.Modules.Audit.Domain.AuditLogEntry", b =>
@@ -429,8 +625,8 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasMaxLength(400)
-                        .HasColumnType("character varying(400)")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
                     b.Property<bool>("IsSystemRole")
@@ -640,6 +836,14 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("academic_year_id");
 
+                    b.Property<string>("AdmissionType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("NewAdmission")
+                        .HasColumnName("admission_type");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
@@ -647,6 +851,35 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                     b.Property<DateTimeOffset>("EnrolledAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("enrolled_at_utc");
+
+                    b.Property<bool>("IsRepeatingGrade")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_repeating_grade");
+
+                    b.Property<string>("PreviousSchoolMinerdCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("previous_school_minerd_code");
+
+                    b.Property<string>("PreviousSchoolName")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("previous_school_name");
+
+                    b.Property<string>("ScholarshipNotes")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("scholarship_notes");
+
+                    b.Property<string>("ScholarshipStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("None")
+                        .HasColumnName("scholarship_status");
 
                     b.Property<Guid>("SectionId")
                         .HasColumnType("uuid")
@@ -657,6 +890,15 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("StatusChangedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at_utc");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("status_reason");
 
                     b.Property<Guid>("StudentId")
                         .HasColumnType("uuid")
@@ -758,6 +1000,14 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("original_file_name");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("General")
+                        .HasColumnName("purpose");
 
                     b.Property<string>("Sha256")
                         .IsRequired()
@@ -912,6 +1162,10 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("subject_id");
 
+                    b.Property<Guid?>("TeacherAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("teacher_assignment_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -928,11 +1182,172 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
 
                     b.HasIndex("TenantId", "SubjectId");
 
+                    b.HasIndex("TenantId", "TeacherAssignmentId");
+
                     b.HasIndex("TenantId", "EnrollmentId", "SubjectId", "PeriodCode")
                         .IsUnique()
                         .HasDatabaseName("ux_grade_entries_tenant_enrollment_subject_period");
 
                     b.ToTable("grade_entries", (string)null);
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Grading.Domain.GradePeriodPublication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("academic_year_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<int>("EnrollmentCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("enrollment_count");
+
+                    b.Property<Guid>("EvaluationPolicyVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evaluation_policy_version_id");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_current");
+
+                    b.Property<string>("PeriodCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("period_code");
+
+                    b.Property<DateTimeOffset>("PublishedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at_utc");
+
+                    b.Property<Guid>("PublishedByMembershipId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_by_membership_id");
+
+                    b.Property<string>("ReopenReason")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("reopen_reason");
+
+                    b.Property<DateTimeOffset?>("ReopenedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reopened_at_utc");
+
+                    b.Property<string>("RosterFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("roster_fingerprint");
+
+                    b.Property<Guid>("SectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("section_id");
+
+                    b.Property<Guid?>("SupersedesPublicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supersedes_publication_id");
+
+                    b.Property<Guid>("TeacherAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("teacher_assignment_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_number");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_grade_period_publications_tenant_id");
+
+                    b.HasIndex("TenantId", "AcademicYearId");
+
+                    b.HasIndex("TenantId", "EvaluationPolicyVersionId");
+
+                    b.HasIndex("TenantId", "PublishedByMembershipId");
+
+                    b.HasIndex("TenantId", "SupersedesPublicationId");
+
+                    b.HasIndex("TenantId", "TeacherAssignmentId", "PeriodCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_grade_period_publications_current")
+                        .HasFilter("is_current");
+
+                    b.HasIndex("TenantId", "SectionId", "EvaluationPolicyVersionId", "IsCurrent");
+
+                    b.HasIndex("TenantId", "TeacherAssignmentId", "PeriodCode", "VersionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_grade_period_publications_version");
+
+                    b.ToTable("grade_period_publications", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_grade_period_publications_period", "period_code IN ('P1', 'P2', 'P3', 'P4')");
+
+                            t.HasCheckConstraint("ck_grade_period_publications_version", "version_number > 0 AND enrollment_count > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Grading.Domain.PublishedGradeScore", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("EnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrollment_id");
+
+                    b.Property<decimal>("NumericScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("numeric_score");
+
+                    b.Property<Guid>("PublicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("publication_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_published_grade_scores_tenant_id");
+
+                    b.HasIndex("TenantId", "EnrollmentId");
+
+                    b.HasIndex("TenantId", "PublicationId", "EnrollmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_published_grade_scores_enrollment");
+
+                    b.ToTable("published_grade_scores", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_published_grade_scores_score", "numeric_score BETWEEN 0 AND 100");
+                        });
                 });
 
             modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.AdministratorInvitation", b =>
@@ -1088,6 +1503,100 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                     b.ToTable("institution_staff_invitation_roles", (string)null);
                 });
 
+            modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.MfaLoginChallenge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ConsumedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at_utc");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<int>("FailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("failed_attempts");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mfa_login_challenges_token_hash");
+
+                    b.HasIndex("UserId", "CreatedAtUtc")
+                        .HasDatabaseName("ix_mfa_login_challenges_user_created");
+
+                    b.ToTable("mfa_login_challenges", (string)null);
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.PasswordResetToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ConsumedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at_utc");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_password_reset_tokens_token_hash");
+
+                    b.HasIndex("UserId", "CreatedAtUtc")
+                        .HasDatabaseName("ix_password_reset_tokens_user_id_created_at_utc");
+
+                    b.ToTable("password_reset_tokens", (string)null);
+                });
+
             modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1101,6 +1610,12 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                     b.Property<DateTimeOffset>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at_utc");
+
+                    b.Property<bool>("HasMultiFactor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("has_multi_factor");
 
                     b.Property<Guid?>("ReplacedByTokenId")
                         .HasColumnType("uuid")
@@ -1222,6 +1737,100 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.UserMfaEnrollment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("EncryptedSecret")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("encrypted_secret");
+
+                    b.Property<DateTimeOffset?>("EnrolledAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enrolled_at_utc");
+
+                    b.Property<int>("FailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("failed_attempts");
+
+                    b.Property<bool>("IsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_enabled");
+
+                    b.Property<long?>("LastUsedTimeStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_used_time_step");
+
+                    b.Property<DateTimeOffset?>("LockedUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until_utc");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_user_mfa_enrollments_user_id");
+
+                    b.ToTable("user_mfa_enrollments", (string)null);
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.UserMfaRecoveryCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<DateTimeOffset?>("UsedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at_utc");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_user_mfa_recovery_codes_user_hash");
+
+                    b.ToTable("user_mfa_recovery_codes", (string)null);
+                });
+
             modelBuilder.Entity("Knorooms.Modules.Modules.Platform.Domain.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1291,6 +1900,10 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("evaluation_policy_version_id");
 
+                    b.Property<Guid?>("FinalReviewId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("final_review_id");
+
                     b.Property<string>("ImmutablePayloadJson")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -1328,15 +1941,161 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_report_card_snapshots_tenant_id");
+
                     b.HasIndex("TenantId", "EvaluationPolicyVersionId");
 
+                    b.HasIndex("TenantId", "FinalReviewId");
+
                     b.HasIndex("TenantId", "PublishedByMembershipId");
+
+                    b.HasIndex("TenantId", "SupersedesSnapshotId");
 
                     b.HasIndex("TenantId", "EnrollmentId", "PeriodCode", "VersionNumber")
                         .IsUnique()
                         .HasDatabaseName("ux_report_card_snapshots_version");
 
                     b.ToTable("report_card_snapshots", (string)null);
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.ReportCards.Domain.SectionFinalReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ApprovedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at_utc");
+
+                    b.Property<Guid>("ApprovedByMembershipId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by_membership_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("EvaluationPolicyVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evaluation_policy_version_id");
+
+                    b.Property<Guid>("SectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("section_id");
+
+                    b.Property<string>("SourceFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_fingerprint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("TutorMembershipId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tutor_membership_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_section_final_reviews_tenant_id");
+
+                    b.HasIndex("TenantId", "ApprovedByMembershipId");
+
+                    b.HasIndex("TenantId", "EvaluationPolicyVersionId");
+
+                    b.HasIndex("TenantId", "TutorMembershipId");
+
+                    b.HasIndex("TenantId", "SectionId", "EvaluationPolicyVersionId", "SourceFingerprint")
+                        .IsUnique()
+                        .HasDatabaseName("ux_section_final_reviews_fingerprint");
+
+                    b.ToTable("section_final_reviews", (string)null);
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.EnrollmentDocumentRequirement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AppliesToAdmissionType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("applies_to_admission_type");
+
+                    b.Property<string>("AppliesToStage")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("applies_to_stage");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("display_name");
+
+                    b.Property<string>("DocumentTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("document_type_code");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsMandatory")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_mandatory");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_enrollment_document_requirements_tenant_id");
+
+                    b.HasIndex("TenantId", "DocumentTypeCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_enrollment_doc_requirements_tenant_code");
+
+                    b.ToTable("enrollment_document_requirements", (string)null);
                 });
 
             modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.Guardian", b =>
@@ -1350,7 +2109,6 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasColumnName("created_at_utc");
 
                     b.Property<string>("Email")
-                        .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
@@ -1361,10 +2119,25 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasColumnType("character varying(160)")
                         .HasColumnName("full_name");
 
+                    b.Property<string>("NationalIdNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("national_id_number");
+
+                    b.Property<string>("Occupation")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("occupation");
+
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("phone_number");
+
+                    b.Property<string>("SecondaryPhoneNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("secondary_phone_number");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -1378,6 +2151,11 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_account_id");
 
+                    b.Property<string>("Workplace")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("workplace");
+
                     b.HasKey("Id");
 
                     b.HasAlternateKey("TenantId", "Id")
@@ -1385,9 +2163,173 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
 
                     b.HasIndex("TenantId", "Email")
                         .IsUnique()
-                        .HasDatabaseName("ux_guardians_tenant_email");
+                        .HasDatabaseName("ux_guardians_tenant_email")
+                        .HasFilter("email IS NOT NULL");
+
+                    b.HasIndex("TenantId", "NationalIdNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_guardians_tenant_national_id")
+                        .HasFilter("national_id_number IS NOT NULL");
 
                     b.ToTable("guardians", (string)null);
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.GuardianIdentityDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BackFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("back_file_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("FrontFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("front_file_id");
+
+                    b.Property<Guid>("GuardianId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guardian_id");
+
+                    b.Property<Guid?>("PdfFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pdf_file_id");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<DateTimeOffset?>("VerifiedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verified_at_utc");
+
+                    b.Property<Guid?>("VerifiedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("verified_by_user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_guardian_identity_documents_tenant_id");
+
+                    b.HasIndex("TenantId", "BackFileId");
+
+                    b.HasIndex("TenantId", "FrontFileId");
+
+                    b.HasIndex("TenantId", "GuardianId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_guardian_identity_documents_tenant_guardian");
+
+                    b.HasIndex("TenantId", "PdfFileId");
+
+                    b.HasIndex("TenantId", "VerifiedByUserId");
+
+                    b.ToTable("guardian_identity_documents", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_guardian_identity_documents_files", "(pdf_file_id IS NOT NULL AND front_file_id IS NULL AND back_file_id IS NULL) OR (pdf_file_id IS NULL AND front_file_id IS NOT NULL AND back_file_id IS NOT NULL AND front_file_id <> back_file_id)");
+
+                            t.HasCheckConstraint("ck_guardian_identity_documents_verification", "(verified_by_user_id IS NULL AND verified_at_utc IS NULL) OR (verified_by_user_id IS NOT NULL AND verified_at_utc IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.StudentDocumentSubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("EnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrollment_id");
+
+                    b.Property<DateOnly?>("ExpiresAtDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_at_date");
+
+                    b.Property<Guid>("RequirementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requirement_id");
+
+                    b.Property<string>("ReviewNotes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("review_notes");
+
+                    b.Property<DateTimeOffset?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at_utc");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_user_id");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("StoredFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stored_file_id");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_student_document_submissions_tenant_id");
+
+                    b.HasIndex("TenantId", "RequirementId");
+
+                    b.HasIndex("TenantId", "ReviewedByUserId");
+
+                    b.HasIndex("TenantId", "StoredFileId");
+
+                    b.HasIndex("TenantId", "EnrollmentId", "RequirementId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_student_doc_submissions_annual")
+                        .HasFilter("enrollment_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "StudentId", "RequirementId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_student_doc_submissions_permanent")
+                        .HasFilter("enrollment_id IS NULL");
+
+                    b.ToTable("student_document_submissions", (string)null);
                 });
 
             modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.StudentGuardianLink", b =>
@@ -1445,15 +2387,104 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                     b.ToTable("student_guardian_links", (string)null);
                 });
 
+            modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.StudentHealthProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Allergies")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("allergies");
+
+                    b.Property<string>("BloodType")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("blood_type");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("EmergencyContactName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("emergency_contact_name");
+
+                    b.Property<string>("EmergencyContactPhone")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("emergency_contact_phone");
+
+                    b.Property<string>("EmergencyContactRelationship")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("emergency_contact_relationship");
+
+                    b.Property<string>("InsurancePolicyNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("insurance_policy_number");
+
+                    b.Property<string>("InsuranceProvider")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("insurance_provider");
+
+                    b.Property<string>("MedicalConditions")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("medical_conditions");
+
+                    b.Property<string>("SpecialEducationalNeeds")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("special_educational_needs");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_student_health_profiles_tenant_id");
+
+                    b.HasIndex("TenantId", "StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_student_health_profiles_tenant_student");
+
+                    b.ToTable("student_health_profiles", (string)null);
+                });
+
             modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.StudentRecord", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("BirthCertificateReference")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("birth_certificate_reference");
+
                     b.Property<DateOnly>("BirthDate")
                         .HasColumnType("date")
                         .HasColumnName("birth_date");
+
+                    b.Property<string>("BirthPlace")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("birth_place");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -1475,10 +2506,51 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("last_name");
 
+                    b.Property<string>("Municipality")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("municipality");
+
+                    b.Property<string>("NationalIdNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("national_id_number");
+
+                    b.Property<string>("Nationality")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("Dominicana")
+                        .HasColumnName("nationality");
+
+                    b.Property<string>("Province")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("province");
+
+                    b.Property<string>("Sector")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("sector");
+
+                    b.Property<string>("Sex")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Unspecified")
+                        .HasColumnName("sex");
+
                     b.Property<string>("SigerdExternalId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("sigerd_external_id");
+
+                    b.Property<string>("StreetAddress")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("street_address");
 
                     b.Property<string>("StudentCode")
                         .IsRequired()
@@ -1812,6 +2884,10 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<Guid?>("LogoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logo_file_id");
+
                     b.Property<string>("LogoUrl")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1893,6 +2969,16 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                     b.ToTable("institutions", (string)null);
                 });
 
+            modelBuilder.Entity("Knorooms.Modules.Modules.Academic.Domain.AcademicPeriod", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Academic.Domain.AcademicYear", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AcademicYearId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Knorooms.Modules.Modules.Academic.Domain.AcademicYear", b =>
                 {
                     b.HasOne("Knorooms.Modules.Modules.Tenants.Domain.Institution", null)
@@ -1923,6 +3009,23 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                     b.HasOne("Knorooms.Modules.Modules.Academic.Domain.GradeLevel", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "GradeLevelId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Academic.Domain.SectionTutorAssignment", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Academic.Domain.SchoolSection", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SectionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Authorization.Domain.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TutorMembershipId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -1987,6 +3090,37 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                     b.HasOne("Knorooms.Modules.Modules.Academic.Domain.SchoolSection", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "SectionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Attendance.Domain.CourseAttendanceRecord", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Enrollments.Domain.StudentEnrollment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EnrollmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Authorization.Domain.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RecordedByMembershipId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Academic.Domain.SchoolSection", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SectionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Academic.Domain.TeacherAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TeacherAssignmentId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -2137,6 +3271,73 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Academic.Domain.TeacherAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TeacherAssignmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Grading.Domain.GradePeriodPublication", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Academic.Domain.AcademicYear", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AcademicYearId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Grading.Domain.EvaluationPolicyVersion", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EvaluationPolicyVersionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Authorization.Domain.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PublishedByMembershipId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Academic.Domain.SchoolSection", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SectionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Grading.Domain.GradePeriodPublication", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SupersedesPublicationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Knorooms.Modules.Modules.Academic.Domain.TeacherAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TeacherAssignmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Grading.Domain.PublishedGradeScore", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Enrollments.Domain.StudentEnrollment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EnrollmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Grading.Domain.GradePeriodPublication", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PublicationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.AdministratorInvitation", b =>
@@ -2174,7 +3375,43 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.MfaLoginChallenge", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Identity.Domain.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.PasswordResetToken", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Identity.Domain.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.RefreshToken", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Identity.Domain.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.UserMfaEnrollment", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Identity.Domain.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Identity.Domain.UserMfaRecoveryCode", b =>
                 {
                     b.HasOne("Knorooms.Modules.Modules.Identity.Domain.UserAccount", null)
                         .WithMany()
@@ -2199,10 +3436,62 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Knorooms.Modules.Modules.ReportCards.Domain.SectionFinalReview", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FinalReviewId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Knorooms.Modules.Modules.Authorization.Domain.TenantMembership", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "PublishedByMembershipId")
                         .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.ReportCards.Domain.ReportCardSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SupersedesSnapshotId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.ReportCards.Domain.SectionFinalReview", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Authorization.Domain.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ApprovedByMembershipId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Grading.Domain.EvaluationPolicyVersion", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EvaluationPolicyVersionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Academic.Domain.SchoolSection", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SectionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Authorization.Domain.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TutorMembershipId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.EnrollmentDocumentRequirement", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Tenants.Domain.Institution", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -2216,6 +3505,75 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.GuardianIdentityDocument", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Files.Domain.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BackFileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Knorooms.Modules.Modules.Files.Domain.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FrontFileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Knorooms.Modules.Modules.Students.Domain.Guardian", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "GuardianId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Files.Domain.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PdfFileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Knorooms.Modules.Modules.Authorization.Domain.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VerifiedByUserId")
+                        .HasPrincipalKey("TenantId", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.StudentDocumentSubmission", b =>
+                {
+                    b.HasOne("Knorooms.Modules.Modules.Enrollments.Domain.StudentEnrollment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EnrollmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Knorooms.Modules.Modules.Students.Domain.EnrollmentDocumentRequirement", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RequirementId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Knorooms.Modules.Modules.Authorization.Domain.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReviewedByUserId")
+                        .HasPrincipalKey("TenantId", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Knorooms.Modules.Modules.Files.Domain.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StoredFileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Knorooms.Modules.Modules.Students.Domain.StudentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StudentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.StudentGuardianLink", b =>
                 {
                     b.HasOne("Knorooms.Modules.Modules.Students.Domain.Guardian", null)
@@ -2225,6 +3583,16 @@ namespace Knorooms.Modules.Common.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Knorooms.Modules.Modules.Students.Domain.StudentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StudentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Knorooms.Modules.Modules.Students.Domain.StudentHealthProfile", b =>
+                {
                     b.HasOne("Knorooms.Modules.Modules.Students.Domain.StudentRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "StudentId")

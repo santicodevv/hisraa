@@ -13,6 +13,22 @@ KNOROOMS autentica con **credenciales locales (usuario/contraseña)** y el backe
 
 Detalles en `docs/decisions/0004-local-credentials-and-backend-issued-jwt.md`.
 
+### Recuperación y cambio de contraseña (9/12/2026)
+
+La primera entrega de cierre de Identity incorpora recuperación por correo y cambio autenticado. Las rutas y validaciones están en [el contrato HTTP](api-contract.md#recuperación-y-cambio-de-contraseña). TOTP queda pendiente por acuerdo del propietario; esta entrega no desactiva ni sustituye la política MFA existente y no acredita preparación completa para producción.
+
+La recuperación reutiliza `Invitations__SigningKey`, `Invitations__BaseDomain`, `Invitations__Scheme` y el transporte Resend predeterminado o SMTP explícito. Requiere `Database__EnableOutboxWorker=true` para procesar el envío. La firma debe ser Base64 de 32 bytes. Rotarla invalida la regeneración de enlaces pendientes de envío. El enlace usa el dominio base configurado en servidor, nunca un host proporcionado en el formulario. El token de recuperación es distinto de los JWT y refresh tokens de sesión.
+
+Antes de usar el flujo, aplicar la migración `AddPasswordResetTokens` con el rol migrador. La nueva tabla global `password_reset_tokens` tiene RLS habilitada y forzada, limitada al modo interno Platform; no contiene un tenant seleccionable por el cliente. Las cuentas siguen siendo globales y el restablecimiento no concede acceso a colegios.
+
+La respuesta de solicitud no revela si existe una cuenta. Hay un intervalo mínimo entre envíos por cuenta y límites HTTP. Un restablecimiento o cambio exitoso invalida enlaces anteriores, revoca refresh tokens y actualiza la marca de revocación de JWT. Los JWT nuevos preservan la precisión temporal mediante el claim firmado `issued_at_ticks`; los anteriores conservan la comprobación con `iat`. Una sesión Redis que permanezca después del restablecimiento no puede usar sus credenciales anteriores contra la API.
+
+Login, renovación, cambio y restablecimiento serializan la verificación y emisión por cuenta, con una nueva lectura bajo bloqueo. Esto evita aceptar una contraseña o refresh token anterior desde una entidad cargada antes de un cambio concurrente.
+
+El límite HTTP de estas tres acciones permite 20 solicitudes por minuto, separado por host validado, acción e IP remota de la API. No confía en `X-Forwarded-For`. Detrás del BFF, las personas de un mismo host y acción comparten esa IP: falta configurar un límite por IP real en el borde antes de producción. La separación impide que agotar solicitudes de recuperación consuma las de cambio o restablecimiento y que un colegio agote el contador de otro.
+
+La validación automatizada del transporte no equivale a recibir un correo externo. La entrega efectiva depende del remitente/dominio, las credenciales del proveedor y el trabajador Outbox configurados en el entorno.
+
 ---
 
 ## 2. Políticas de Sesión, Renovación, Lockout y MFA
@@ -29,6 +45,10 @@ Detalles en `docs/decisions/0004-local-credentials-and-backend-issued-jwt.md`.
 - **MFA obligatorio para roles privilegiados**:
   - Controlado por `Authentication:Tokens:EnforceMfaForPrivilegedRoles` (`true` por defecto en `appsettings.json` de producción).
   - Exige que el token contenga `amr` o `acr` con evidencia de segundo factor (`mfa`, `otp`, `totp`, `hwk`) para `PlatformAdmin`, `PlatformSupport`, `InstitutionAdmin` y `Principal`.
+- **Gestión de roles y miembros desde el portal institucional**:
+  - La administración institucional (`InstitutionAdmin` con `institution.roles.manage`) puede crear, renombrar, actualizar permisos y eliminar roles personalizados del colegio (`custom-*`) sin poder modificar el nombre ni eliminar los roles predefinidos del sistema ni borrar roles en uso por membresías activas o invitaciones pendientes.
+  - La asignación de roles a miembros (`institution.members.manage`) exige membresía activa, prohíbe asignar `Guardian`, impide la escalada de permisos por actores no administradores, bloquea que un administrador se retire a sí mismo el rol `InstitutionAdmin` y garantiza al menos un `InstitutionAdmin` activo por colegio.
+  - La edición de datos básicos del colegio desde el portal (`GET/PUT /api/tenant/settings/profile`) requiere `institution.settings.manage` (asignado por defecto a `InstitutionAdmin`), usa concurrencia optimista por `version` y restringe las escrituras exclusivamente al tenant resuelto por subdominio.
 
 ---
 

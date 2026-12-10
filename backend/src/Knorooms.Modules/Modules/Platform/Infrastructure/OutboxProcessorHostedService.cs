@@ -80,6 +80,12 @@ internal sealed class OutboxProcessorHostedService(
                         ?? throw new InvalidOperationException("Evento de invitacion de personal invalido.");
                     await scope.ServiceProvider.GetRequiredService<IInstitutionStaffInvitationService>().DeliverAsync(staffPayload, cancellationToken);
                 }
+                else if (message.EventType == typeof(PasswordResetQueued).FullName)
+                {
+                    var resetPayload = JsonSerializer.Deserialize<PasswordResetQueued>(message.PayloadJson)
+                        ?? throw new InvalidOperationException("Evento de recuperación inválido.");
+                    await scope.ServiceProvider.GetRequiredService<IPasswordService>().DeliverAsync(resetPayload, cancellationToken);
+                }
                 if (logger.IsEnabled(LogLevel.Information))
                 {
                     logger.LogInformation(
@@ -93,9 +99,20 @@ internal sealed class OutboxProcessorHostedService(
             }
             catch (Exception ex)
             {
+                if (logger.IsEnabled(LogLevel.Error))
+                {
+                    logger.LogError(
+                        ex,
+                        "Failed dispatching Outbox event {EventId} ({EventType}) on attempt {AttemptCount}.",
+                        message.Id,
+                        message.EventType,
+                        message.AttemptCount + 1);
+                }
+
                 var isInvitationEvent =
                     message.EventType == typeof(AdministratorInvitationQueued).FullName ||
-                    message.EventType == typeof(InstitutionStaffInvitationQueued).FullName;
+                    message.EventType == typeof(InstitutionStaffInvitationQueued).FullName ||
+                    message.EventType == typeof(PasswordResetQueued).FullName;
                 message.MarkFailed(isInvitationEvent ? "No se pudo enviar la invitacion." : ex.Message);
             }
         }

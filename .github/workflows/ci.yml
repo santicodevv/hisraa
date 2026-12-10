@@ -18,6 +18,8 @@ jobs:
         uses: actions/checkout@v7
       - name: Verificar archivos versionados
         run: node .github/scripts/check-repository-files.mjs
+      - name: Probar separación de entornos
+        run: node --test infrastructure/deploy/validate-environments.test.mjs
       - name: Probar bloqueos de commit y push
         run: node --test .github/scripts/check-repository-files.test.mjs
 

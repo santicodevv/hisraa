@@ -104,7 +104,12 @@ export interface MemberDto {
   email: string;
   status: MembershipStatus;
   roles: string[];
+  roleIds: string[];
   createdAt: string;
+}
+
+export interface UpdateMemberRolesRequest {
+  roleIds: string[];
 }
 
 export interface InstitutionStaffInvitationDto {
@@ -127,11 +132,55 @@ export interface RoleDto {
   id: string;
   code: string;
   name: string;
+  description: string;
   isSystem: boolean;
+  permissions: string[];
+  memberCount: number;
+}
+
+export interface PermissionDefinitionDto {
+  code: string;
+  name: string;
+  description: string;
+  module: string;
+}
+
+export interface CreateRoleRequest {
+  name: string;
+  description?: string;
   permissions: string[];
 }
 
+export interface UpdateRoleRequest {
+  name: string;
+  description?: string;
+}
+
+export interface InstitutionProfileDto {
+  name: string;
+  slug: string;
+  contactEmail: string | null;
+  phone: string | null;
+  address: string | null;
+  version: number;
+  logoUrl?: string | null;
+}
+
+export type TenantSettingsProfileDto = InstitutionProfileDto;
+
+export interface UpdateInstitutionProfileRequest {
+  name: string;
+  contactEmail: string | null;
+  phone: string | null;
+  address: string | null;
+  version: number;
+}
+
 export type EducationalStage = "EarlyChildhood" | "Primary" | "Secondary";
+
+export type GradeCycle = "FirstCycle" | "SecondCycle";
+
+export type GradeModality = "General" | "Academic" | "TechnicalProfessional" | "Arts";
 
 export type SchoolShift = "Morning" | "Afternoon" | "FullDay";
 
@@ -146,6 +195,30 @@ export interface AcademicYearDto {
   createdAtUtc: string;
 }
 
+export interface AcademicPeriodDto {
+  id: string;
+  academicYearId: string;
+  code: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  sequenceOrder: number;
+  isClosed: boolean;
+}
+
+export interface UpsertAcademicPeriodItem {
+  code: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  sequenceOrder: number;
+  isClosed: boolean;
+}
+
+export interface UpsertAcademicPeriodsRequest {
+  periods: UpsertAcademicPeriodItem[];
+}
+
 export interface GradeLevelDto {
   id: string;
   stage: EducationalStage;
@@ -154,6 +227,8 @@ export interface GradeLevelDto {
   displayName: string;
   sectionsCount: number;
   createdAtUtc: string;
+  cycle?: GradeCycle;
+  modality?: GradeModality;
 }
 
 export interface SchoolSectionDto {
@@ -215,6 +290,17 @@ export interface CreateGradeLevelRequest {
   officialGradeNumber: number;
   code: string;
   displayName: string;
+  cycle?: GradeCycle;
+  modality?: GradeModality;
+}
+
+export interface UpdateGradeLevelRequest {
+  stage: EducationalStage;
+  officialGradeNumber: number;
+  code: string;
+  displayName: string;
+  cycle: GradeCycle;
+  modality: GradeModality;
 }
 
 export interface CreateSchoolSectionRequest {
@@ -225,7 +311,18 @@ export interface CreateSchoolSectionRequest {
   capacity: number;
 }
 
+export interface UpdateSchoolSectionRequest {
+  code: string;
+  shift: SchoolShift;
+  capacity: number;
+}
+
 export interface CreateSubjectRequest {
+  code: string;
+  name: string;
+}
+
+export interface UpdateSubjectRequest {
   code: string;
   name: string;
 }
@@ -237,18 +334,33 @@ export interface AssignTeacherRequest {
   weeklyHours: number;
 }
 
-export type EnrollmentStatus = "Active" | "Transferred" | "Withdrawn" | "Promoted";
+export type EnrollmentStatus =
+  "PreEnrolled" | "Admitted" | "Active" | "Promoted" | "Repeated" | "Transferred" | "Withdrawn";
+
+export type EnrollmentAdmissionType = "NewAdmission" | "Returning" | "Transfer";
+
+export type ScholarshipStatus = "None" | "Partial" | "Full";
+
+export type BiologicalSex = "Unspecified" | "Female" | "Male";
+
+export type DocumentSubmissionStatus = "Pending" | "Uploaded" | "Verified" | "Rejected" | "Waived";
+
+export type StudentDocumentReviewDecision = "Verify" | "Reject" | "Waive";
 
 export interface StudentGuardianSummaryDto {
   linkId: string;
   guardianId: string;
   fullName: string;
-  email: string;
+  email: string | null;
   phoneNumber: string | null;
   relationshipType: string;
   hasAcademicAccess: boolean;
   hasFinancialResponsibility: boolean;
   hasPickupAuthorization: boolean;
+  nationalIdNumber?: string | null;
+  secondaryPhoneNumber?: string | null;
+  occupation?: string | null;
+  workplace?: string | null;
 }
 
 export interface StudentEnrollmentSummaryDto {
@@ -274,16 +386,93 @@ export interface StudentDto {
   guardians: StudentGuardianSummaryDto[];
   latestEnrollment: StudentEnrollmentSummaryDto | null;
   createdAtUtc: string;
+  sex?: BiologicalSex;
+  nationality?: string;
+  birthPlace?: string | null;
+  nationalIdNumber?: string | null;
+  birthCertificateReference?: string | null;
+  province?: string | null;
+  municipality?: string | null;
+  sector?: string | null;
+  streetAddress?: string | null;
+}
+
+export interface StudentHealthProfileDto {
+  studentId: string;
+  bloodType: string | null;
+  insuranceProvider: string | null;
+  insurancePolicyNumber: string | null;
+  allergies: string | null;
+  medicalConditions: string | null;
+  specialEducationalNeeds: string | null;
+  emergencyContactName: string | null;
+  emergencyContactRelationship: string | null;
+  emergencyContactPhone: string | null;
+  updatedAtUtc: string | null;
+}
+
+export interface UpsertStudentHealthProfileRequest {
+  bloodType?: string | null;
+  insuranceProvider?: string | null;
+  insurancePolicyNumber?: string | null;
+  allergies?: string | null;
+  medicalConditions?: string | null;
+  specialEducationalNeeds?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactRelationship?: string | null;
+  emergencyContactPhone?: string | null;
+}
+
+export interface StudentDocumentChecklistItemDto {
+  requirementId: string;
+  documentTypeCode: string;
+  displayName: string;
+  description: string | null;
+  scope: string;
+  isMandatory: boolean;
+  submissionId: string | null;
+  enrollmentId: string | null;
+  storedFileId: string | null;
+  originalFileName: string | null;
+  contentType: string | null;
+  sizeBytes: number | null;
+  status: DocumentSubmissionStatus;
+  revision: string | null;
+  reviewedAtUtc: string | null;
+  reviewNotes: string | null;
+  expiresAtDate: string | null;
+  updatedAtUtc: string | null;
+}
+
+export interface StudentDocumentChecklistDto {
+  studentId: string;
+  enrollmentId: string | null;
+  mandatoryTotal: number;
+  mandatoryCompleted: number;
+  uploadedCount: number;
+  verifiedCount: number;
+  items: StudentDocumentChecklistItemDto[];
+}
+
+export interface ReviewStudentDocumentRequest {
+  decision: StudentDocumentReviewDecision;
+  notes?: string | null;
+  enrollmentId?: string | null;
+  expectedRevision?: string | null;
 }
 
 export interface GuardianDto {
   id: string;
   fullName: string;
-  email: string;
+  email: string | null;
   phoneNumber: string | null;
   userAccountId: string | null;
   linkedStudentsCount: number;
   createdAtUtc: string;
+  nationalIdNumber?: string | null;
+  secondaryPhoneNumber?: string | null;
+  occupation?: string | null;
+  workplace?: string | null;
 }
 
 export interface StudentDirectoryOverviewDto {
@@ -321,6 +510,14 @@ export interface StudentEnrollmentDto {
   shift: SchoolShift;
   status: EnrollmentStatus;
   enrolledAtUtc: string;
+  admissionType?: EnrollmentAdmissionType;
+  isRepeatingGrade?: boolean;
+  scholarshipStatus?: ScholarshipStatus;
+  scholarshipNotes?: string | null;
+  previousSchoolName?: string | null;
+  previousSchoolMinerdCode?: string | null;
+  statusReason?: string | null;
+  statusChangedAtUtc?: string | null;
 }
 
 export interface EnrollmentsOverviewDto {
@@ -334,13 +531,83 @@ export interface CreateStudentRequest {
   lastName: string;
   birthDate: string;
   sigerdExternalId?: string | null;
+  sex?: BiologicalSex;
+  nationality?: string | null;
+  birthPlace?: string | null;
+  nationalIdNumber?: string | null;
+  birthCertificateReference?: string | null;
+  province?: string | null;
+  municipality?: string | null;
+  sector?: string | null;
+  streetAddress?: string | null;
+}
+
+export interface UpdateStudentRequest {
+  firstName: string;
+  lastName: string;
+  birthDate: string;
+  sigerdExternalId?: string | null;
+  sex?: BiologicalSex;
+  nationality?: string | null;
+  birthPlace?: string | null;
+  nationalIdNumber?: string | null;
+  birthCertificateReference?: string | null;
+  province?: string | null;
+  municipality?: string | null;
+  sector?: string | null;
+  streetAddress?: string | null;
+}
+
+export interface BulkStudentImportRow {
+  rowNumber: number;
+  studentCode: string;
+  firstName: string;
+  lastName: string;
+  birthDate: string;
+  sigerdExternalId?: string | null;
+  sex?: string | null;
+  nationality?: string | null;
+  province?: string | null;
+  municipality?: string | null;
+  sector?: string | null;
+  streetAddress?: string | null;
+}
+
+export interface BulkStudentImportRequest {
+  dryRun: boolean;
+  sectionId?: string | null;
+  rows: BulkStudentImportRow[];
+}
+
+export interface BulkStudentImportRowResult {
+  rowNumber: number;
+  studentCode: string;
+  fullName: string;
+  status: string;
+  message: string | null;
+}
+
+export interface BulkStudentImportResultDto {
+  dryRun: boolean;
+  totalRows: number;
+  validCount: number;
+  errorCount: number;
+  importedCount: number;
+  enrolledCount: number;
+  rows: BulkStudentImportRowResult[];
 }
 
 export interface CreateGuardianRequest {
   fullName: string;
-  email: string;
+  email?: string | null;
   phoneNumber?: string | null;
+  nationalIdNumber?: string | null;
+  secondaryPhoneNumber?: string | null;
+  occupation?: string | null;
+  workplace?: string | null;
 }
+
+export type UpdateGuardianRequest = CreateGuardianRequest;
 
 export interface LinkStudentGuardianRequest {
   guardianId: string;
@@ -353,6 +620,18 @@ export interface LinkStudentGuardianRequest {
 export interface EnrollStudentRequest {
   studentId: string;
   sectionId: string;
+  admissionType?: EnrollmentAdmissionType;
+  isRepeatingGrade?: boolean;
+  scholarshipStatus?: ScholarshipStatus;
+  scholarshipNotes?: string | null;
+  previousSchoolName?: string | null;
+  previousSchoolMinerdCode?: string | null;
+  initialStatus?: "Active" | "PreEnrolled" | "Admitted";
+}
+
+export interface ChangeEnrollmentStatusRequest {
+  targetStatus: EnrollmentStatus;
+  reason?: string | null;
 }
 
 export interface TransferStudentSectionRequest {
@@ -483,6 +762,7 @@ export interface GradingWorkspaceOverviewDto {
 }
 
 export interface CreateEvaluationPolicyRequest {
+  finalCalculation: "FourPeriodArithmeticMean";
   academicYearId: string;
   policyCode: string;
   versionNumber: number;
@@ -545,6 +825,7 @@ export interface StudentReportCardReadinessDto {
 }
 
 export interface ReportCardSnapshotDto {
+  finalReviewId?: string | null;
   id: string;
   enrollmentId: string;
   studentId: string;

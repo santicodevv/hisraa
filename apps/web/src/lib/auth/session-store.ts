@@ -1,4 +1,5 @@
 import "server-only";
+import { deploymentRedisKey } from "@/lib/config/deployment";
 import { cookies } from "next/headers";
 import { refreshBackendTokens, type SessionUser } from "@/lib/auth/backend-auth";
 import { decryptJson, encryptJson, generateSecureId } from "@/lib/auth/crypto";
@@ -45,11 +46,11 @@ export function getSessionCookieName(): string {
 }
 
 function sessionRedisKey(sessionId: string): string {
-  return `session:${sessionId}`;
+  return deploymentRedisKey(`session:${sessionId}`);
 }
 
 function userSessionsIndexKey(sub: string): string {
-  return `user-sessions:${sub}`;
+  return deploymentRedisKey(`user-sessions:${sub}`);
 }
 
 export async function createSession(params: {

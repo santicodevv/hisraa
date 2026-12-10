@@ -27,6 +27,7 @@ public static class PermissionCatalog
 
     // Permisos institucionales (por colegio)
     public const string InstitutionContextRead = "institution.context.read";
+    public const string InstitutionSettingsManage = "institution.settings.manage";
     public const string InstitutionMembersRead = "institution.members.read";
     public const string InstitutionMembersManage = "institution.members.manage";
     public const string InstitutionRolesRead = "institution.roles.read";
@@ -44,6 +45,8 @@ public static class PermissionCatalog
     public const string InstitutionAttendanceRecord = "institution.attendance.record";
     public const string InstitutionGradingRead = "institution.grading.read";
     public const string InstitutionGradingRecord = "institution.grading.record";
+    public const string InstitutionGradingPublish = "institution.grading.publish";
+    public const string InstitutionReportCardsReview = "institution.report-cards.review";
     public const string InstitutionGradingApprove = "institution.grading.approve";
     public const string InstitutionReportCardsRead = "institution.report-cards.read";
     public const string InstitutionReportCardsPublish = "institution.report-cards.publish";
@@ -72,6 +75,7 @@ public static class PermissionCatalog
         new(PlatformAuditRead, "Consultar auditoría global", "Permite consultar eventos de auditoría de plataforma.", PermissionScope.Platform, "Audit"),
 
         new(InstitutionContextRead, "Consultar contexto institucional", "Permite consultar la identidad y configuración básica del colegio activo.", PermissionScope.Institution, "Tenants"),
+        new(InstitutionSettingsManage, "Editar datos del colegio", "Permite editar los datos institucionales del colegio desde el portal.", PermissionScope.Institution, "Tenants"),
         new(InstitutionMembersRead, "Consultar miembros del colegio", "Permite listar miembros y roles dentro del colegio.", PermissionScope.Institution, "Authorization"),
         new(InstitutionMembersManage, "Administrar miembros del colegio", "Permite invitar, asignar roles y revocar membresías dentro del colegio.", PermissionScope.Institution, "Authorization"),
         new(InstitutionRolesRead, "Consultar roles del colegio", "Permite consultar los roles predefinidos y personalizados del colegio.", PermissionScope.Institution, "Authorization"),
@@ -90,6 +94,8 @@ public static class PermissionCatalog
         new(InstitutionAttendanceRecord, "Registrar asistencia", "Permite registrar presencia, ausencia, tardanza y justificaciones.", PermissionScope.Institution, "Attendance"),
         new(InstitutionGradingRead, "Consultar calificaciones", "Permite consultar evaluaciones y calificaciones.", PermissionScope.Institution, "Grading"),
         new(InstitutionGradingRecord, "Registrar calificaciones", "Permite al docente registrar calificaciones en sus secciones asignadas.", PermissionScope.Institution, "Grading"),
+        new(InstitutionGradingPublish, "Publicar notas propias", "Permite publicar períodos de las materias de la carga docente propia.", PermissionScope.Institution, "Grading"),
+        new(InstitutionReportCardsReview, "Revisar la final de tutoría", "Permite al tutor designado revisar y aprobar la final de su sección cuando las cuatro publicaciones están completas.", PermissionScope.Institution, "ReportCards"),
         new(InstitutionGradingApprove, "Aprobar y cerrar calificaciones", "Permite a coordinación/dirección revisar y aprobar cierres de evaluación.", PermissionScope.Institution, "Grading"),
         new(InstitutionReportCardsRead, "Consultar boletines", "Permite consultar boletines publicados.", PermissionScope.Institution, "ReportCards"),
         new(InstitutionReportCardsPublish, "Publicar boletines", "Permite emitir versiones históricas inmutables de boletines.", PermissionScope.Institution, "ReportCards"),
@@ -217,6 +223,7 @@ public static class SystemRoleCatalog
                     PermissionCatalog.InstitutionAttendanceRead,
                     PermissionCatalog.InstitutionAttendanceRecord,
                     PermissionCatalog.InstitutionGradingRead,
+                    PermissionCatalog.InstitutionGradingPublish,
                     PermissionCatalog.InstitutionGradingRecord
                 ]),
             [Guardian] = (

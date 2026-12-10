@@ -1,0 +1,63 @@
+# Ejecutar desde la raíz con --project-name y --env-file explícitos.
+# PostgreSQL, Redis TLS y S3 son recursos externos independientes por entorno.
+services:
+  api:
+    image: ${API_IMAGE:?Definir imagen API inmutable}
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      Deployment__Environment: ${Deployment__Environment:?Definir Deployment__Environment}
+      Deployment__ResourcePrefix: ${Deployment__ResourcePrefix:?Definir Deployment__ResourcePrefix}
+      Deployment__BaseDomain: ${Deployment__BaseDomain:?Definir Deployment__BaseDomain}
+      Tenancy__BaseDomain: ${Tenancy__BaseDomain:?Definir Tenancy__BaseDomain}
+      Tenancy__PlatformSubdomain: ${Tenancy__PlatformSubdomain:?Definir Tenancy__PlatformSubdomain}
+      ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:?Definir ConnectionStrings__DefaultConnection}
+      Authentication__Tokens__Issuer: ${Authentication__Tokens__Issuer:?Definir Authentication__Tokens__Issuer}
+      Authentication__Tokens__Audience: ${Authentication__Tokens__Audience:?Definir Authentication__Tokens__Audience}
+      Authentication__Tokens__SigningKey: ${Authentication__Tokens__SigningKey:?Definir Authentication__Tokens__SigningKey}
+      Authentication__Tokens__EnforceMfaForPrivilegedRoles: ${Authentication__Tokens__EnforceMfaForPrivilegedRoles:?Definir Authentication__Tokens__EnforceMfaForPrivilegedRoles}
+      Database__AutoMigrateOnStartup: ${Database__AutoMigrateOnStartup:?Definir Database__AutoMigrateOnStartup}
+      Database__SeedDevelopmentData: ${Database__SeedDevelopmentData:?Definir Database__SeedDevelopmentData}
+      Database__EnableOutboxWorker: ${Database__EnableOutboxWorker:?Definir Database__EnableOutboxWorker}
+      Invitations__Provider: ${Invitations__Provider:?Definir Invitations__Provider}
+      Invitations__SigningKey: ${Invitations__SigningKey:?Definir Invitations__SigningKey}
+      Invitations__BaseDomain: ${Invitations__BaseDomain:?Definir Invitations__BaseDomain}
+      Invitations__Scheme: ${Invitations__Scheme:?Definir Invitations__Scheme}
+      Invitations__FromAddress: ${Invitations__FromAddress:?Definir Invitations__FromAddress}
+      Invitations__ResendApiKey: ${Invitations__ResendApiKey:?Definir Invitations__ResendApiKey}
+      Invitations__RestrictRecipients: ${Invitations__RestrictRecipients:?Definir Invitations__RestrictRecipients}
+      FileStorage__ServiceUrl: ${FileStorage__ServiceUrl:?Definir FileStorage__ServiceUrl}
+      FileStorage__BucketName: ${FileStorage__BucketName:?Definir FileStorage__BucketName}
+      FileStorage__AccessKey: ${FileStorage__AccessKey:?Definir FileStorage__AccessKey}
+      FileStorage__SecretKey: ${FileStorage__SecretKey:?Definir FileStorage__SecretKey}
+      FileStorage__Region: ${FileStorage__Region:?Definir FileStorage__Region}
+      FileStorage__ForcePathStyle: ${FileStorage__ForcePathStyle:?Definir FileStorage__ForcePathStyle}
+      Invitations__AllowedRecipients__0: ${Invitations__AllowedRecipients__0:-}
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:?Definir ASPNETCORE_ENVIRONMENT}
+    restart: unless-stopped
+    networks:
+      application:
+        aliases:
+          - ${DEPLOYMENT_RESOURCE_PREFIX:?Definir prefijo}-api
+    # Sin puertos publicados: API accesible solo desde la red del entorno.
+  web:
+    image: ${WEB_IMAGE:?Definir imagen WEB inmutable}
+    environment:
+      NODE_ENV: production
+      DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:?Definir entorno}
+      DEPLOYMENT_RESOURCE_PREFIX: ${DEPLOYMENT_RESOURCE_PREFIX:?Definir prefijo}
+      DEPLOYMENT_REDIS_HOST: ${DEPLOYMENT_REDIS_HOST:?Definir host Redis real}
+      APP_BASE_DOMAIN: ${APP_BASE_DOMAIN:?Definir dominio}
+      PLATFORM_SUBDOMAIN: ${PLATFORM_SUBDOMAIN:-admin}
+      API_BASE_URL: ${API_BASE_URL:?Definir API privada}
+      REDIS_URL: ${REDIS_URL:?Definir Redis TLS}
+      SESSION_ENCRYPTION_KEY: ${SESSION_ENCRYPTION_KEY:?Definir clave de sesiones}
+      SESSION_COOKIE_SECURE: "true"
+    ports:
+      - "127.0.0.1:${WEB_BIND_PORT:?Definir puerto}:3000"
+    depends_on:
+      - api
+    restart: unless-stopped
+    networks:
+      - application
+networks:
+  application: {}

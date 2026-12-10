@@ -62,6 +62,10 @@ Forma: radio 10 en controles, 16 en tarjetas, 20 en paneles grandes; escala de e
 
 El sidebar muestra el grupo activo desplegado y los demás plegados. Verificar cada ruta contra `apps/web/src/app/school` y `features/school/navigation` antes de crear una nueva.
 
+Actualización autorizada el 1 de diciembre de 2026 (KNO-104): Asistencia utiliza tarjetas de cursos asignados por materia en `/attendance` y un pase de lista propio en `/attendance/{teacherAssignmentId}`. Conserva los tokens y la tipografía del diseño, con observaciones desplegables y sin el acumulado diario institucional de la pantalla anterior. La asistencia es independiente por docente, materia y día; consultar [su modelo y conservación de históricos](../architecture/attendance-by-subject.md). La entrada antigua `/evaluations` redirige a `/attendance`.
+
+Actualización autorizada por el propietario el 3 de diciembre de 2026: Calificaciones separa las materias propias del docente, la captura de P1–P4 y su publicación explícita. Boletas incorpora las secciones del docente tutor, avance sin notas ajenas antes de completar los cuatro períodos y revisión/aprobación/publicación final como pasos separados. La designación del tutor se realiza desde Grados y secciones mediante un panel lateral; no habilita un editor general de roles. Esta evolución conserva tokens, tipografía, primitivas, búsqueda, paginación y movimiento reducido del portal. Consultar [ADR-0009](../decisions/0009-private-grading-and-section-tutor.md) y [privacidad y cierre final](../architecture/private-grading-and-final-review.md).
+
 ## 4. Secciones del Figma y su alcance
 
 | Sección de Figma | Contenido | Alcance |
@@ -117,3 +121,26 @@ Definidos en `.codex/agents/`: `figma-to-code` (implementa pantallas), `design-r
 - Estados vacío, carga, error y sin permiso resueltos.
 - En `apps/web` pasan `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build`.
 - Sin datos ficticios, sin tokens ni `TenantId` en el navegador, sin funciones fuera de alcance.
+
+## 9. Calificaciones: cuaderno docente (03/12/2026)
+
+Por solicitud expresa del propietario, Calificaciones sustituye la composición de captura en tabla por un cuaderno de trabajo. Se conservan los tokens, IBM Plex Sans y las reglas de privacidad y publicación del flujo vigente.
+
+- La entrada presenta cada materia con su sección, año escolar y recorrido P1–P4. El progreso representa períodos publicados; no estima notas registradas ni alumnos a partir de datos ausentes.
+- La captura combina un directorio de estudiantes con búsqueda y paginación y un editor individual. El nombre, código y período permanecen visibles al introducir una nota. La navegación anterior/siguiente conserva los borradores.
+- El resumen de los cuatro períodos muestra valores guardados, separado del borrador actual. La final procede del servidor y puede estar pendiente; nunca se calcula en el navegador.
+- Guardar abarca todos los borradores, incluidos alumnos de otras páginas o fuera del filtro. Publicar y corregir mantienen confirmaciones independientes y las autorizaciones del servidor.
+- En móvil, el directorio tiene altura acotada sobre el editor para evitar recorrer diez estudiantes antes de alcanzar la captura. El movimiento de selección es breve y respeta movimiento reducido.
+
+Esta decisión cambia la presentación de Calificaciones; la revisión final del tutor conserva su flujo documentado en `docs/architecture/private-grading-and-final-review.md`.
+
+## 10. Configuración: organización y explicaciones (08/12/2026)
+
+Por solicitud del propietario, Configuración separa las opciones administrables de la información de consulta, conservando la identidad visual del portal y las autorizaciones existentes.
+
+- La navegación identifica las entradas como «Configuración» y «Reglas de calificación», sin cambiar sus rutas.
+- Configuración usa un espacio de trabajo con navegación de categorías y una sola superficie de contenido visible. En escritorio la navegación está a la izquierda y en móvil aparece arriba. Colegio, acceso personal y herramientas se consultan por separado, sin una pila de paneles. Las reglas y los usuarios conservan sus accesos según los permisos de la cuenta.
+- Se explica que los datos institucionales y la habilitación de funciones se gestionan desde la administración de KNOROOMS. No se muestran controles ficticios de edición.
+- El editor de permisos ya existente conserva su autorización y se presenta únicamente al abrir su categoría avanzada. La ayuda explica que un cambio afecta a todas las personas con ese rol. El servidor no consulta el catálogo de permisos en las otras categorías.
+- Las reglas de calificación distinguen la versión vigente del historial y explican el mínimo aprobatorio y el cálculo compatible. La versión vigente procede del servidor; una configuración histórica incompatible no se presenta como un promedio de cuatro períodos.
+- Crear reglas sigue siendo una acción explícita. Esta reorganización no cambia notas, políticas existentes, usuarios, roles, publicación ni promoción escolar.

@@ -10,8 +10,10 @@ namespace Knorooms.IntegrationTests.Api;
 
 public sealed class InvitationSmtpTests
 {
-    [Fact]
-    public async Task Sender_DeliversToLocalSmtpWithoutExternalEmail()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Sender_DeliversToLocalSmtpWithoutExternalEmail(bool passwordReset)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -32,7 +34,13 @@ public sealed class InvitationSmtpTests
         await using var scope = provider.CreateAsyncScope();
         var sender = scope.ServiceProvider.GetRequiredService<IInvitationEmailSender>();
         Assert.True(sender.IsConfigured);
-        await sender.SendAsync("director@example.test", "http://colegio.localhost:3000/accept-invitation#test", timeout.Token);
+        var route = passwordReset ? "reset-password" : "accept-invitation";
+        var url = $"http://colegio.localhost:3000/{route}#test";
+        if (passwordReset)
+            await scope.ServiceProvider.GetRequiredService<IPasswordResetEmailSender>()
+                .SendPasswordResetAsync("director@example.test", url, timeout.Token);
+        else
+            await sender.SendAsync("director@example.test", url, timeout.Token);
         var mail = await received;
         Assert.Contains("RCPT TO:<director@example.test>", mail, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Subject:", mail);
@@ -40,7 +48,8 @@ public sealed class InvitationSmtpTests
         body = body.TrimEnd('.').Trim();
         if (mail.Contains("Content-Transfer-Encoding: base64", StringComparison.OrdinalIgnoreCase))
             body = Encoding.UTF8.GetString(Convert.FromBase64String(body));
-        Assert.Contains("accept-invitation", body);
+        Assert.Contains(route, body);
+        Assert.Contains(passwordReset ? "30 minutos" : "48 horas", body);
     }
 
     private static async Task<string> ReceiveAsync(TcpListener listener, CancellationToken cancellationToken)
