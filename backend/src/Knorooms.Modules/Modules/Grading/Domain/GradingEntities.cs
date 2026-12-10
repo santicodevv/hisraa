@@ -71,6 +71,8 @@ public sealed class EvaluationPolicyVersion : TenantScopedEntity
 /// </summary>
 public sealed class GradeEntry : TenantScopedEntity
 {
+    public Guid? TeacherAssignmentId { get; private set; }
+
     public Guid EnrollmentId { get; private set; }
 
     public Guid SubjectId { get; private set; }
@@ -100,7 +102,8 @@ public sealed class GradeEntry : TenantScopedEntity
         Guid evaluationPolicyVersionId,
         string periodCode,
         decimal numericScore,
-        Guid recordedByMembershipId)
+        Guid recordedByMembershipId,
+        Guid? teacherAssignmentId = null)
     {
         if (tenantId == Guid.Empty || enrollmentId == Guid.Empty || subjectId == Guid.Empty ||
             evaluationPolicyVersionId == Guid.Empty || recordedByMembershipId == Guid.Empty)
@@ -113,7 +116,7 @@ public sealed class GradeEntry : TenantScopedEntity
             return Result.Failure<GradeEntry>(Error.Validation("GradeEntry.InvalidPeriod", "El código de período (p. ej. P1) es obligatorio."));
         }
 
-        if (numericScore is < 0 or > 100)
+        if (numericScore is < 0 or > 100 || decimal.Round(numericScore, 2) != numericScore)
         {
             return Result.Failure<GradeEntry>(Error.Validation("GradeEntry.InvalidScore", "La calificación debe estar en el rango [0, 100]."));
         }
@@ -128,7 +131,8 @@ public sealed class GradeEntry : TenantScopedEntity
             PeriodCode = periodCode.Trim().ToUpperInvariant(),
             NumericScore = numericScore,
             Status = GradeWorkflowStatus.Draft,
-            RecordedByMembershipId = recordedByMembershipId
+            RecordedByMembershipId = recordedByMembershipId,
+            TeacherAssignmentId = teacherAssignmentId
         });
     }
 
@@ -152,6 +156,11 @@ public sealed class GradeEntry : TenantScopedEntity
         Guid recordedByMembershipId,
         string? correctionReason = null)
     {
+        if (recordedByMembershipId != RecordedByMembershipId)
+            return Result.Failure(Error.Forbidden("GradeEntry.OwnerMismatch", "No puedes apropiarte de calificaciones registradas por otro docente."));
+        if (Status == GradeWorkflowStatus.Published)
+            return Result.Failure(Error.Conflict("GradeEntry.AlreadyPublished", "Reabre explícitamente el período con un motivo antes de corregirlo."));
+
         if (recordedByMembershipId == Guid.Empty)
         {
             return Result.Failure(Error.Validation(
@@ -159,7 +168,7 @@ public sealed class GradeEntry : TenantScopedEntity
                 "Se requiere la membresía institucional que registra o corrige la calificación."));
         }
 
-        if (numericScore is < 0 or > 100)
+        if (numericScore is < 0 or > 100 || decimal.Round(numericScore, 2) != numericScore)
         {
             return Result.Failure(Error.Validation(
                 "GradeEntry.InvalidScore",
@@ -179,7 +188,6 @@ public sealed class GradeEntry : TenantScopedEntity
         }
 
         NumericScore = numericScore;
-        RecordedByMembershipId = recordedByMembershipId;
         if (!string.IsNullOrWhiteSpace(correctionReason))
         {
             CorrectionReason = correctionReason.Trim();
@@ -193,6 +201,22 @@ public sealed class GradeEntry : TenantScopedEntity
 
         MarkUpdated();
         return Result.Success();
+    }
+
+    public Result BindDraftPolicy(Guid policyId)
+    {
+        if (policyId == Guid.Empty) return Result.Failure(Error.Validation("GradeEntry.InvalidPolicy", "Selecciona una política válida."));
+        if (Status == GradeWorkflowStatus.Published) return Result.Failure(Error.Conflict("GradeEntry.AlreadyPublished", "Reabre el período antes de cambiar su política."));
+        EvaluationPolicyVersionId = policyId;
+        return Result.Success();
+    }
+
+    public void ReopenForCorrection(string reason)
+    {
+        Status = GradeWorkflowStatus.Draft;
+        ApprovedByMembershipId = null;
+        CorrectionReason = reason.Trim();
+        MarkUpdated();
     }
 
     public Result Submit()

@@ -9,6 +9,8 @@ namespace Knorooms.Modules.Modules.ReportCards.Domain;
 /// </summary>
 public sealed class ReportCardSnapshot : TenantScopedEntity
 {
+    public Guid? FinalReviewId { get; private set; }
+
     public Guid EnrollmentId { get; private set; }
 
     public Guid EvaluationPolicyVersionId { get; private set; }
@@ -37,7 +39,8 @@ public sealed class ReportCardSnapshot : TenantScopedEntity
         Guid evaluationPolicyVersionId,
         string periodCode,
         string immutablePayloadJson,
-        Guid publishedByMembershipId)
+        Guid publishedByMembershipId,
+        Guid? finalReviewId = null)
     {
         if (tenantId == Guid.Empty || enrollmentId == Guid.Empty ||
             evaluationPolicyVersionId == Guid.Empty || publishedByMembershipId == Guid.Empty)
@@ -56,6 +59,7 @@ public sealed class ReportCardSnapshot : TenantScopedEntity
             Id = Guid.CreateVersion7(),
             TenantId = tenantId,
             EnrollmentId = enrollmentId,
+            FinalReviewId = finalReviewId,
             EvaluationPolicyVersionId = evaluationPolicyVersionId,
             PeriodCode = periodCode.Trim().ToUpperInvariant(),
             VersionNumber = 1,
@@ -69,7 +73,9 @@ public sealed class ReportCardSnapshot : TenantScopedEntity
     public Result<ReportCardSnapshot> CreateCorrectedVersion(
         string correctedPayloadJson,
         Guid authorizedByMembershipId,
-        string correctionReason)
+        string correctionReason,
+        Guid? finalReviewId = null,
+        Guid? evaluationPolicyVersionId = null)
     {
         if (authorizedByMembershipId == Guid.Empty)
         {
@@ -89,7 +95,8 @@ public sealed class ReportCardSnapshot : TenantScopedEntity
             Id = Guid.CreateVersion7(),
             TenantId = TenantId,
             EnrollmentId = EnrollmentId,
-            EvaluationPolicyVersionId = EvaluationPolicyVersionId,
+            FinalReviewId = finalReviewId,
+            EvaluationPolicyVersionId = evaluationPolicyVersionId ?? EvaluationPolicyVersionId,
             PeriodCode = PeriodCode,
             VersionNumber = VersionNumber + 1,
             ImmutablePayloadJson = correctedPayloadJson,

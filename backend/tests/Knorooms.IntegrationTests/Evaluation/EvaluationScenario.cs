@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Knorooms.Api.Contracts;
 using Knorooms.IntegrationTests.Infrastructure;
 using Knorooms.Modules.Modules.Academic.Contracts;
+using Knorooms.Modules.Modules.Authorization.Contracts;
 using Knorooms.Modules.Modules.Enrollments.Contracts;
 using Knorooms.Modules.Modules.Grading.Contracts;
 using Knorooms.Modules.Modules.Platform.Contracts;
@@ -53,18 +54,50 @@ internal sealed class EvaluationScenario(PostgresIntegrationDatabaseFixture fixt
         return new School(institution.Id, director, year.Id, section.Id, subject.Id, enrollment.Id);
     }
 
+    public IServiceProvider Services => factory.Services;
+
     public HttpClient CreateClient() => factory.CreateClient();
 
+    public async Task<TeacherAssignmentDto> AssignTeacherAsync(
+        HttpClient client, School school, Actor? teacher = null, Guid? subjectId = null)
+    {
+        teacher ??= school.Director;
+        if (teacher != school.Director)
+        {
+            using var me = await SendAsync(client, teacher with { Host = "localhost:3000" }, HttpMethod.Get, "/api/me");
+            Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+            var slug = school.Director.Subject["director-".Length..];
+            var admin = new Actor($"admin-{slug}", $"admin@{slug}.edu.do", "admin.localhost:3000", "PlatformAdmin");
+            using var membership = await SendAsync(client, admin, HttpMethod.Post,
+                $"/api/platform/institutions/{school.TenantId}/administrators",
+                new AssignInstitutionAdministratorRequest(teacher.Email));
+            Assert.Equal(HttpStatusCode.Created, membership.StatusCode);
+        }
+
+        using var response = await SendAsync(client, school.Director, HttpMethod.Get, "/api/tenant/members");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var members = (await response.Content.ReadFromJsonAsync<List<MemberDto>>())!;
+        var membershipId = members.Single(m => m.Email == teacher.Email).MembershipId;
+        await TeacherAssignmentTestData.AddTeacherRoleAsync(factory.Services, school.TenantId, membershipId);
+        return await PostAsync<TeacherAssignmentDto>(client, school.Director, "/api/tenant/academic/teacher-assignments",
+            new AssignTeacherRequest(school.SectionId, subjectId ?? school.SubjectId, membershipId, 4));
+    }
+
     public static CreateEvaluationPolicyRequest Policy(School school) =>
-        new(school.YearId, "SECUNDARIA", 1, "Política de pruebas", 70m, ["P1", "P2"], "Evaluación por períodos parciales", true);
+        new(school.YearId, "SCHOOL-CONSOLIDATED", 1, "Política de pruebas", 70m, ["P1", "P2", "P3", "P4"], "Notas consolidadas de prueba", false, "FourPeriodArithmeticMean");
 
     public static Task<EvaluationPolicyVersionDto> CreatePolicyAsync(HttpClient client, School school) =>
         PostAsync<EvaluationPolicyVersionDto>(client, school.Director, "/api/tenant/grading/policies", Policy(school));
 
-    public static Task<GradesBatchRecordResultDto> RecordGradeAsync(HttpClient client, School school, Guid policyId) =>
-        PostAsync<GradesBatchRecordResultDto>(client, school.Director, "/api/tenant/grading/entries/batch",
+    public async Task<GradesBatchRecordResultDto> RecordGradeAsync(HttpClient client, School school, Guid policyId)
+    {
+        using var coursesResponse = await SendAsync(client, school.Director, HttpMethod.Get, "/api/tenant/grading/courses");
+        var courses = (await coursesResponse.Content.ReadFromJsonAsync<List<GradingCourseDto>>())!;
+        if (!courses.Any(x => x.SectionId == school.SectionId && x.SubjectId == school.SubjectId)) await AssignTeacherAsync(client, school);
+        return await PostAsync<GradesBatchRecordResultDto>(client, school.Director, "/api/tenant/grading/entries/batch",
             new RecordSectionGradesBatchRequest(school.SectionId, school.SubjectId, policyId, "P1",
                 [new StudentGradeItemRequest(school.EnrollmentId, 86m)]), HttpStatusCode.OK);
+    }
 
     public static async Task<T> PostAsync<T>(HttpClient client, Actor actor, string path, object body,
         HttpStatusCode status = HttpStatusCode.Created)

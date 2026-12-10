@@ -21,6 +21,7 @@ public sealed class GradingController(IGradingService gradingService) : Controll
         [FromQuery] Guid? sectionId,
         [FromQuery] Guid? subjectId,
         [FromQuery] string? periodCode,
+        [FromQuery] Guid? teacherAssignmentId,
         CancellationToken cancellationToken)
     {
         var overview = await gradingService.GetGradingWorkspaceOverviewAsync(
@@ -28,13 +29,14 @@ public sealed class GradingController(IGradingService gradingService) : Controll
             sectionId,
             subjectId,
             periodCode,
+            teacherAssignmentId,
             cancellationToken);
 
-        return Ok(overview);
+        return overview.IsSuccess ? Ok(overview.Value) : this.ToProblemResult(overview.Error);
     }
 
     [HttpPost("policies")]
-    [Authorize(Policy = PermissionCatalog.InstitutionGradingApprove)]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
     [ProducesResponseType<EvaluationPolicyVersionDto>(StatusCodes.Status201Created)]
     public async Task<IActionResult> CreatePolicy(
         [FromBody] CreateEvaluationPolicyRequest request,
@@ -56,7 +58,7 @@ public sealed class GradingController(IGradingService gradingService) : Controll
                 request.MinPassingScore,
                 request.EnabledPeriods ?? ["P1", "P2", "P3", "P4"],
                 request.Notes,
-                request.IsValidatedWithPilotSchool),
+                request.IsValidatedWithPilotSchool, request.FinalCalculation),
             cancellationToken);
 
         return result.IsSuccess
@@ -86,7 +88,7 @@ public sealed class GradingController(IGradingService gradingService) : Controll
                 request.PeriodCode,
                 request.Grades
                     .Select(g => new StudentGradeInput(g.EnrollmentId, g.NumericScore, g.CorrectionReason))
-                    .ToList()),
+                    .ToList(), request.TeacherAssignmentId),
             cancellationToken);
 
         return result.IsSuccess
@@ -105,5 +107,35 @@ public sealed class GradingController(IGradingService gradingService) : Controll
         return result.IsSuccess
             ? Ok(result.Value)
             : this.ToProblemResult(result.Error);
+    }
+
+    [HttpGet("courses")]
+    [Authorize(Policy = PermissionCatalog.InstitutionGradingRead)]
+    public async Task<IActionResult> GetCourses(CancellationToken cancellationToken)
+    {
+        var result = await gradingService.ListMyCoursesAsync(cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPost("courses/{assignmentId:guid}/periods/{periodCode}/publish")]
+    [Authorize(Policy = PermissionCatalog.InstitutionGradingPublish)]
+    public async Task<IActionResult> PublishPeriod(Guid assignmentId, string periodCode, PublishGradePeriodRequest request,
+        [FromServices] IValidator<PublishGradePeriodRequest> validator, CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid) return this.ToValidationProblem(validation);
+        var result = await gradingService.PublishPeriodAsync(assignmentId, periodCode, request.EvaluationPolicyVersionId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPost("courses/{assignmentId:guid}/periods/{periodCode}/reopen")]
+    [Authorize(Policy = PermissionCatalog.InstitutionGradingPublish)]
+    public async Task<IActionResult> ReopenPeriod(Guid assignmentId, string periodCode, ReopenGradePeriodRequest request,
+        [FromServices] IValidator<ReopenGradePeriodRequest> validator, CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid) return this.ToValidationProblem(validation);
+        var result = await gradingService.ReopenPeriodAsync(assignmentId, periodCode, request.Reason, cancellationToken);
+        return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
     }
 }

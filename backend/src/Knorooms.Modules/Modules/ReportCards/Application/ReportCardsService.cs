@@ -1,583 +1,266 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Knorooms.Modules.Common.Persistence;
-using Knorooms.Modules.Modules.Attendance.Domain;
 using Knorooms.Modules.Modules.Audit.Domain;
 using Knorooms.Modules.Modules.Authorization.Domain;
+using Knorooms.Modules.Modules.Authorization.Contracts;
+using Knorooms.Modules.Modules.Entitlements.Contracts;
 using Knorooms.Modules.Modules.Enrollments.Domain;
+using Knorooms.Modules.Modules.Grading.Contracts;
 using Knorooms.Modules.Modules.ReportCards.Contracts;
 using Knorooms.Modules.Modules.ReportCards.Domain;
+using Knorooms.SharedKernel.Authorization;
 using Knorooms.SharedKernel.Results;
 using Knorooms.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace Knorooms.Modules.Modules.ReportCards.Application;
 
-internal sealed class ReportCardsService(
-    ApplicationDbContext dbContext,
-    ITenantContextAccessor tenantContextAccessor) : IReportCardsService
+internal sealed partial class ReportCardsService(ApplicationDbContext dbContext, ITenantContextAccessor tenantContextAccessor, ITenantAuthorizationService authorization, IEntitlementService entitlements) : IReportCardsService
 {
-    public async Task<ReportCardsOverviewDto> GetReportCardsOverviewAsync(
-        Guid? academicYearId = null,
-        Guid? sectionId = null,
-        string? periodCode = null,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<TutoredSectionDto>>> ListTutoredSectionsAsync(CancellationToken cancellationToken = default)
     {
-        var normalizedPeriod = string.IsNullOrWhiteSpace(periodCode)
-            ? "P1"
-            : periodCode.Trim().ToUpperInvariant();
-
-        var academicYears = await dbContext.AcademicYears
-            .AsNoTracking()
-            .OrderBy(x => x.IsClosed)
-            .ThenByDescending(x => x.StartDate)
-            .ToListAsync(cancellationToken);
-
-        var resolvedYear = academicYearId.HasValue
-            ? academicYears.FirstOrDefault(x => x.Id == academicYearId.Value)
-            : academicYears.FirstOrDefault(x => !x.IsClosed) ?? academicYears.FirstOrDefault();
-
-        if (resolvedYear is null)
+        var memberId = await ResolveTeacherAsync(cancellationToken);
+        if (memberId is null) return Result.Success<IReadOnlyList<TutoredSectionDto>>([]);
+        var sections = await dbContext.SectionTutorAssignments.AsNoTracking().Where(x => x.TutorMembershipId == memberId).Select(x => x.SectionId).ToArrayAsync(cancellationToken);
+        var result = new List<TutoredSectionDto>();
+        foreach (var id in sections)
         {
-            return new ReportCardsOverviewDto(
-                SelectedAcademicYearId: null,
-                SelectedAcademicYearName: null,
-                SelectedSectionId: null,
-                SelectedSectionLabel: null,
-                SelectedPeriodCode: normalizedPeriod,
-                ActiveEvaluationPolicyVersionId: null,
-                ActiveEvaluationPolicyName: null,
-                StudentReadiness: [],
-                Snapshots: []);
+            var view = await BuildReviewAsync(id, memberId.Value, cancellationToken);
+            if (view.IsFailure) continue;
+            var workspace = view.Value;
+            result.Add(new(id, workspace.AcademicYearId, workspace.AcademicYearName, workspace.SectionLabel, workspace.CanReview,
+                workspace.PendingPublications.Count, workspace.BlockedReason, workspace.PendingPublications));
         }
-
-        var activePolicy = await dbContext.EvaluationPolicyVersions
-            .AsNoTracking()
-            .Where(x => x.AcademicYearId == resolvedYear.Id)
-            .OrderByDescending(x => x.VersionNumber)
-            .ThenByDescending(x => x.CreatedAtUtc)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var gradeLevels = await dbContext.GradeLevels
-            .AsNoTracking()
-            .OrderBy(x => x.OfficialGradeNumber)
-            .ToDictionaryAsync(x => x.Id, cancellationToken);
-
-        var sections = await dbContext.SchoolSections
-            .AsNoTracking()
-            .Where(x => x.AcademicYearId == resolvedYear.Id)
-            .OrderBy(x => x.Code)
-            .ToListAsync(cancellationToken);
-
-        var resolvedSection = sectionId.HasValue
-            ? sections.FirstOrDefault(x => x.Id == sectionId.Value)
-            : sections.FirstOrDefault();
-
-        if (resolvedSection is null)
-        {
-            return new ReportCardsOverviewDto(
-                SelectedAcademicYearId: resolvedYear.Id,
-                SelectedAcademicYearName: resolvedYear.Name,
-                SelectedSectionId: null,
-                SelectedSectionLabel: null,
-                SelectedPeriodCode: normalizedPeriod,
-                ActiveEvaluationPolicyVersionId: activePolicy?.Id,
-                ActiveEvaluationPolicyName: activePolicy is not null
-                    ? $"{activePolicy.Name} ({activePolicy.PolicyCode} v{activePolicy.VersionNumber})"
-                    : null,
-                StudentReadiness: [],
-                Snapshots: []);
-        }
-
-        var gradeName = gradeLevels.GetValueOrDefault(resolvedSection.GradeLevelId)?.DisplayName ?? "Grado";
-        var sectionLabel = $"{gradeName} - Sección {resolvedSection.Code}";
-
-        var totalGradeSubjectsCount = await dbContext.Subjects
-            .AsNoTracking()
-            .CountAsync(cancellationToken);
-
-        var enrollments = await dbContext.StudentEnrollments
-            .AsNoTracking()
-            .Where(x => x.SectionId == resolvedSection.Id && x.Status == EnrollmentStatus.Active)
-            .ToListAsync(cancellationToken);
-
-        var enrollmentIds = enrollments.Select(x => x.Id).ToList();
-        var studentIds = enrollments.Select(x => x.StudentId).Distinct().ToList();
-
-        var studentsById = await dbContext.Students
-            .AsNoTracking()
-            .Where(x => studentIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, cancellationToken);
-
-        var periodGradeEntries = await dbContext.GradeEntries
-            .AsNoTracking()
-            .Where(x => enrollmentIds.Contains(x.EnrollmentId) && x.PeriodCode == normalizedPeriod)
-            .ToListAsync(cancellationToken);
-
-        var snapshots = await dbContext.ReportCardSnapshots
-            .AsNoTracking()
-            .Where(x => enrollmentIds.Contains(x.EnrollmentId) && x.PeriodCode == normalizedPeriod)
-            .OrderByDescending(x => x.VersionNumber)
-            .ThenByDescending(x => x.PublishedAtUtc)
-            .ToListAsync(cancellationToken);
-
-        var policyIds = snapshots.Select(x => x.EvaluationPolicyVersionId).Distinct().ToList();
-        var policiesById = await dbContext.EvaluationPolicyVersions
-            .AsNoTracking()
-            .Where(x => policyIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, cancellationToken);
-
-        var publisherMembershipIds = snapshots.Select(x => x.PublishedByMembershipId).Distinct().ToList();
-        var publisherNamesByMembershipId = new Dictionary<Guid, string>();
-        if (publisherMembershipIds.Count > 0)
-        {
-            var memberships = await dbContext.TenantMemberships
-                .AsNoTracking()
-                .Where(x => publisherMembershipIds.Contains(x.Id))
-                .ToListAsync(cancellationToken);
-
-            var userIds = memberships.Select(x => x.UserId).Distinct().ToList();
-            var usersById = await dbContext.Users
-                .AsNoTracking()
-                .Where(x => userIds.Contains(x.Id))
-                .ToDictionaryAsync(x => x.Id, cancellationToken);
-
-            foreach (var membership in memberships)
-            {
-                if (usersById.TryGetValue(membership.UserId, out var user))
-                {
-                    publisherNamesByMembershipId[membership.Id] = user.DisplayName;
-                }
-            }
-        }
-
-        var entriesByEnrollment = periodGradeEntries
-            .GroupBy(x => x.EnrollmentId)
-            .ToDictionary(g => g.Key, g => g.ToList());
-
-        var snapshotsByEnrollment = snapshots
-            .GroupBy(x => x.EnrollmentId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(s => s.VersionNumber).ToList());
-
-        var readinessList = enrollments
-            .Select(enrollment =>
-            {
-                var student = studentsById.GetValueOrDefault(enrollment.StudentId);
-                var fullName = student is not null
-                    ? $"{student.FirstName} {student.LastName}".Trim()
-                    : "Estudiante";
-
-                var studentGrades = entriesByEnrollment.GetValueOrDefault(enrollment.Id) ?? [];
-                var studentSnapshots = snapshotsByEnrollment.GetValueOrDefault(enrollment.Id) ?? [];
-                var latestSnapshot = studentSnapshots.FirstOrDefault();
-
-                decimal? avgScore = studentGrades.Count > 0
-                    ? Math.Round(studentGrades.Average(x => x.NumericScore), 2)
-                    : null;
-
-                return new StudentReportCardReadinessDto(
-                    enrollment.Id,
-                    enrollment.StudentId,
-                    student?.StudentCode ?? "N/D",
-                    fullName,
-                    student?.SigerdExternalId,
-                    studentGrades.Count,
-                    totalGradeSubjectsCount,
-                    avgScore,
-                    latestSnapshot?.VersionNumber ?? 0,
-                    latestSnapshot?.Id,
-                    latestSnapshot?.PublishedAtUtc);
-            })
-            .OrderBy(x => x.StudentFullName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        var enrollmentsById = enrollments.ToDictionary(x => x.Id);
-        var snapshotDtos = snapshots
-            .Select(snapshot =>
-            {
-                var enrollment = enrollmentsById.GetValueOrDefault(snapshot.EnrollmentId);
-                var student = enrollment is not null
-                    ? studentsById.GetValueOrDefault(enrollment.StudentId)
-                    : null;
-                var fullName = student is not null
-                    ? $"{student.FirstName} {student.LastName}".Trim()
-                    : "Estudiante";
-                var policy = policiesById.GetValueOrDefault(snapshot.EvaluationPolicyVersionId);
-
-                return new ReportCardSnapshotDto(
-                    snapshot.Id,
-                    snapshot.EnrollmentId,
-                    enrollment?.StudentId ?? Guid.Empty,
-                    student?.StudentCode ?? "N/D",
-                    fullName,
-                    sectionLabel,
-                    resolvedYear.Name,
-                    snapshot.EvaluationPolicyVersionId,
-                    policy is not null ? $"{policy.Name} ({policy.PolicyCode} v{policy.VersionNumber})" : "Política institucional",
-                    snapshot.PeriodCode,
-                    snapshot.VersionNumber,
-                    snapshot.ImmutablePayloadJson,
-                    snapshot.PublishedByMembershipId,
-                    publisherNamesByMembershipId.GetValueOrDefault(snapshot.PublishedByMembershipId, "Dirección académica"),
-                    snapshot.PublishedAtUtc,
-                    snapshot.SupersedesSnapshotId,
-                    snapshot.CorrectionReason);
-            })
-            .ToList();
-
-        return new ReportCardsOverviewDto(
-            resolvedYear.Id,
-            resolvedYear.Name,
-            resolvedSection.Id,
-            sectionLabel,
-            normalizedPeriod,
-            activePolicy?.Id,
-            activePolicy is not null
-                ? $"{activePolicy.Name} ({activePolicy.PolicyCode} v{activePolicy.VersionNumber})"
-                : null,
-            readinessList,
-            snapshotDtos);
+        return Result.Success<IReadOnlyList<TutoredSectionDto>>(result);
     }
 
-    public async Task<Result<ReportCardSnapshotDto>> PublishReportCardAsync(
-        PublishReportCardCommand command,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<FinalReviewWorkspaceDto>> GetFinalReviewAsync(Guid sectionId, CancellationToken cancellationToken = default)
+    {
+        var memberId = await ResolveTeacherAsync(cancellationToken);
+        return memberId is null ? Result.Failure<FinalReviewWorkspaceDto>(NotTutor()) : await BuildReviewAsync(sectionId, memberId.Value, cancellationToken);
+    }
+
+    public async Task<Result<SectionFinalReviewDto>> ApproveFinalAsync(Guid sectionId, string sourceFingerprint, CancellationToken cancellationToken = default)
+    {
+        var memberId = await ResolveTeacherAsync(cancellationToken);
+        if (memberId is null) return Result.Failure<SectionFinalReviewDto>(NotTutor());
+        await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantContextAccessor.Current.TenantId!.Value, cancellationToken);
+        var result = await BuildReviewAsync(sectionId, memberId.Value, cancellationToken);
+        if (result.IsFailure) return Result.Failure<SectionFinalReviewDto>(result.Error);
+        var view = result.Value;
+        if (!view.CanReview || view.SourceFingerprint != sourceFingerprint || !view.EvaluationPolicyVersionId.HasValue)
+            return Result.Failure<SectionFinalReviewDto>(SourcesChanged());
+        var closed = await dbContext.AcademicYears.AnyAsync(x => x.Id == view.AcademicYearId && x.IsClosed, cancellationToken);
+        if (closed) return Result.Failure<SectionFinalReviewDto>(Error.Conflict("AcademicYear.Closed", "El año escolar está cerrado."));
+        var existing = await dbContext.SectionFinalReviews.AsNoTracking().FirstOrDefaultAsync(x => x.SectionId == sectionId && x.TutorMembershipId == memberId && x.SourceFingerprint == sourceFingerprint, cancellationToken);
+        if (existing is not null) return Result.Success(new SectionFinalReviewDto(existing.Id, existing.SourceFingerprint, existing.ApprovedAtUtc));
+        if (!view.CanApprove) return Result.Failure<SectionFinalReviewDto>(Error.Forbidden("ReportCard.ReviewUnavailable", "La revisión final no permite nuevas aprobaciones."));
+        var reviewResult = SectionFinalReview.Approve(tenantContextAccessor.Current.TenantId.Value, sectionId,
+            view.EvaluationPolicyVersionId.Value, memberId.Value, sourceFingerprint, memberId.Value);
+        if (reviewResult.IsFailure) return Result.Failure<SectionFinalReviewDto>(reviewResult.Error);
+        var review = reviewResult.Value;
+        dbContext.SectionFinalReviews.Add(review);
+        Audit("report_card.final_approved", "SectionFinalReview", review.Id, "Revisión final de la sección aprobada explícitamente por su tutor.");
+        await dbContext.SaveChangesAsync(cancellationToken); await tx.CommitAsync(cancellationToken);
+        return Result.Success(new SectionFinalReviewDto(review.Id, review.SourceFingerprint, review.ApprovedAtUtc));
+    }
+
+    public async Task<Result<FinalPublicationResultDto>> PublishFinalAsync(Guid sectionId, string sourceFingerprint, string? correctionReason, CancellationToken cancellationToken = default)
+    {
+        var memberId = await ResolveTeacherAsync(cancellationToken);
+        if (memberId is null) return Result.Failure<FinalPublicationResultDto>(NotTutor());
+        await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantContextAccessor.Current.TenantId!.Value, cancellationToken);
+        var result = await BuildReviewAsync(sectionId, memberId.Value, cancellationToken);
+        if (result.IsFailure) return Result.Failure<FinalPublicationResultDto>(result.Error);
+        var view = result.Value;
+        if (!view.CanReview || view.SourceFingerprint != sourceFingerprint) return Result.Failure<FinalPublicationResultDto>(SourcesChanged());
+        if (view.ApprovedReviewId.HasValue && view.Snapshots.Any(x => x.FinalReviewId == view.ApprovedReviewId) && !view.CanPublish)
+            return Result.Failure<FinalPublicationResultDto>(Error.Conflict("ReportCard.AlreadyPublished", "La final vigente ya fue publicada."));
+        if (!view.CanPublish || !view.ApprovedReviewId.HasValue || !view.EvaluationPolicyVersionId.HasValue)
+            return Result.Failure<FinalPublicationResultDto>(Error.Conflict("ReportCard.FinalApprovalRequired", "Aprueba la revisión final vigente antes de publicar; una aprobación antigua no es válida."));
+        var enrollments = view.Students.Select(x => x.EnrollmentId).ToArray();
+        var previous = await dbContext.ReportCardSnapshots.AsNoTracking().Where(x => enrollments.Contains(x.EnrollmentId) && x.PeriodCode == "FINAL").ToListAsync(cancellationToken);
+        if (previous.Count > 0 && (string.IsNullOrWhiteSpace(correctionReason) || correctionReason.Trim().Length < 10 || correctionReason.Trim().Length > 400))
+            return Result.Failure<FinalPublicationResultDto>(Error.Validation("ReportCard.CorrectionReasonRequired", "Rectificar boletines publicados exige un motivo de entre 10 y 400 caracteres."));
+        var snapshots = new List<Guid>();
+        foreach (var student in view.Students)
+        {
+            var payload = JsonSerializer.Serialize(new
+            {
+                Kind = "AnnualFinal",
+                view.AcademicYearId,
+                view.AcademicYearName,
+                view.SectionId,
+                view.SectionLabel,
+                view.EvaluationPolicyVersionId,
+                view.EvaluationPolicyName,
+                view.SourceFingerprint,
+                FinalCalculation = GradingWorkflowRules.FinalCalculation,
+                Rounding = "TwoDecimalsAwayFromZero",
+                Student = student,
+                Subjects = view.Subjects,
+                ApprovedReviewId = view.ApprovedReviewId.Value
+            });
+            var latest = previous.Where(x => x.EnrollmentId == student.EnrollmentId).OrderByDescending(x => x.VersionNumber).FirstOrDefault();
+            var snapshotResult = latest is null
+                ? ReportCardSnapshot.PublishInitial(tenantContextAccessor.Current.TenantId.Value, student.EnrollmentId,
+                    view.EvaluationPolicyVersionId.Value, "FINAL", payload, memberId.Value, view.ApprovedReviewId)
+                : latest.CreateCorrectedVersion(payload, memberId.Value, correctionReason!, view.ApprovedReviewId, view.EvaluationPolicyVersionId);
+            if (snapshotResult.IsFailure) return Result.Failure<FinalPublicationResultDto>(snapshotResult.Error);
+            dbContext.ReportCardSnapshots.Add(snapshotResult.Value); snapshots.Add(snapshotResult.Value.Id);
+            Audit(latest is null ? "report_card.published" : "report_card.rectified", nameof(ReportCardSnapshot), snapshotResult.Value.Id,
+                "Boletín final publicado desde una revisión anual aprobada; versión histórica conservada.");
+        }
+        await dbContext.SaveChangesAsync(cancellationToken); await tx.CommitAsync(cancellationToken);
+        return Result.Success(new FinalPublicationResultDto(snapshots.Count, snapshots));
+    }
+
+    private async Task<Result<FinalReviewWorkspaceDto>> BuildReviewAsync(Guid sectionId, Guid memberId, CancellationToken ct)
+    {
+        var tutor = await dbContext.SectionTutorAssignments.AsNoTracking().SingleOrDefaultAsync(x => x.SectionId == sectionId && x.TutorMembershipId == memberId, ct);
+        if (tutor is null) return Result.Failure<FinalReviewWorkspaceDto>(NotTutor());
+        var section = await (from s in dbContext.SchoolSections.AsNoTracking()
+                             join y in dbContext.AcademicYears.AsNoTracking() on s.AcademicYearId equals y.Id
+                             join g in dbContext.GradeLevels.AsNoTracking() on s.GradeLevelId equals g.Id
+                             where s.Id == sectionId
+                             select new { Section = s, Year = y, Label = g.DisplayName + " · Sección " + s.Code }).SingleOrDefaultAsync(ct);
+        if (section is null) return Result.Failure<FinalReviewWorkspaceDto>(NotTutor());
+        var policy = await dbContext.EvaluationPolicyVersions.AsNoTracking().Where(x => x.AcademicYearId == section.Year.Id)
+            .OrderByDescending(x => x.VersionNumber).ThenByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Id).FirstOrDefaultAsync(ct);
+        var roster = await (from e in dbContext.StudentEnrollments.AsNoTracking()
+                            join s in dbContext.Students.AsNoTracking() on e.StudentId equals s.Id
+                            where e.SectionId == sectionId && e.Status == EnrollmentStatus.Active
+                            orderby s.FirstName, s.LastName
+                            select new { Enrollment = e, Student = s }).ToListAsync(ct);
+        var assignmentRows = await (from a in dbContext.TeacherAssignments.AsNoTracking()
+                                    join subject in dbContext.Subjects.AsNoTracking() on a.SubjectId equals subject.Id
+                                    where a.SectionId == sectionId
+                                    select new { Assignment = a, Subject = subject }).ToListAsync(ct);
+        var assignmentIds = assignmentRows.Select(x => x.Assignment.Id).ToArray();
+        var publications = await dbContext.GradePeriodPublications.AsNoTracking().Where(x => assignmentIds.Contains(x.TeacherAssignmentId) && x.IsCurrent).ToListAsync(ct);
+        var rosterFingerprint = GradingWorkflowRules.RosterFingerprint(roster.Select(x => x.Enrollment.Id));
+        var minPassingScore = policy is null ? null : ReadMinPassingScore(policy.RulesSpecificationJson);
+        var pending = new List<PendingFinalPublicationDto>();
+        foreach (var assignment in assignmentRows.OrderBy(x => x.Subject.Code))
+        {
+            foreach (var period in GradingWorkflowRules.Periods)
+            {
+                var publication = publications.SingleOrDefault(x => x.TeacherAssignmentId == assignment.Assignment.Id && x.PeriodCode == period);
+                var issue = publication is null
+                    ? (Code: "PublicationMissing", Reason: "El docente todavía no ha publicado este período.")
+                    : publication.PublishedByMembershipId != assignment.Assignment.TeacherMembershipId
+                        ? (Code: "TeacherChanged", Reason: "La publicación corresponde a una asignación docente anterior; requiere regularizar su autoría.")
+                        : policy is not null && publication.EvaluationPolicyVersionId != policy.Id
+                            ? (Code: "PolicyChanged", Reason: "La publicación utiliza una política anterior; debe publicarse con la política vigente.")
+                            : publication.RosterFingerprint != rosterFingerprint || publication.EnrollmentCount != roster.Count
+                                ? (Code: "RosterChanged", Reason: "La matrícula activa cambió después de publicar este período; debe revisarse y publicarse nuevamente.")
+                                : (Code: "", Reason: "");
+                if (issue.Code.Length > 0)
+                    pending.Add(new(assignment.Assignment.Id, assignment.Subject.Id, assignment.Subject.Code,
+                        assignment.Subject.Name, period, issue.Code, issue.Reason));
+            }
+        }
+        var history = await LoadSnapshotsAsync(sectionId, section.Label, section.Year.Name, ct);
+        FinalReviewWorkspaceDto Blocked(string reason) => new(sectionId, section.Label, section.Year.Id, section.Year.Name, policy?.Id, policy is null ? null : $"{policy.Name} · v{policy.VersionNumber}",
+            false, false, false, reason, null, null, [], [], history, pending);
+        if (policy is null) return Result.Success(Blocked("Configura una política de evaluación para el año escolar antes de revisar las finales."));
+        if (!minPassingScore.HasValue || !GradingWorkflowRules.SupportsAnnualFinal(policy.RulesSpecificationJson))
+            return Result.Success(Blocked("La política vigente debe definir P1–P4, el promedio anual compatible y un umbral de aprobación válido."));
+        if (roster.Count == 0) return Result.Success(Blocked("La sección no tiene estudiantes con matrícula activa."));
+        if (assignmentRows.Count == 0) return Result.Success(Blocked("La sección no tiene materias con asignación docente."));
+        if (pending.Count > 0) return Result.Success(Blocked($"Hay {pending.Count} publicaciones pendientes o incompatibles. Consulta el detalle por materia y período."));
+        var publicationIds = publications.Select(x => x.Id).ToArray();
+        // No consultar notas ajenas antes de completar la puerta de publicación de toda la sección.
+        var scores = await dbContext.PublishedGradeScores.AsNoTracking().Where(x => publicationIds.Contains(x.PublicationId)).ToListAsync(ct);
+        if (scores.Count != roster.Count * assignmentRows.Count * 4) return Result.Success(Blocked("Las publicaciones no contienen todas las notas requeridas."));
+        var assignmentParts = string.Join(",", assignmentRows.OrderBy(x => x.Assignment.Id.ToString("D"), StringComparer.Ordinal)
+            .Select(x => x.Assignment.Id.ToString("D") + ":" + x.Assignment.TeacherMembershipId.ToString("D")));
+        var publicationParts = string.Join(",", publicationIds.Select(x => x.ToString("D")).Order(StringComparer.Ordinal));
+        var source = $"{sectionId:D}|{policy!.Id:D}|{memberId:D}:{tutor.RevisionNumber}|{rosterFingerprint}|{assignmentParts}|{publicationParts}";
+        var fingerprint = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source)));
+        var review = await dbContext.SectionFinalReviews.AsNoTracking().Where(x => x.SectionId == sectionId && x.TutorMembershipId == memberId && x.SourceFingerprint == fingerprint)
+            .OrderByDescending(x => x.ApprovedAtUtc).FirstOrDefaultAsync(ct);
+        var subjects = assignmentRows.OrderBy(x => x.Subject.Code).Select(x => new FinalSubjectDto(x.Subject.Id, x.Subject.Code, x.Subject.Name)).ToArray();
+        var students = roster.Select(item => new FinalStudentDto(item.Enrollment.Id, item.Student.StudentCode, $"{item.Student.FirstName} {item.Student.LastName}",
+            assignmentRows.Select(a =>
+            {
+                var periods = publications.Where(x => x.TeacherAssignmentId == a.Assignment.Id).ToDictionary(x => x.Id, x => x.PeriodCode);
+                var periodScores = scores.Where(x => x.EnrollmentId == item.Enrollment.Id && periods.ContainsKey(x.PublicationId)).ToDictionary(x => periods[x.PublicationId], x => x.NumericScore);
+                var finalScore = GradingWorkflowRules.Average(periodScores.Values);
+                return new FinalSubjectScoreDto(a.Subject.Id, periodScores, finalScore, finalScore >= minPassingScore!.Value);
+            }).ToArray())).ToArray();
+        var currentPublished = review is not null && history.Count(x => x.FinalReviewId == review.Id) == roster.Count;
+        var access = await authorization.ResolveUserAccessInCurrentTenantAsync(tenantContextAccessor.Current.UserId!.Value, false, ct);
+        var entitlement = await entitlements.GetCurrentAsync(ct);
+        var canWriteModule = entitlement.Modules.Any(x => x.Code == "reportcards" && x.CanWrite);
+        return Result.Success(new FinalReviewWorkspaceDto(sectionId, section.Label, section.Year.Id, section.Year.Name, policy.Id, $"{policy.Name} · v{policy.VersionNumber}",
+            true, !section.Year.IsClosed && review is null && canWriteModule && access.EffectivePermissions.Contains(PermissionCatalog.InstitutionReportCardsReview),
+            !section.Year.IsClosed && review is not null && !currentPublished && canWriteModule && access.EffectivePermissions.Contains(PermissionCatalog.InstitutionReportCardsPublish),
+            section.Year.IsClosed ? "El año escolar está cerrado." : currentPublished ? "La final vigente ya fue publicada." : null,
+            fingerprint, review?.Id, subjects, students, history, pending));
+    }
+
+    private async Task<ReportCardSnapshotDto[]> LoadSnapshotsAsync(Guid sectionId, string sectionLabel, string yearName, CancellationToken ct)
+    {
+        var reviews = await dbContext.SectionFinalReviews.AsNoTracking().Where(x => x.SectionId == sectionId).Select(x => x.Id).ToArrayAsync(ct);
+        var snapshots = await dbContext.ReportCardSnapshots.AsNoTracking().Where(x => x.FinalReviewId.HasValue && reviews.Contains(x.FinalReviewId.Value) && x.PeriodCode == "FINAL")
+            .OrderByDescending(x => x.VersionNumber).ToListAsync(ct);
+        var policyIds = snapshots.Select(x => x.EvaluationPolicyVersionId).Distinct().ToArray();
+        var policies = await dbContext.EvaluationPolicyVersions.AsNoTracking().Where(x => policyIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        var enrollmentIds = snapshots.Select(x => x.EnrollmentId).Distinct().ToArray();
+        var students = await (from e in dbContext.StudentEnrollments.AsNoTracking()
+                              join s in dbContext.Students.AsNoTracking() on e.StudentId equals s.Id
+                              where enrollmentIds.Contains(e.Id)
+                              select new { Enrollment = e, Student = s }).ToDictionaryAsync(x => x.Enrollment.Id, ct);
+        return snapshots.Select(x =>
+        {
+            var student = students.GetValueOrDefault(x.EnrollmentId)?.Student;
+            var name = student is null ? "Estudiante" : $"{student.FirstName} {student.LastName}";
+            var policyName = policies.TryGetValue(x.EvaluationPolicyVersionId, out var p) ? $"{p.Name} ({p.PolicyCode} v{p.VersionNumber})" : "Política histórica";
+            return new ReportCardSnapshotDto(x.Id, x.EnrollmentId, student?.Id ?? Guid.Empty, student?.StudentCode ?? "", name,
+                sectionLabel, yearName, x.EvaluationPolicyVersionId, policyName, x.PeriodCode, x.VersionNumber, x.ImmutablePayloadJson,
+                x.PublishedByMembershipId, "Tutor de sección", x.PublishedAtUtc, x.SupersedesSnapshotId, x.CorrectionReason, x.FinalReviewId);
+        }).ToArray();
+    }
+
+    private async Task<Guid?> ResolveTeacherAsync(CancellationToken ct)
     {
         var scope = tenantContextAccessor.Current;
-        if (!scope.HasResolvedTenant || scope.TenantId is null)
-        {
-            return Result.Failure<ReportCardSnapshotDto>(Error.Forbidden(
-                "Tenant.Required",
-                "La operación requiere un contexto institucional activo."));
-        }
-
-        var tenantId = scope.TenantId.Value;
-
-        var publisherMembershipId = await ResolveActiveMembershipIdAsync(tenantId, scope, cancellationToken);
-        if (publisherMembershipId is null)
-        {
-            return Result.Failure<ReportCardSnapshotDto>(Error.Forbidden(
-                "ReportCard.MembershipRequired",
-                "Solo un miembro activo de la institución con permiso de publicación puede emitir boletines."));
-        }
-
-        var enrollment = await dbContext.StudentEnrollments
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == command.EnrollmentId, cancellationToken);
-
-        if (enrollment is null)
-        {
-            return Result.Failure<ReportCardSnapshotDto>(Error.NotFound(
-                "Enrollment.NotFound",
-                "La matrícula especificada no existe en esta institución."));
-        }
-
-        var student = await dbContext.Students
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == enrollment.StudentId, cancellationToken);
-
-        var section = await dbContext.SchoolSections
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == enrollment.SectionId, cancellationToken);
-
-        if (student is null || section is null)
-        {
-            return Result.Failure<ReportCardSnapshotDto>(Error.NotFound(
-                "ReportCard.ContextIncomplete",
-                "No se encontró el expediente estudiantil o la sección asociada a la matrícula."));
-        }
-
-        var gradeLevel = await dbContext.GradeLevels
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == section.GradeLevelId, cancellationToken);
-
-        var academicYear = await dbContext.AcademicYears
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == enrollment.AcademicYearId, cancellationToken);
-
-        var policy = await dbContext.EvaluationPolicyVersions
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == command.EvaluationPolicyVersionId, cancellationToken);
-
-        if (policy is null || policy.AcademicYearId != enrollment.AcademicYearId)
-        {
-            return Result.Failure<ReportCardSnapshotDto>(Error.Validation(
-                "ReportCard.InvalidPolicyVersion",
-                "La política de evaluación seleccionada no pertenece al año escolar de la matrícula."));
-        }
-
-        var normalizedPeriod = command.PeriodCode.Trim().ToUpperInvariant();
-
-        var gradeEntries = await dbContext.GradeEntries
-            .Where(x => x.EnrollmentId == enrollment.Id && x.PeriodCode == normalizedPeriod)
-            .ToListAsync(cancellationToken);
-
-        if (gradeEntries.Count == 0)
-        {
-            return Result.Failure<ReportCardSnapshotDto>(Error.Validation(
-                "ReportCard.NoGradesRecorded",
-                $"No existen calificaciones registradas en el período '{normalizedPeriod}' para emitir el boletín del estudiante."));
-        }
-
-        var subjectIds = gradeEntries.Select(x => x.SubjectId).Distinct().ToList();
-        var subjectsById = await dbContext.Subjects
-            .AsNoTracking()
-            .Where(x => subjectIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, cancellationToken);
-
-        var attendanceRecords = await dbContext.AttendanceRecords
-            .AsNoTracking()
-            .Where(x => x.EnrollmentId == enrollment.Id)
-            .ToListAsync(cancellationToken);
-
-        var minPassingScore = ExtractMinPassingScore(policy.RulesSpecificationJson);
-
-        var subjectSnapshots = gradeEntries
-            .Select(entry =>
-            {
-                var subject = subjectsById.GetValueOrDefault(entry.SubjectId);
-                return new SubjectScoreSnapshotItem(
-                    entry.SubjectId,
-                    subject?.Code ?? "ASIG",
-                    subject?.Name ?? "Asignatura",
-                    entry.NumericScore,
-                    entry.NumericScore >= minPassingScore,
-                    entry.Status.ToString());
-            })
-            .OrderBy(x => x.SubjectCode, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        var averageScore = Math.Round(subjectSnapshots.Average(x => x.NumericScore), 2);
-        var isPassingPeriod = subjectSnapshots.All(x => x.IsPassing) && averageScore >= minPassingScore;
-
-        var totalAttendanceDays = attendanceRecords.Count;
-        var presentDays = attendanceRecords.Count(x => x.Status == AttendanceStatus.Present);
-        var absentDays = attendanceRecords.Count(x => x.Status == AttendanceStatus.Absent);
-        var lateDays = attendanceRecords.Count(x => x.Status == AttendanceStatus.Late);
-        var excusedDays = attendanceRecords.Count(x => x.Status == AttendanceStatus.Excused);
-        var effectivePresent = presentDays + lateDays + excusedDays;
-        var attendanceRate = totalAttendanceDays > 0
-            ? Math.Round((decimal)effectivePresent / totalAttendanceDays * 100m, 1)
-            : 100m;
-
-        var studentFullName = $"{student.FirstName} {student.LastName}".Trim();
-        var gradeName = gradeLevel?.DisplayName ?? "Grado";
-        var sectionLabel = $"{gradeName} - Sección {section.Code}";
-        var academicYearName = academicYear?.Name ?? "Año Escolar";
-
-        var immutablePayload = new ReportCardImmutablePayload(
-            scope.TenantName ?? "Institución Educativa",
-            academicYearName,
-            normalizedPeriod,
-            student.StudentCode,
-            studentFullName,
-            student.SigerdExternalId,
-            gradeName,
-            section.Code,
-            policy.PolicyCode,
-            policy.VersionNumber,
-            policy.Name,
-            minPassingScore,
-            averageScore,
-            isPassingPeriod ? "Aprobado" : "Requiere Recuperación Pedagógica",
-            subjectSnapshots,
-            new ReportCardAttendanceSnapshot(
-                totalAttendanceDays,
-                presentDays,
-                absentDays,
-                lateDays,
-                excusedDays,
-                attendanceRate),
-            DateTimeOffset.UtcNow);
-
-        var payloadJson = JsonSerializer.Serialize(immutablePayload);
-
-        var latestSnapshot = await dbContext.ReportCardSnapshots
-            .AsNoTracking()
-            .Where(x => x.EnrollmentId == enrollment.Id && x.PeriodCode == normalizedPeriod)
-            .OrderByDescending(x => x.VersionNumber)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        ReportCardSnapshot snapshotToSave;
-        string auditAction;
-        string auditSummary;
-
-        if (latestSnapshot is null)
-        {
-            var initialResult = ReportCardSnapshot.PublishInitial(
-                tenantId,
-                enrollment.Id,
-                policy.Id,
-                normalizedPeriod,
-                payloadJson,
-                publisherMembershipId.Value);
-
-            if (initialResult.IsFailure)
-            {
-                return Result.Failure<ReportCardSnapshotDto>(initialResult.Error);
-            }
-
-            snapshotToSave = initialResult.Value;
-            auditAction = "report_card.published";
-            auditSummary = $"Boletín inicial v1 publicado para '{studentFullName}' ({normalizedPeriod}, promedio {averageScore}).";
-        }
-        else
-        {
-            var correctedResult = latestSnapshot.CreateCorrectedVersion(
-                payloadJson,
-                publisherMembershipId.Value,
-                command.CorrectionReason ?? string.Empty);
-
-            if (correctedResult.IsFailure)
-            {
-                return Result.Failure<ReportCardSnapshotDto>(correctedResult.Error);
-            }
-
-            snapshotToSave = correctedResult.Value;
-            auditAction = "report_card.rectified";
-            auditSummary = $"Boletín rectificado v{snapshotToSave.VersionNumber} publicado para '{studentFullName}' ({normalizedPeriod}, promedio {averageScore}). Motivo: {snapshotToSave.CorrectionReason}";
-        }
-
-        foreach (var gradeEntry in gradeEntries)
-        {
-            gradeEntry.MarkPublished();
-        }
-
-        dbContext.ReportCardSnapshots.Add(snapshotToSave);
-
-        dbContext.AuditLogs.Add(AuditLogEntry.Create(
-            tenantId: tenantId,
-            actorUserId: scope.UserId,
-            actorAccessType: scope.AccessType.ToString(),
-            supportAccessGrantId: scope.SupportAccessGrantId,
-            action: auditAction,
-            resourceType: nameof(ReportCardSnapshot),
-            resourceId: snapshotToSave.Id.ToString(),
-            summary: auditSummary));
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        var publisherName = await ResolveMembershipDisplayNameAsync(publisherMembershipId.Value, cancellationToken);
-
-        return Result.Success(new ReportCardSnapshotDto(
-            snapshotToSave.Id,
-            snapshotToSave.EnrollmentId,
-            student.Id,
-            student.StudentCode,
-            studentFullName,
-            sectionLabel,
-            academicYearName,
-            policy.Id,
-            $"{policy.Name} ({policy.PolicyCode} v{policy.VersionNumber})",
-            snapshotToSave.PeriodCode,
-            snapshotToSave.VersionNumber,
-            snapshotToSave.ImmutablePayloadJson,
-            snapshotToSave.PublishedByMembershipId,
-            publisherName,
-            snapshotToSave.PublishedAtUtc,
-            snapshotToSave.SupersedesSnapshotId,
-            snapshotToSave.CorrectionReason));
+        if (scope.ExecutionMode != DatabaseExecutionMode.Tenant || scope.TenantId is null || scope.UserId is null) return null;
+        return await (from m in dbContext.TenantMemberships.AsNoTracking()
+                      join u in dbContext.Users.AsNoTracking() on m.UserId equals u.Id
+                      where m.TenantId == scope.TenantId && m.UserId == scope.UserId && m.Status == MembershipStatus.Active && u.IsActive &&
+                      dbContext.TenantMembershipRoles.Any(mr => mr.MembershipId == m.Id && dbContext.InstitutionRoles.Any(r => r.Id == mr.RoleId && r.Code == SystemRoleCatalog.Teacher))
+                      select (Guid?)m.Id).SingleOrDefaultAsync(ct);
     }
-
-    private static decimal ExtractMinPassingScore(string rulesJson)
+    private void Audit(string action, string type, Guid id, string summary) => dbContext.AuditLogs.Add(AuditLogEntry.Create(
+        tenantContextAccessor.Current.TenantId, tenantContextAccessor.Current.UserId, tenantContextAccessor.Current.AccessType.ToString(), tenantContextAccessor.Current.SupportAccessGrantId,
+        action, type, id.ToString(), summary));
+    private static Error NotTutor() => Error.NotFound("ReportCard.TutorSectionNotFound", "La sección no está asignada a tu tutoría activa.");
+    private static Error SourcesChanged() => Error.Conflict("ReportCard.SourcesChanged", "Las publicaciones, matrícula, tutor, carga o política cambiaron. Actualiza y revisa la final nuevamente.");
+    public Task<ReportCardsOverviewDto> GetReportCardsOverviewAsync(Guid? academicYearId = null, Guid? sectionId = null, string? periodCode = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ReportCardsOverviewDto(null, null, null, null, "FINAL", null, null, [], []));
+    public Task<Result<ReportCardSnapshotDto>> PublishReportCardAsync(PublishReportCardCommand command, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Failure<ReportCardSnapshotDto>(Error.Conflict("ReportCard.LegacyPublicationDisabled", "La final se publica por sección después de la revisión y aprobación del tutor; no se publican boletines parciales.")));
+    private static decimal? ReadMinPassingScore(string rulesJson)
     {
         try
         {
-            using var doc = JsonDocument.Parse(rulesJson);
-            if (doc.RootElement.TryGetProperty("MinPassingScore", out var prop) ||
-                doc.RootElement.TryGetProperty("minPassingScore", out prop))
+            using var document = JsonDocument.Parse(rulesJson);
+            if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("MinPassingScore", out var score) &&
+                score.ValueKind == JsonValueKind.Number && score.TryGetDecimal(out var minimum) &&
+                minimum is >= 1 and <= 100)
             {
-                if (prop.TryGetDecimal(out var val) && val is > 0 and <= 100)
-                {
-                    return val;
-                }
+                return minimum;
             }
         }
-        catch (JsonException)
-        {
-            // Usa 70.0 como umbral estándar si el JSON no especifica otro
-        }
-
-        return 70m;
+        catch (JsonException) { }
+        return null;
     }
 
-    private async Task<Guid?> ResolveActiveMembershipIdAsync(
-        Guid tenantId,
-        ExecutionScopeContext scope,
-        CancellationToken cancellationToken)
-    {
-        if (scope.MembershipId.HasValue && scope.MembershipId.Value != Guid.Empty)
-        {
-            return scope.MembershipId.Value;
-        }
-
-        if (!scope.UserId.HasValue || scope.UserId.Value == Guid.Empty)
-        {
-            return null;
-        }
-
-        return await dbContext.TenantMemberships
-            .AsNoTracking()
-            .Where(x => x.TenantId == tenantId &&
-                        x.UserId == scope.UserId.Value &&
-                        x.Status == MembershipStatus.Active)
-            .Select(x => (Guid?)x.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    private async Task<string> ResolveMembershipDisplayNameAsync(
-        Guid membershipId,
-        CancellationToken cancellationToken)
-    {
-        var userId = await dbContext.TenantMemberships
-            .AsNoTracking()
-            .Where(x => x.Id == membershipId)
-            .Select(x => (Guid?)x.UserId)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (!userId.HasValue)
-        {
-            return "Dirección académica";
-        }
-
-        return await dbContext.Users
-            .AsNoTracking()
-            .Where(x => x.Id == userId.Value)
-            .Select(x => x.DisplayName)
-            .FirstOrDefaultAsync(cancellationToken) ?? "Dirección académica";
-    }
-
-    private sealed record SubjectScoreSnapshotItem(
-        Guid SubjectId,
-        string SubjectCode,
-        string SubjectName,
-        decimal NumericScore,
-        bool IsPassing,
-        string WorkflowStatus);
-
-    private sealed record ReportCardAttendanceSnapshot(
-        int TotalDaysRecorded,
-        int PresentDays,
-        int AbsentDays,
-        int LateDays,
-        int ExcusedDays,
-        decimal AttendancePercentage);
-
-    private sealed record ReportCardImmutablePayload(
-        string InstitutionName,
-        string AcademicYearName,
-        string PeriodCode,
-        string StudentCode,
-        string StudentFullName,
-        string? NationalStudentId,
-        string GradeName,
-        string SectionName,
-        string PolicyCode,
-        int PolicyVersion,
-        string PolicyName,
-        decimal MinPassingScore,
-        decimal AverageScore,
-        string AcademicStanding,
-        IReadOnlyList<SubjectScoreSnapshotItem> Subjects,
-        ReportCardAttendanceSnapshot Attendance,
-        DateTimeOffset GeneratedAtUtc);
 }

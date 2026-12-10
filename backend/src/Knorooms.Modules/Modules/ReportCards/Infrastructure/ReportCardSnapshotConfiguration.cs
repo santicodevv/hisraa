@@ -13,10 +13,12 @@ internal sealed class ReportCardSnapshotConfiguration : IEntityTypeConfiguration
     {
         builder.ToTable("report_card_snapshots");
         builder.HasKey(x => x.Id);
+        builder.HasAlternateKey(x => new { x.TenantId, x.Id }).HasName("ak_report_card_snapshots_tenant_id");
 
         builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
         builder.Property(x => x.EnrollmentId).HasColumnName("enrollment_id").IsRequired();
+        builder.Property(x => x.FinalReviewId).HasColumnName("final_review_id");
         builder.Property(x => x.EvaluationPolicyVersionId).HasColumnName("evaluation_policy_version_id").IsRequired();
         builder.Property(x => x.PeriodCode).HasColumnName("period_code").HasMaxLength(16).IsRequired();
         builder.Property(x => x.VersionNumber).HasColumnName("version_number").IsRequired();
@@ -41,6 +43,16 @@ internal sealed class ReportCardSnapshotConfiguration : IEntityTypeConfiguration
         builder.HasOne<EvaluationPolicyVersion>()
             .WithMany()
             .HasForeignKey(x => new { x.TenantId, x.EvaluationPolicyVersionId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<SectionFinalReview>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.FinalReviewId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<ReportCardSnapshot>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.SupersedesSnapshotId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id })
             .OnDelete(DeleteBehavior.Restrict);
 

@@ -1,677 +1,261 @@
-using System.Text.Json;
 using Knorooms.Modules.Common.Persistence;
 using Knorooms.Modules.Modules.Audit.Domain;
 using Knorooms.Modules.Modules.Authorization.Domain;
+using Knorooms.Modules.Modules.Authorization.Contracts;
 using Knorooms.Modules.Modules.Enrollments.Domain;
 using Knorooms.Modules.Modules.Grading.Contracts;
+using Knorooms.Modules.Modules.Entitlements.Contracts;
 using Knorooms.Modules.Modules.Grading.Domain;
+using Knorooms.SharedKernel.Authorization;
 using Knorooms.SharedKernel.Results;
 using Knorooms.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Knorooms.Modules.Modules.Grading.Application;
 
-internal sealed class GradingService(
-    ApplicationDbContext dbContext,
-    ITenantContextAccessor tenantContextAccessor) : IGradingService
+internal sealed partial class GradingService(ApplicationDbContext dbContext, ITenantContextAccessor tenantContextAccessor, ITenantAuthorizationService authorization, IEntitlementService entitlements) : IGradingService
 {
     private static readonly string[] DefaultPeriods = ["P1", "P2", "P3", "P4"];
-    private static readonly JsonSerializerOptions CaseInsensitiveJsonOptions = new()
+
+    public async Task<Result<IReadOnlyList<GradingCourseDto>>> ListMyCoursesAsync(CancellationToken cancellationToken = default)
     {
-        PropertyNameCaseInsensitive = true
-    };
-
-    public async Task<GradingWorkspaceOverviewDto> GetGradingWorkspaceOverviewAsync(
-        Guid? academicYearId = null,
-        Guid? sectionId = null,
-        Guid? subjectId = null,
-        string? periodCode = null,
-        CancellationToken cancellationToken = default)
-    {
-        var normalizedPeriod = string.IsNullOrWhiteSpace(periodCode)
-            ? "P1"
-            : periodCode.Trim().ToUpperInvariant();
-
-        var academicYears = await dbContext.AcademicYears
-            .AsNoTracking()
-            .OrderBy(x => x.IsClosed)
-            .ThenByDescending(x => x.StartDate)
-            .ToListAsync(cancellationToken);
-
-        var resolvedYear = academicYearId.HasValue
-            ? academicYears.FirstOrDefault(x => x.Id == academicYearId.Value)
-            : academicYears.FirstOrDefault(x => !x.IsClosed) ?? academicYears.FirstOrDefault();
-
-        if (resolvedYear is null)
-        {
-            return new GradingWorkspaceOverviewDto(
-                SelectedAcademicYearId: null,
-                SelectedAcademicYearName: null,
-                SelectedSectionId: null,
-                SelectedSectionLabel: null,
-                SelectedSubjectId: null,
-                SelectedSubjectName: null,
-                SelectedPeriodCode: normalizedPeriod,
-                Policies: [],
-                ActivePolicy: null,
-                Metrics: new GradingMetricsDto(0, 0, 0, 0, 0m, 0, 70m),
-                GradebookRows: []);
-        }
-
-        var policies = await dbContext.EvaluationPolicyVersions
-            .AsNoTracking()
-            .Where(x => x.AcademicYearId == resolvedYear.Id)
-            .OrderByDescending(x => x.VersionNumber)
-            .ThenByDescending(x => x.CreatedAtUtc)
-            .ToListAsync(cancellationToken);
-
-        var policyDtos = policies
-            .Select(p => MapPolicyDto(p, resolvedYear.Name))
-            .ToList();
-
-        var activePolicy = policyDtos.FirstOrDefault();
-        var minPassingScore = activePolicy?.MinPassingScore ?? 70m;
-
-        var gradeLevels = await dbContext.GradeLevels
-            .AsNoTracking()
-            .OrderBy(x => x.OfficialGradeNumber)
-            .ToDictionaryAsync(x => x.Id, cancellationToken);
-
-        var sections = await dbContext.SchoolSections
-            .AsNoTracking()
-            .Where(x => x.AcademicYearId == resolvedYear.Id)
-            .OrderBy(x => x.Code)
-            .ToListAsync(cancellationToken);
-
-        var resolvedSection = sectionId.HasValue
-            ? sections.FirstOrDefault(x => x.Id == sectionId.Value)
-            : sections.FirstOrDefault();
-
-        if (resolvedSection is null)
-        {
-            return new GradingWorkspaceOverviewDto(
-                SelectedAcademicYearId: resolvedYear.Id,
-                SelectedAcademicYearName: resolvedYear.Name,
-                SelectedSectionId: null,
-                SelectedSectionLabel: null,
-                SelectedSubjectId: null,
-                SelectedSubjectName: null,
-                SelectedPeriodCode: normalizedPeriod,
-                Policies: policyDtos,
-                ActivePolicy: activePolicy,
-                Metrics: new GradingMetricsDto(0, 0, 0, 0, 0m, 0, minPassingScore),
-                GradebookRows: []);
-        }
-
-        var gradeName = gradeLevels.GetValueOrDefault(resolvedSection.GradeLevelId)?.DisplayName ?? "Grado";
-        var sectionLabel = $"{gradeName} - Sección {resolvedSection.Code}";
-
-        var subjectsForGrade = await dbContext.Subjects
-            .AsNoTracking()
-            .OrderBy(x => x.Code)
-            .ToListAsync(cancellationToken);
-
-        var resolvedSubject = subjectId.HasValue
-            ? subjectsForGrade.FirstOrDefault(x => x.Id == subjectId.Value)
-            : subjectsForGrade.FirstOrDefault();
-
-        var enrollments = await dbContext.StudentEnrollments
-            .AsNoTracking()
-            .Where(x => x.SectionId == resolvedSection.Id && x.Status == EnrollmentStatus.Active)
-            .ToListAsync(cancellationToken);
-
-        if (resolvedSubject is null || enrollments.Count == 0)
-        {
-            var studentsForEmptyRows = await dbContext.Students
-                .AsNoTracking()
-                .Where(x => enrollments.Select(e => e.StudentId).Contains(x.Id))
-                .ToDictionaryAsync(x => x.Id, cancellationToken);
-
-            var emptyRows = enrollments
-                .Select(e =>
-                {
-                    var st = studentsForEmptyRows.GetValueOrDefault(e.StudentId);
-                    var fullName = st is not null ? $"{st.FirstName} {st.LastName}".Trim() : "Estudiante";
-                    return new StudentGradebookRowDto(
-                        e.Id,
-                        e.StudentId,
-                        st?.StudentCode ?? "N/D",
-                        fullName,
-                        GradeEntryId: null,
-                        NumericScore: null,
-                        Status: null,
-                        IsPassing: null,
-                        RecordedByMembershipId: null,
-                        RecordedByDisplayName: null,
-                        ApprovedByMembershipId: null,
-                        ApprovedByDisplayName: null,
-                        CorrectionReason: null,
-                        UpdatedAtUtc: null,
-                        PeriodScores: new Dictionary<string, decimal>());
-                })
-                .OrderBy(x => x.StudentFullName, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            return new GradingWorkspaceOverviewDto(
-                resolvedYear.Id,
-                resolvedYear.Name,
-                resolvedSection.Id,
-                sectionLabel,
-                resolvedSubject?.Id,
-                resolvedSubject?.Name,
-                normalizedPeriod,
-                policyDtos,
-                activePolicy,
-                new GradingMetricsDto(enrollments.Count, 0, 0, 0, 0m, 0, minPassingScore),
-                emptyRows);
-        }
-
-        var studentIds = enrollments.Select(x => x.StudentId).Distinct().ToList();
-        var studentsById = await dbContext.Students
-            .AsNoTracking()
-            .Where(x => studentIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, cancellationToken);
-
-        var enrollmentIds = enrollments.Select(x => x.Id).ToList();
-        var subjectGradeEntries = await dbContext.GradeEntries
-            .AsNoTracking()
-            .Where(x => x.SubjectId == resolvedSubject.Id && enrollmentIds.Contains(x.EnrollmentId))
-            .ToListAsync(cancellationToken);
-
-        var membershipIds = subjectGradeEntries
-            .SelectMany(x => new Guid?[] { x.RecordedByMembershipId, x.ApprovedByMembershipId })
-            .Where(x => x.HasValue)
-            .Select(x => x!.Value)
-            .Distinct()
-            .ToList();
-
-        var memberDisplayNames = new Dictionary<Guid, string>();
-        if (membershipIds.Count > 0)
-        {
-            var memberships = await dbContext.TenantMemberships
-                .AsNoTracking()
-                .Where(x => membershipIds.Contains(x.Id))
-                .ToListAsync(cancellationToken);
-
-            var userIds = memberships.Select(x => x.UserId).Distinct().ToList();
-            var usersById = await dbContext.Users
-                .AsNoTracking()
-                .Where(x => userIds.Contains(x.Id))
-                .ToDictionaryAsync(x => x.Id, cancellationToken);
-
-            foreach (var membership in memberships)
-            {
-                if (usersById.TryGetValue(membership.UserId, out var user))
-                {
-                    memberDisplayNames[membership.Id] = user.DisplayName;
-                }
-            }
-        }
-
-        var entriesByEnrollment = subjectGradeEntries
-            .GroupBy(x => x.EnrollmentId)
-            .ToDictionary(g => g.Key, g => g.ToList());
-
-        var rows = enrollments
-            .Select(enrollment =>
-            {
-                var student = studentsById.GetValueOrDefault(enrollment.StudentId);
-                var fullName = student is not null
-                    ? $"{student.FirstName} {student.LastName}".Trim()
-                    : "Estudiante";
-
-                var studentEntries = entriesByEnrollment.GetValueOrDefault(enrollment.Id) ?? [];
-                var periodEntry = studentEntries.FirstOrDefault(e =>
-                    string.Equals(e.PeriodCode, normalizedPeriod, StringComparison.OrdinalIgnoreCase));
-
-                var periodScores = studentEntries
-                    .GroupBy(e => e.PeriodCode, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(
-                        g => g.Key.ToUpperInvariant(),
-                        g => g.First().NumericScore,
-                        StringComparer.OrdinalIgnoreCase);
-
-                bool? isPassing = periodEntry is not null
-                    ? periodEntry.NumericScore >= minPassingScore
-                    : null;
-
-                return new StudentGradebookRowDto(
-                    enrollment.Id,
-                    enrollment.StudentId,
-                    student?.StudentCode ?? "N/D",
-                    fullName,
-                    periodEntry?.Id,
-                    periodEntry?.NumericScore,
-                    periodEntry?.Status.ToString(),
-                    isPassing,
-                    periodEntry?.RecordedByMembershipId,
-                    periodEntry is not null
-                        ? memberDisplayNames.GetValueOrDefault(periodEntry.RecordedByMembershipId, "Docente")
-                        : null,
-                    periodEntry?.ApprovedByMembershipId,
-                    periodEntry?.ApprovedByMembershipId is Guid approverId
-                        ? memberDisplayNames.GetValueOrDefault(approverId, "Coordinación")
-                        : null,
-                    periodEntry?.CorrectionReason,
-                    periodEntry?.UpdatedAtUtc ?? periodEntry?.CreatedAtUtc,
-                    periodScores);
-            })
-            .OrderBy(x => x.StudentFullName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        var gradedRows = rows.Where(r => r.NumericScore.HasValue).ToList();
-        var gradedCount = gradedRows.Count;
-        var approvedCount = rows.Count(r => r.Status == nameof(GradeWorkflowStatus.Approved));
-        var publishedCount = rows.Count(r => r.Status == nameof(GradeWorkflowStatus.Published));
-        var averageScore = gradedCount > 0
-            ? Math.Round(gradedRows.Average(r => r.NumericScore!.Value), 2)
-            : 0m;
-        var passingCount = rows.Count(r => r.IsPassing == true);
-
-        return new GradingWorkspaceOverviewDto(
-            resolvedYear.Id,
-            resolvedYear.Name,
-            resolvedSection.Id,
-            sectionLabel,
-            resolvedSubject.Id,
-            resolvedSubject.Name,
-            normalizedPeriod,
-            policyDtos,
-            activePolicy,
-            new GradingMetricsDto(
-                rows.Count,
-                gradedCount,
-                approvedCount,
-                publishedCount,
-                averageScore,
-                passingCount,
-                minPassingScore),
-            rows);
+        var memberId = await ResolveTeacherAsync(cancellationToken);
+        if (memberId is null) return Result.Success<IReadOnlyList<GradingCourseDto>>([]);
+        var courses = await OwnCourses(memberId.Value).ToListAsync(cancellationToken);
+        var ids = courses.Select(x => x.TeacherAssignmentId).ToArray();
+        var publications = await dbContext.GradePeriodPublications.AsNoTracking()
+            .Where(x => ids.Contains(x.TeacherAssignmentId)).ToListAsync(cancellationToken);
+        return Result.Success<IReadOnlyList<GradingCourseDto>>(courses.Select(x => new GradingCourseDto(
+            x.TeacherAssignmentId, x.AcademicYearId, x.AcademicYearName, x.SectionId, x.SectionLabel,
+            x.SubjectId, x.SubjectName, x.IsClosed, PeriodDtos(publications.Where(p => p.TeacherAssignmentId == x.TeacherAssignmentId)))).ToArray());
     }
 
-    public async Task<Result<EvaluationPolicyVersionDto>> CreateEvaluationPolicyAsync(
-        CreateEvaluationPolicyCommand command,
+    public async Task<Result<GradingWorkspaceOverviewDto>> GetGradingWorkspaceOverviewAsync(Guid? academicYearId = null,
+        Guid? sectionId = null, Guid? subjectId = null, string? periodCode = null, Guid? teacherAssignmentId = null,
         CancellationToken cancellationToken = default)
     {
-        var scope = tenantContextAccessor.Current;
-        if (!scope.HasResolvedTenant || scope.TenantId is null)
+        var period = NormalizePeriod(periodCode ?? "P1");
+        if (!DefaultPeriods.Contains(period)) return Result.Failure<GradingWorkspaceOverviewDto>(InvalidPeriod());
+        var memberId = await ResolveTeacherAsync(cancellationToken);
+        if (memberId is null) return teacherAssignmentId.HasValue
+            ? Result.Failure<GradingWorkspaceOverviewDto>(CourseNotFound())
+            : Result.Success(await PolicyWorkspaceAsync(academicYearId, period, cancellationToken));
+        var query = OwnCourses(memberId.Value, teacherAssignmentId, sectionId, subjectId, academicYearId);
+        var course = await query.FirstOrDefaultAsync(cancellationToken);
+        if (course is null) return teacherAssignmentId.HasValue || sectionId.HasValue || subjectId.HasValue
+            ? Result.Failure<GradingWorkspaceOverviewDto>(CourseNotFound())
+            : Result.Success(await PolicyWorkspaceAsync(academicYearId, period, cancellationToken));
+        var policies = await dbContext.EvaluationPolicyVersions.AsNoTracking().Where(x => x.AcademicYearId == course.AcademicYearId)
+            .OrderByDescending(x => x.VersionNumber).ThenByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Id).ToListAsync(cancellationToken);
+        var policy = policies.FirstOrDefault();
+        var publications = await dbContext.GradePeriodPublications.AsNoTracking().Where(x => x.TeacherAssignmentId == course.TeacherAssignmentId).ToListAsync(cancellationToken);
+        var current = publications.Where(x => x.IsCurrent).ToArray();
+        var locked = current.Any(x => x.PeriodCode == period);
+        var roster = await (from e in dbContext.StudentEnrollments.AsNoTracking()
+                            join student in dbContext.Students.AsNoTracking() on e.StudentId equals student.Id
+                            where e.SectionId == course.SectionId && e.Status == EnrollmentStatus.Active
+                            orderby student.FirstName, student.LastName
+                            select new { Enrollment = e, Student = student }).ToListAsync(cancellationToken);
+        var ids = roster.Select(x => x.Enrollment.Id).ToArray();
+        var entries = await dbContext.GradeEntries.AsNoTracking().Where(x => ids.Contains(x.EnrollmentId) && x.SubjectId == course.SubjectId).ToListAsync(cancellationToken);
+        var currentIds = current.Select(x => x.Id).ToArray();
+        var publishedScores = await dbContext.PublishedGradeScores.AsNoTracking().Where(x => currentIds.Contains(x.PublicationId)).ToListAsync(cancellationToken);
+        var rowBlocked = entries.Any(x => x.PeriodCode == period && (x.RecordedByMembershipId != memberId || x.TeacherAssignmentId != course.TeacherAssignmentId)) ||
+            publications.Any(x => x.PeriodCode == period && x.PublishedByMembershipId != memberId);
+        var policyReady = policy is not null && GradingWorkflowRules.SupportsAnnualFinal(policy.RulesSpecificationJson);
+        var reason = course.IsClosed ? "El año escolar está cerrado." : !policyReady ? "Configura una política versionada de cuatro períodos para este año." :
+            rowBlocked ? "Hay calificaciones históricas o de otro autor que requieren un traspaso explícito; no se pueden apropiar." : locked ? "El período está publicado. Reábrelo con un motivo para corregirlo." : null;
+        var allPublished = !rowBlocked && policyReady && current.Length == 4 && current.All(x => x.PublishedByMembershipId == memberId && x.EvaluationPolicyVersionId == policy!.Id && x.RosterFingerprint == GradingWorkflowRules.RosterFingerprint(ids));
+        var rows = roster.Select(item =>
         {
-            return Result.Failure<EvaluationPolicyVersionDto>(Error.Forbidden(
-                "Tenant.Required",
-                "La operación requiere un contexto institucional activo."));
-        }
-
-        var tenantId = scope.TenantId.Value;
-
-        if (command.MinPassingScore is < 1 or > 100)
-        {
-            return Result.Failure<EvaluationPolicyVersionDto>(Error.Validation(
-                "EvaluationPolicy.InvalidMinPassingScore",
-                "La calificación mínima aprobatoria debe estar entre 1 y 100 puntos."));
-        }
-
-        var academicYear = await dbContext.AcademicYears
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == command.AcademicYearId, cancellationToken);
-
-        if (academicYear is null)
-        {
-            return Result.Failure<EvaluationPolicyVersionDto>(Error.NotFound(
-                "Academic.YearNotFound",
-                "El año escolar especificado no existe en esta institución."));
-        }
-
-        var normalizedCode = command.PolicyCode.Trim().ToUpperInvariant();
-        var duplicateExists = await dbContext.EvaluationPolicyVersions
-            .AnyAsync(
-                x => x.AcademicYearId == command.AcademicYearId &&
-                     x.PolicyCode == normalizedCode &&
-                     x.VersionNumber == command.VersionNumber,
-                cancellationToken);
-
-        if (duplicateExists)
-        {
-            return Result.Failure<EvaluationPolicyVersionDto>(Error.Conflict(
-                "EvaluationPolicy.DuplicateVersion",
-                $"Ya existe la versión v{command.VersionNumber} para la política '{normalizedCode}' en el año escolar '{academicYear.Name}'."));
-        }
-
-        var enabledPeriods = (command.EnabledPeriods ?? DefaultPeriods)
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Select(p => p.Trim().ToUpperInvariant())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-        if (enabledPeriods.Length == 0)
-        {
-            enabledPeriods = DefaultPeriods;
-        }
-
-        var rulesJson = JsonSerializer.Serialize(new PolicyRulesPayload(
-            command.MinPassingScore,
-            100m,
-            enabledPeriods,
-            string.IsNullOrWhiteSpace(command.Notes) ? null : command.Notes.Trim()));
-
-        var policyResult = EvaluationPolicyVersion.Create(
-            tenantId,
-            command.AcademicYearId,
-            normalizedCode,
-            command.VersionNumber,
-            command.Name,
-            rulesJson,
-            command.IsValidatedWithPilotSchool);
-
-        if (policyResult.IsFailure)
-        {
-            return Result.Failure<EvaluationPolicyVersionDto>(policyResult.Error);
-        }
-
-        var policy = policyResult.Value;
-        dbContext.EvaluationPolicyVersions.Add(policy);
-
-        dbContext.AuditLogs.Add(AuditLogEntry.Create(
-            tenantId: tenantId,
-            actorUserId: scope.UserId,
-            actorAccessType: scope.AccessType.ToString(),
-            supportAccessGrantId: scope.SupportAccessGrantId,
-            action: "grading.policy_created",
-            resourceType: nameof(EvaluationPolicyVersion),
-            resourceId: policy.Id.ToString(),
-            summary: $"Política de evaluación '{policy.PolicyCode}' v{policy.VersionNumber} ({policy.Name}) creada para el año escolar '{academicYear.Name}'."));
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        return Result.Success(MapPolicyDto(policy, academicYear.Name));
+            var studentEntries = entries.Where(x => x.EnrollmentId == item.Enrollment.Id).ToArray();
+            var entry = studentEntries.FirstOrDefault(x => x.PeriodCode == period);
+            var periodScores = studentEntries.ToDictionary(x => x.PeriodCode, x => x.NumericScore);
+            var finals = publishedScores.Where(x => x.EnrollmentId == item.Enrollment.Id).ToArray();
+            var ownershipBlocked = (entry is not null && (entry.RecordedByMembershipId != memberId || entry.TeacherAssignmentId != course.TeacherAssignmentId)) ||
+                    publications.Any(x => x.PeriodCode == period && x.PublishedByMembershipId != memberId);
+            return new StudentGradebookRowDto(item.Enrollment.Id, item.Student.Id, item.Student.StudentCode,
+                $"{item.Student.FirstName} {item.Student.LastName}", entry?.Id, entry?.NumericScore, entry?.Status.ToString(),
+                entry is null ? null : entry.NumericScore >= (policy is null ? 70 : MapPolicyDto(policy, course.AcademicYearName).MinPassingScore),
+                entry?.RecordedByMembershipId, null, null, null, entry?.CorrectionReason, entry?.UpdatedAtUtc ?? entry?.CreatedAtUtc,
+                periodScores, allPublished && finals.Length == 4 ? GradingWorkflowRules.Average(finals.Select(x => x.NumericScore)) : null, locked, ownershipBlocked);
+        }).ToArray();
+        var graded = rows.Where(x => x.NumericScore.HasValue).ToArray();
+        var access = await authorization.ResolveUserAccessInCurrentTenantAsync(tenantContextAccessor.Current.UserId!.Value, false, cancellationToken);
+        var entitlement = await entitlements.GetCurrentAsync(cancellationToken);
+        var canWriteModule = entitlement.Modules.Any(x => x.Code == "grading" && x.CanWrite);
+        var canMutate = !course.IsClosed && policyReady && !rowBlocked && !locked && canWriteModule;
+        var canRecord = canMutate && access.EffectivePermissions.Contains(PermissionCatalog.InstitutionGradingRecord);
+        var canPublish = canMutate && access.EffectivePermissions.Contains(PermissionCatalog.InstitutionGradingPublish) && rows.Length > 0 && rows.All(x => x.NumericScore.HasValue);
+        if (!canWriteModule) reason = "El módulo de calificaciones no permite escrituras.";
+        return Result.Success(new GradingWorkspaceOverviewDto(course.AcademicYearId, course.AcademicYearName, course.SectionId, course.SectionLabel,
+            course.SubjectId, course.SubjectName, period, policies.Select(x => MapPolicyDto(x, course.AcademicYearName)).ToArray(),
+            policy is null ? null : MapPolicyDto(policy, course.AcademicYearName),
+            new(rows.Length, graded.Length, 0, locked ? graded.Length : 0, graded.Length == 0 ? 0 : GradingWorkflowRules.Average(graded.Select(x => x.NumericScore!.Value)), rows.Count(x => x.IsPassing == true), policy is null ? 70 : MapPolicyDto(policy, course.AcademicYearName).MinPassingScore),
+            rows, course.TeacherAssignmentId, canRecord, canPublish,
+            !course.IsClosed && locked && !rowBlocked && canWriteModule && access.EffectivePermissions.Contains(PermissionCatalog.InstitutionGradingPublish), reason, PeriodDtos(publications)));
     }
 
-    public async Task<Result<GradesBatchRecordResultDto>> RecordSectionGradesBatchAsync(
-        RecordSectionGradesBatchCommand command,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<GradesBatchRecordResultDto>> RecordSectionGradesBatchAsync(RecordSectionGradesBatchCommand command, CancellationToken cancellationToken = default)
     {
         var scope = tenantContextAccessor.Current;
-        if (!scope.HasResolvedTenant || scope.TenantId is null)
+        var memberId = await ResolveTeacherAsync(cancellationToken);
+        if (memberId is null) return Result.Failure<GradesBatchRecordResultDto>(CourseNotFound());
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(scope.TenantId!.Value, cancellationToken);
+        var query = OwnCourses(memberId.Value, command.TeacherAssignmentId, command.SectionId, command.SubjectId);
+        var course = await query.SingleOrDefaultAsync(cancellationToken);
+        if (course is null) return Result.Failure<GradesBatchRecordResultDto>(CourseNotFound());
+        if (course.IsClosed) return Result.Failure<GradesBatchRecordResultDto>(ClosedYear());
+        var period = NormalizePeriod(command.PeriodCode);
+        if (!DefaultPeriods.Contains(period)) return Result.Failure<GradesBatchRecordResultDto>(InvalidPeriod());
+        var policy = await ActivePolicyAsync(course.AcademicYearId, cancellationToken);
+        if (policy is null || policy.Id != command.EvaluationPolicyVersionId || !GradingWorkflowRules.SupportsAnnualFinal(policy.RulesSpecificationJson))
+            return Result.Failure<GradesBatchRecordResultDto>(InvalidPolicy());
+        if (await dbContext.GradePeriodPublications.AnyAsync(x => x.TeacherAssignmentId == course.TeacherAssignmentId && x.PeriodCode == period && x.IsCurrent, cancellationToken))
+            return Result.Failure<GradesBatchRecordResultDto>(Error.Conflict("Grading.PeriodPublished", "Reabre explícitamente el período con un motivo antes de corregirlo."));
+        if (command.Grades.Count == 0 || command.Grades.Select(x => x.EnrollmentId).Distinct().Count() != command.Grades.Count)
+            return Result.Failure<GradesBatchRecordResultDto>(Error.Validation("Grading.InvalidBatch", "Incluye al menos un estudiante y no repitas matrículas."));
+        if (command.Grades.Any(x => x.NumericScore is < 0 or > 100 || decimal.Round(x.NumericScore, 2) != x.NumericScore))
+            return Result.Failure<GradesBatchRecordResultDto>(Error.Validation("GradeEntry.InvalidScore", "La calificación debe estar entre 0 y 100 y tener como máximo dos decimales."));
+        var ids = command.Grades.Select(x => x.EnrollmentId).ToArray();
+        if (await dbContext.StudentEnrollments.CountAsync(x => x.SectionId == course.SectionId && x.Status == EnrollmentStatus.Active && ids.Contains(x.Id), cancellationToken) != ids.Length)
+            return Result.Failure<GradesBatchRecordResultDto>(Error.Validation("Grading.InvalidSectionEnrollment", "Una o más matrículas no pertenecen al curso activo."));
+        var existing = await dbContext.GradeEntries.Where(x => x.SubjectId == course.SubjectId && x.PeriodCode == period && ids.Contains(x.EnrollmentId)).ToDictionaryAsync(x => x.EnrollmentId, cancellationToken);
+        if (existing.Values.Any(x => x.RecordedByMembershipId != memberId || x.TeacherAssignmentId != course.TeacherAssignmentId))
+            return Result.Failure<GradesBatchRecordResultDto>(OwnershipConflict());
+        var created = 0;
+        foreach (var input in command.Grades)
         {
-            return Result.Failure<GradesBatchRecordResultDto>(Error.Forbidden(
-                "Tenant.Required",
-                "La operación requiere un contexto institucional activo."));
-        }
-
-        var tenantId = scope.TenantId.Value;
-
-        if (command.Grades.Count == 0)
-        {
-            return Result.Failure<GradesBatchRecordResultDto>(Error.Validation(
-                "Grading.EmptyBatch",
-                "Debe proporcionar al menos una calificación para guardar."));
-        }
-
-        var membershipId = await ResolveActiveMembershipIdAsync(tenantId, scope, cancellationToken);
-        if (membershipId is null)
-        {
-            return Result.Failure<GradesBatchRecordResultDto>(Error.Forbidden(
-                "Grading.MembershipRequired",
-                "Solo un miembro activo de la institución puede registrar calificaciones."));
-        }
-
-        var section = await dbContext.SchoolSections
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == command.SectionId, cancellationToken);
-
-        if (section is null)
-        {
-            return Result.Failure<GradesBatchRecordResultDto>(Error.NotFound(
-                "Academic.SectionNotFound",
-                "La sección seleccionada no existe en esta institución."));
-        }
-
-        var subject = await dbContext.Subjects
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == command.SubjectId, cancellationToken);
-
-        if (subject is null)
-        {
-            return Result.Failure<GradesBatchRecordResultDto>(Error.NotFound(
-                "Academic.SubjectNotFound",
-                "La asignatura seleccionada no existe en esta institución."));
-        }
-
-        var policy = await dbContext.EvaluationPolicyVersions
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == command.EvaluationPolicyVersionId, cancellationToken);
-
-        if (policy is null || policy.AcademicYearId != section.AcademicYearId)
-        {
-            return Result.Failure<GradesBatchRecordResultDto>(Error.Validation(
-                "Grading.InvalidPolicyVersion",
-                "La política de evaluación seleccionada no corresponde al año escolar de la sección."));
-        }
-
-        var normalizedPeriod = command.PeriodCode.Trim().ToUpperInvariant();
-        var requestedEnrollmentIds = command.Grades.Select(x => x.EnrollmentId).Distinct().ToList();
-
-        if (requestedEnrollmentIds.Count != command.Grades.Count)
-        {
-            return Result.Failure<GradesBatchRecordResultDto>(Error.Validation(
-                "Grading.DuplicateEnrollmentInBatch",
-                "El lote contiene múltiples calificaciones para el mismo estudiante."));
-        }
-
-        var validEnrollmentIds = await dbContext.StudentEnrollments
-            .AsNoTracking()
-            .Where(x => x.SectionId == command.SectionId &&
-                        x.Status == EnrollmentStatus.Active &&
-                        requestedEnrollmentIds.Contains(x.Id))
-            .Select(x => x.Id)
-            .ToListAsync(cancellationToken);
-
-        if (validEnrollmentIds.Count != requestedEnrollmentIds.Count)
-        {
-            return Result.Failure<GradesBatchRecordResultDto>(Error.Validation(
-                "Grading.InvalidSectionEnrollment",
-                "Una o más matrículas no pertenecen a la sección seleccionada o no están activas."));
-        }
-
-        var existingEntries = await dbContext.GradeEntries
-            .Where(x => x.SubjectId == command.SubjectId &&
-                        x.PeriodCode == normalizedPeriod &&
-                        requestedEnrollmentIds.Contains(x.EnrollmentId))
-            .ToDictionaryAsync(x => x.EnrollmentId, cancellationToken);
-
-        var createdCount = 0;
-        var updatedCount = 0;
-
-        foreach (var gradeInput in command.Grades)
-        {
-            if (existingEntries.TryGetValue(gradeInput.EnrollmentId, out var existingEntry))
+            if (existing.TryGetValue(input.EnrollmentId, out var entry))
             {
-                var updateResult = existingEntry.UpdateScore(
-                    gradeInput.NumericScore,
-                    membershipId.Value,
-                    gradeInput.CorrectionReason);
-
-                if (updateResult.IsFailure)
-                {
-                    return Result.Failure<GradesBatchRecordResultDto>(updateResult.Error);
-                }
-
-                updatedCount++;
+                var bound = entry.BindDraftPolicy(policy.Id);
+                if (bound.IsFailure) return Result.Failure<GradesBatchRecordResultDto>(bound.Error);
+                var updated = entry.UpdateScore(input.NumericScore, memberId.Value, input.CorrectionReason);
+                if (updated.IsFailure) return Result.Failure<GradesBatchRecordResultDto>(updated.Error);
             }
             else
             {
-                var createResult = GradeEntry.RecordDraft(
-                    tenantId,
-                    gradeInput.EnrollmentId,
-                    command.SubjectId,
-                    command.EvaluationPolicyVersionId,
-                    normalizedPeriod,
-                    gradeInput.NumericScore,
-                    membershipId.Value);
-
-                if (createResult.IsFailure)
-                {
-                    return Result.Failure<GradesBatchRecordResultDto>(createResult.Error);
-                }
-
-                dbContext.GradeEntries.Add(createResult.Value);
-                createdCount++;
+                var recorded = GradeEntry.RecordDraft(scope.TenantId.Value, input.EnrollmentId, course.SubjectId, policy.Id, period, input.NumericScore, memberId.Value, course.TeacherAssignmentId);
+                if (recorded.IsFailure) return Result.Failure<GradesBatchRecordResultDto>(recorded.Error);
+                dbContext.GradeEntries.Add(recorded.Value); created++;
             }
         }
-
-        dbContext.AuditLogs.Add(AuditLogEntry.Create(
-            tenantId: tenantId,
-            actorUserId: scope.UserId,
-            actorAccessType: scope.AccessType.ToString(),
-            supportAccessGrantId: scope.SupportAccessGrantId,
-            action: "grading.batch_recorded",
-            resourceType: nameof(GradeEntry),
-            resourceId: $"{command.SectionId}:{command.SubjectId}:{normalizedPeriod}",
-            summary: $"Calificaciones registradas para '{subject.Name}' ({normalizedPeriod}) en sección '{section.Code}' ({createdCount} nuevas, {updatedCount} actualizadas)."));
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        return Result.Success(new GradesBatchRecordResultDto(
-            command.SectionId,
-            command.SubjectId,
-            normalizedPeriod,
-            command.Grades.Count,
-            createdCount,
-            updatedCount));
+        Audit("grading.batch_recorded", course.TeacherAssignmentId.ToString(), $"Notas propias {period}: {created} nuevas, {command.Grades.Count - created} borradores actualizados.");
+        try { await dbContext.SaveChangesAsync(cancellationToken); await transaction.CommitAsync(cancellationToken); }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        { return Result.Failure<GradesBatchRecordResultDto>(OwnershipConflict()); }
+        return Result.Success(new GradesBatchRecordResultDto(course.SectionId, course.SubjectId, period, command.Grades.Count, created, command.Grades.Count - created));
     }
 
-    public async Task<Result<GradeEntryDto>> ApproveGradeEntryAsync(
-        Guid gradeEntryId,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<PeriodPublicationDto>> PublishPeriodAsync(Guid assignmentId, string periodCode, Guid policyId, CancellationToken cancellationToken = default)
+    {
+        var memberId = await ResolveTeacherAsync(cancellationToken);
+        if (memberId is null) return Result.Failure<PeriodPublicationDto>(CourseNotFound());
+        await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantContextAccessor.Current.TenantId!.Value, cancellationToken);
+        var course = await OwnCourses(memberId.Value, assignmentId).SingleOrDefaultAsync(cancellationToken);
+        if (course is null) return Result.Failure<PeriodPublicationDto>(CourseNotFound());
+        if (course.IsClosed) return Result.Failure<PeriodPublicationDto>(ClosedYear());
+        var period = NormalizePeriod(periodCode);
+        if (!DefaultPeriods.Contains(period)) return Result.Failure<PeriodPublicationDto>(InvalidPeriod());
+        var policy = await ActivePolicyAsync(course.AcademicYearId, cancellationToken);
+        if (policy is null || policy.Id != policyId || !GradingWorkflowRules.SupportsAnnualFinal(policy.RulesSpecificationJson)) return Result.Failure<PeriodPublicationDto>(InvalidPolicy());
+        var previous = await dbContext.GradePeriodPublications.Where(x => x.TeacherAssignmentId == assignmentId && x.PeriodCode == period).OrderByDescending(x => x.VersionNumber).FirstOrDefaultAsync(cancellationToken);
+        if (previous is not null && previous.PublishedByMembershipId != memberId) return Result.Failure<PeriodPublicationDto>(OwnershipConflict());
+        if (previous?.IsCurrent == true) return Result.Failure<PeriodPublicationDto>(Error.Conflict("Grading.PeriodPublished", "El período ya está publicado."));
+        var ids = await dbContext.StudentEnrollments.AsNoTracking().Where(x => x.SectionId == course.SectionId && x.Status == EnrollmentStatus.Active).Select(x => x.Id).ToArrayAsync(cancellationToken);
+        var entries = await dbContext.GradeEntries.Where(x => ids.Contains(x.EnrollmentId) && x.SubjectId == course.SubjectId && x.PeriodCode == period).ToListAsync(cancellationToken);
+        if (ids.Length == 0 || entries.Count != ids.Length) return Result.Failure<PeriodPublicationDto>(Error.Conflict("Grading.IncompletePeriod", "Completa las notas de todos los estudiantes activos antes de publicar."));
+        if (entries.Any(x => x.RecordedByMembershipId != memberId || x.TeacherAssignmentId != assignmentId || x.EvaluationPolicyVersionId != policyId)) return Result.Failure<PeriodPublicationDto>(OwnershipConflict());
+        var publicationResult = GradePeriodPublication.Publish(tenantContextAccessor.Current.TenantId.Value, assignmentId, course.SectionId, course.AcademicYearId, policyId,
+            period, (previous?.VersionNumber ?? 0) + 1, memberId.Value, GradingWorkflowRules.RosterFingerprint(ids), ids.Length, previous?.Id);
+        if (publicationResult.IsFailure) return Result.Failure<PeriodPublicationDto>(publicationResult.Error);
+        var publication = publicationResult.Value;
+        dbContext.GradePeriodPublications.Add(publication);
+        foreach (var entry in entries)
+        { dbContext.PublishedGradeScores.Add(PublishedGradeScore.Capture(publication.TenantId, publication.Id, entry.EnrollmentId, entry.NumericScore).Value); entry.MarkPublished(); }
+        Audit("grading.period_published", publication.Id.ToString(), $"Publicación propia {period} v{publication.VersionNumber}; {ids.Length} estudiantes.");
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return Result.Success(new PeriodPublicationDto(period, publication.Id, publication.VersionNumber, true, publication.PublishedAtUtc));
+    }
+
+    public async Task<Result> ReopenPeriodAsync(Guid assignmentId, string periodCode, string reason, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 5 || reason.Trim().Length > 400)
+            return Result.Failure(Error.Validation("Grading.CorrectionReasonRequired", "Indica un motivo de corrección de entre 5 y 400 caracteres."));
+        var memberId = await ResolveTeacherAsync(cancellationToken);
+        if (memberId is null) return Result.Failure(CourseNotFound());
+        await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantContextAccessor.Current.TenantId!.Value, cancellationToken);
+        var course = await OwnCourses(memberId.Value, assignmentId).SingleOrDefaultAsync(cancellationToken);
+        if (course is null) return Result.Failure(CourseNotFound());
+        if (course.IsClosed) return Result.Failure(ClosedYear());
+        var period = NormalizePeriod(periodCode);
+        var publication = await dbContext.GradePeriodPublications.SingleOrDefaultAsync(x => x.TeacherAssignmentId == assignmentId && x.PeriodCode == period && x.IsCurrent, cancellationToken);
+        if (publication is null) return Result.Failure(Error.Conflict("Grading.PeriodNotPublished", "No hay una publicación vigente para reabrir."));
+        if (publication.PublishedByMembershipId != memberId) return Result.Failure(OwnershipConflict());
+        publication.Reopen();
+        await dbContext.SaveChangesAsync(cancellationToken);
+        var entries = await dbContext.GradeEntries.Where(x => x.TeacherAssignmentId == assignmentId && x.PeriodCode == period && x.RecordedByMembershipId == memberId).ToListAsync(cancellationToken);
+        foreach (var entry in entries) entry.ReopenForCorrection(reason);
+        Audit("grading.period_reopened", publication.Id.ToString(), $"Rectificación explícita del período {period}; nueva revisión final requerida.");
+        await dbContext.SaveChangesAsync(cancellationToken); await tx.CommitAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public Task<Result<GradeEntryDto>> ApproveGradeEntryAsync(Guid gradeEntryId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Failure<GradeEntryDto>(Error.Conflict("Grading.LegacyApprovalDisabled", "La revisión final corresponde al tutor de la sección después de las cuatro publicaciones de todas las materias.")));
+
+    private async Task<Guid?> ResolveTeacherAsync(CancellationToken ct)
     {
         var scope = tenantContextAccessor.Current;
-        if (!scope.HasResolvedTenant || scope.TenantId is null)
-        {
-            return Result.Failure<GradeEntryDto>(Error.Forbidden(
-                "Tenant.Required",
-                "La operación requiere un contexto institucional activo."));
-        }
-
-        var tenantId = scope.TenantId.Value;
-        var approverMembershipId = await ResolveActiveMembershipIdAsync(tenantId, scope, cancellationToken);
-        if (approverMembershipId is null)
-        {
-            return Result.Failure<GradeEntryDto>(Error.Forbidden(
-                "Grading.MembershipRequired",
-                "Solo un miembro activo de la institución con permiso de aprobación puede aprobar calificaciones."));
-        }
-
-        var entry = await dbContext.GradeEntries
-            .FirstOrDefaultAsync(x => x.Id == gradeEntryId, cancellationToken);
-
-        if (entry is null)
-        {
-            return Result.Failure<GradeEntryDto>(Error.NotFound(
-                "GradeEntry.NotFound",
-                "El registro de calificación solicitado no existe en esta institución."));
-        }
-
-        var approveResult = entry.Approve(approverMembershipId.Value);
-        if (approveResult.IsFailure)
-        {
-            return Result.Failure<GradeEntryDto>(approveResult.Error);
-        }
-
-        dbContext.AuditLogs.Add(AuditLogEntry.Create(
-            tenantId: tenantId,
-            actorUserId: scope.UserId,
-            actorAccessType: scope.AccessType.ToString(),
-            supportAccessGrantId: scope.SupportAccessGrantId,
-            action: "grading.entry_approved",
-            resourceType: nameof(GradeEntry),
-            resourceId: entry.Id.ToString(),
-            summary: $"Calificación {entry.NumericScore} ({entry.PeriodCode}) aprobada para publicación por membresía {approverMembershipId.Value}."));
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        return Result.Success(new GradeEntryDto(
-            entry.Id,
-            entry.EnrollmentId,
-            entry.SubjectId,
-            entry.EvaluationPolicyVersionId,
-            entry.PeriodCode,
-            entry.NumericScore,
-            entry.Status.ToString(),
-            entry.RecordedByMembershipId,
-            entry.ApprovedByMembershipId,
-            entry.CorrectionReason,
-            entry.UpdatedAtUtc ?? entry.CreatedAtUtc));
+        if (scope.ExecutionMode != DatabaseExecutionMode.Tenant || scope.TenantId is null || scope.UserId is null) return null;
+        return await (from m in dbContext.TenantMemberships.AsNoTracking()
+                      join u in dbContext.Users.AsNoTracking() on m.UserId equals u.Id
+                      where m.TenantId == scope.TenantId && m.UserId == scope.UserId && m.Status == MembershipStatus.Active && u.IsActive &&
+                          dbContext.TenantMembershipRoles.Any(mr => mr.TenantId == m.TenantId && mr.MembershipId == m.Id &&
+                              dbContext.InstitutionRoles.Any(r => r.TenantId == mr.TenantId && r.Id == mr.RoleId && r.Code == SystemRoleCatalog.Teacher))
+                      select (Guid?)m.Id).SingleOrDefaultAsync(ct);
     }
-
-    internal static EvaluationPolicyVersionDto MapPolicyDto(EvaluationPolicyVersion policy, string academicYearName)
+    private IQueryable<OwnCourse> OwnCourses(Guid memberId, Guid? assignmentId = null, Guid? sectionId = null, Guid? subjectId = null, Guid? yearId = null) => from a in dbContext.TeacherAssignments.AsNoTracking()
+                                                                                                                                                               join y in dbContext.AcademicYears.AsNoTracking() on a.AcademicYearId equals y.Id
+                                                                                                                                                               join s in dbContext.SchoolSections.AsNoTracking() on a.SectionId equals s.Id
+                                                                                                                                                               join g in dbContext.GradeLevels.AsNoTracking() on s.GradeLevelId equals g.Id
+                                                                                                                                                               join subject in dbContext.Subjects.AsNoTracking() on a.SubjectId equals subject.Id
+                                                                                                                                                               where a.TenantId == tenantContextAccessor.Current.TenantId && a.TeacherMembershipId == memberId &&
+                                                                                                                                                                   (!assignmentId.HasValue || a.Id == assignmentId) && (!sectionId.HasValue || a.SectionId == sectionId) &&
+                                                                                                                                                                   (!subjectId.HasValue || a.SubjectId == subjectId) && (!yearId.HasValue || a.AcademicYearId == yearId)
+                                                                                                                                                               orderby y.StartDate descending, g.DisplayName, s.Code, subject.Name
+                                                                                                                                                               select new OwnCourse(a.Id, y.Id, y.Name, s.Id, g.DisplayName + " · Sección " + s.Code, subject.Id, subject.Name, y.IsClosed);
+    private Task<EvaluationPolicyVersion?> ActivePolicyAsync(Guid yearId, CancellationToken ct) => dbContext.EvaluationPolicyVersions.AsNoTracking()
+        .Where(x => x.AcademicYearId == yearId).OrderByDescending(x => x.VersionNumber).ThenByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Id).FirstOrDefaultAsync(ct);
+    private static PeriodPublicationDto[] PeriodDtos(IEnumerable<GradePeriodPublication> publications) => DefaultPeriods.Select(period =>
+    { var p = publications.Where(x => x.PeriodCode == period).OrderByDescending(x => x.VersionNumber).FirstOrDefault(); return new PeriodPublicationDto(period, p?.Id, p?.VersionNumber ?? 0, p?.IsCurrent == true, p?.PublishedAtUtc); }).ToArray();
+    private void Audit(string action, string id, string summary) => dbContext.AuditLogs.Add(AuditLogEntry.Create(
+        tenantContextAccessor.Current.TenantId, tenantContextAccessor.Current.UserId, tenantContextAccessor.Current.AccessType.ToString(),
+        tenantContextAccessor.Current.SupportAccessGrantId, action, "Grading", id, summary));
+    private async Task<GradingWorkspaceOverviewDto> PolicyWorkspaceAsync(Guid? yearId, string period, CancellationToken ct)
     {
-        var minPassingScore = 70m;
-        IReadOnlyList<string> enabledPeriods = DefaultPeriods;
-
-        try
-        {
-            var parsed = JsonSerializer.Deserialize<PolicyRulesPayload>(
-                policy.RulesSpecificationJson,
-                CaseInsensitiveJsonOptions);
-
-            if (parsed is not null)
-            {
-                if (parsed.MinPassingScore is > 0 and <= 100)
-                {
-                    minPassingScore = parsed.MinPassingScore;
-                }
-
-                if (parsed.EnabledPeriods is { Count: > 0 })
-                {
-                    enabledPeriods = parsed.EnabledPeriods;
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // Usa valores por defecto si el JSON fue personalizado manualmente
-        }
-
-        return new EvaluationPolicyVersionDto(
-            policy.Id,
-            policy.AcademicYearId,
-            academicYearName,
-            policy.PolicyCode,
-            policy.VersionNumber,
-            policy.Name,
-            policy.RulesSpecificationJson,
-            minPassingScore,
-            enabledPeriods,
-            policy.IsValidatedWithPilotSchool,
-            policy.CreatedAtUtc);
+        var query = dbContext.AcademicYears.AsNoTracking().AsQueryable();
+        if (yearId.HasValue) query = query.Where(x => x.Id == yearId.Value);
+        var year = await query.OrderBy(x => x.IsClosed).ThenByDescending(x => x.StartDate).FirstOrDefaultAsync(ct);
+        if (year is null) return EmptyWorkspace(period, "No hay un año escolar disponible.");
+        var policies = await dbContext.EvaluationPolicyVersions.AsNoTracking().Where(x => x.AcademicYearId == year.Id)
+            .OrderByDescending(x => x.VersionNumber).ThenByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Id).ToListAsync(ct);
+        var mapped = policies.Select(x => MapPolicyDto(x, year.Name)).ToArray();
+        return EmptyWorkspace(period, "No tienes materias asignadas.") with
+        { SelectedAcademicYearId = year.Id, SelectedAcademicYearName = year.Name, Policies = mapped, ActivePolicy = mapped.FirstOrDefault() };
     }
-
-    private async Task<Guid?> ResolveActiveMembershipIdAsync(
-        Guid tenantId,
-        ExecutionScopeContext scope,
-        CancellationToken cancellationToken)
-    {
-        if (scope.MembershipId.HasValue && scope.MembershipId.Value != Guid.Empty)
-        {
-            return scope.MembershipId.Value;
-        }
-
-        if (!scope.UserId.HasValue || scope.UserId.Value == Guid.Empty)
-        {
-            return null;
-        }
-
-        return await dbContext.TenantMemberships
-            .AsNoTracking()
-            .Where(x => x.TenantId == tenantId &&
-                        x.UserId == scope.UserId.Value &&
-                        x.Status == MembershipStatus.Active)
-            .Select(x => (Guid?)x.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    private sealed record PolicyRulesPayload(
-        decimal MinPassingScore,
-        decimal MaxScore,
-        IReadOnlyList<string> EnabledPeriods,
-        string? Notes);
+    private static GradingWorkspaceOverviewDto EmptyWorkspace(string period, string reason) => new(null, null, null, null, null, null, period, [], null,
+        new(0, 0, 0, 0, 0, 0, 70), [], BlockedReason: reason, PeriodPublications: DefaultPeriods.Select(p => new PeriodPublicationDto(p, null, 0, false, null)).ToArray());
+    private static string NormalizePeriod(string period) => period.Trim().ToUpperInvariant();
+    private static Error CourseNotFound() => Error.NotFound("Grading.CourseNotFound", "La materia y el curso no pertenecen a tu carga docente activa.");
+    private static Error ClosedYear() => Error.Conflict("AcademicYear.Closed", "El año escolar está cerrado.");
+    private static Error InvalidPeriod() => Error.Validation("Grading.InvalidPeriod", "Selecciona P1, P2, P3 o P4. La final se calcula desde publicaciones y no se registra manualmente.");
+    private static Error InvalidPolicy() => Error.Validation("Grading.InvalidPolicyVersion", "Selecciona la política vigente del año con promedio aritmético de cuatro notas consolidadas.");
+    private static Error OwnershipConflict() => Error.Conflict("Grading.OwnershipConflict", "Existen notas históricas o de otro autor para esta carga; se requiere un traspaso explícito y no se pueden apropiar.");
+    private sealed record OwnCourse(Guid TeacherAssignmentId, Guid AcademicYearId, string AcademicYearName, Guid SectionId, string SectionLabel, Guid SubjectId, string SubjectName, bool IsClosed);
 }

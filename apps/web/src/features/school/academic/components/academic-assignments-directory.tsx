@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SchoolIcon } from "@/components/shared/school-icon";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { SchoolPagination } from "../../components/school-pagination";
 import {
   Table,
   TableHeader,
@@ -14,6 +15,7 @@ import { getInitials } from "../schemas/academic-schemas";
 import { AcademicYearFilter } from "./academic-filters";
 import { AcademicIcon } from "./academic-icon";
 import type { AcademicState } from "../hooks/use-academic-workspace";
+import { useAcademicAssignmentDirectory } from "../hooks/use-academic-assignment-directory";
 import styles from "./academic.module.css";
 export function AcademicAssignmentsDirectory({
   state: s,
@@ -22,10 +24,11 @@ export function AcademicAssignmentsDirectory({
   state: AcademicState;
   canManage: boolean;
 }) {
+  const list = useAcademicAssignmentDirectory(s);
   return (
     <>
       <div className={styles.filters}>
-        <AcademicYearFilter state={s} />
+        <AcademicYearFilter state={{ ...s, setSelectedAcademicYearId: list.setAcademicYear }} />
         {s.filteredAssignments.length > 0 && (
           <SegmentedControl
             name="assignment-view"
@@ -35,7 +38,7 @@ export function AcademicAssignmentsDirectory({
               { value: "teacher", label: "Por docente" },
             ]}
             value={s.assignmentView}
-            onValueChange={s.setAssignmentView}
+            onValueChange={list.setView}
           />
         )}
       </div>
@@ -58,7 +61,7 @@ export function AcademicAssignmentsDirectory({
         </section>
       ) : s.assignmentView === "teacher" ? (
         <div className="flex flex-col gap-3">
-          {s.teacherGroups.map((group) => (
+          {list.teachers.rows.map((group) => (
             <section
               className="bg-school-surface rounded-school-card overflow-hidden"
               key={group.teacherMembershipId}
@@ -112,7 +115,7 @@ export function AcademicAssignmentsDirectory({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {s.filteredAssignments.map((item) => (
+                {list.assignments.rows.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="font-semibold">
                       {item.gradeLevelName} {item.sectionCode}
@@ -126,7 +129,7 @@ export function AcademicAssignmentsDirectory({
             </Table>
           </div>
           <ul className="divide-school-border divide-y md:hidden">
-            {s.filteredAssignments.map((item) => (
+            {list.assignments.rows.map((item) => (
               <li className="space-y-1 p-5" key={item.id}>
                 <p className="text-school-body font-semibold">{item.subjectName}</p>
                 <p className="text-school-small">
@@ -139,6 +142,9 @@ export function AcademicAssignmentsDirectory({
             ))}
           </ul>
         </section>
+      )}
+      {list.pagination.pages > 1 && (
+        <SchoolPagination variant="school" {...list.pagination} onPage={list.pagination.setPage} />
       )}
     </>
   );
