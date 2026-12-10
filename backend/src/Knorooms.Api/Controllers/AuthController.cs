@@ -4,6 +4,7 @@ using Knorooms.Api.Contracts;
 using Knorooms.Modules.Modules.Identity.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Knorooms.Api.Controllers;
 
@@ -21,7 +22,8 @@ public sealed class AuthController(
     IValidator<RefreshTokenRequest> refreshValidator) : ControllerBase
 {
     [HttpPost("login")]
-    public async Task<ActionResult<IssuedTokensDto>> Login(
+    [EnableRateLimiting("auth-login")]
+    public async Task<ActionResult> Login(
         [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
     {
@@ -31,22 +33,31 @@ public sealed class AuthController(
             return this.ToValidationProblem(validation);
         }
 
-        var issued = await identityService.LoginWithPasswordAsync(
+        var outcome = await identityService.LoginAsync(
             request.Email,
             request.Password,
             cancellationToken);
 
-        if (issued is null)
+        if (outcome is null)
         {
             return UnauthorizedProblem(
                 "Credenciales inválidas",
                 "El correo electrónico o la contraseña no son correctos, o la cuenta está bloqueada.");
         }
 
-        return Ok(issued);
+        if (outcome.MfaRequired)
+        {
+            return Ok(new MfaChallengeResponse(
+                MfaRequired: true,
+                ChallengeToken: outcome.ChallengeToken!,
+                ChallengeExpiresAtUtc: outcome.ChallengeExpiresAtUtc!.Value));
+        }
+
+        return Ok(outcome.Tokens!);
     }
 
     [HttpPost("refresh")]
+    [EnableRateLimiting("auth-refresh")]
     public async Task<ActionResult<IssuedTokensDto>> Refresh(
         [FromBody] RefreshTokenRequest request,
         CancellationToken cancellationToken)

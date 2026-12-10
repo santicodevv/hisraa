@@ -142,7 +142,7 @@ internal sealed class IdentityService(
             memberships);
     }
 
-    public async Task<IssuedTokensDto?> LoginWithPasswordAsync(
+    public async Task<LoginOutcomeDto?> LoginAsync(
         string email,
         string password,
         CancellationToken cancellationToken = default)
@@ -153,13 +153,20 @@ internal sealed class IdentityService(
         }
 
         var policy = authPolicy.Get();
-        var now = DateTimeOffset.UtcNow;
         var normalizedEmail = email.Trim().ToLowerInvariant();
 
         using var platformScope = BeginPlatformScope();
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         var user = await dbContext.Users
-            .FirstOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
+            .FromSqlInterpolated($"SELECT * FROM users WHERE email = {normalizedEmail} FOR UPDATE")
+            .FirstOrDefaultAsync(cancellationToken);
+        // El middleware puede haber cargado la cuenta antes de un restablecimiento concurrente.
+        if (user is not null)
+        {
+            await dbContext.Entry(user).ReloadAsync(cancellationToken);
+        }
+        var now = DateTimeOffset.UtcNow;
 
         if (user is null)
         {
@@ -169,6 +176,7 @@ internal sealed class IdentityService(
                 resourceId: normalizedEmail,
                 summary: "Intento de inicio de sesión fallido: cuenta inexistente.",
                 cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return null;
         }
 
@@ -180,6 +188,7 @@ internal sealed class IdentityService(
                 resourceId: user.Id.ToString(),
                 summary: "Intento de inicio de sesión fallido: cuenta inactiva.",
                 cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return null;
         }
 
@@ -191,6 +200,7 @@ internal sealed class IdentityService(
                 resourceId: user.Id.ToString(),
                 summary: "Intento de inicio de sesión fallido: cuenta bloqueada por intentos fallidos.",
                 cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return null;
         }
 
@@ -208,13 +218,45 @@ internal sealed class IdentityService(
                 resourceId: user.Id.ToString(),
                 summary: "Intento de inicio de sesión fallido: credenciales inválidas.",
                 cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return null;
         }
 
         user.ClearLoginFailures(now);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        var issued = await IssueAndPersistTokensAsync(user, policy, now, cancellationToken);
+        var hasEnabledMfa = await dbContext.UserMfaEnrollments
+            .AsNoTracking()
+            .AnyAsync(e => e.UserId == user.Id && e.IsEnabled, cancellationToken);
+
+        if (hasEnabledMfa)
+        {
+            var rawChallengeToken = tokenIssuer.CreateRefreshTokenValue();
+            var challengeResult = MfaLoginChallenge.Create(user.Id, rawChallengeToken, now);
+            if (challengeResult.IsFailure)
+            {
+                throw new InvalidOperationException(challengeResult.Error.Description);
+            }
+
+            dbContext.MfaLoginChallenges.Add(challengeResult.Value);
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            await WriteAuditAsync(
+                actorUserId: user.Id,
+                action: "auth.mfa.challenge.issued",
+                resourceId: user.Id.ToString(),
+                summary: "Contraseña verificada; desafío MFA emitido para completar el acceso.",
+                cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+            return new LoginOutcomeDto(
+                MfaRequired: true,
+                Tokens: null,
+                ChallengeToken: rawChallengeToken,
+                ChallengeExpiresAtUtc: challengeResult.Value.ExpiresAtUtc);
+        }
+
+        var issued = await IssueAndPersistTokensAsync(user, policy, now, hasMultiFactor: false, cancellationToken);
 
         await WriteAuditAsync(
             actorUserId: user.Id,
@@ -223,7 +265,17 @@ internal sealed class IdentityService(
             summary: "Inicio de sesión exitoso con credencial local.",
             cancellationToken);
 
-        return issued;
+        await transaction.CommitAsync(cancellationToken);
+        return new LoginOutcomeDto(MfaRequired: false, Tokens: issued, ChallengeToken: null, ChallengeExpiresAtUtc: null);
+    }
+
+    public async Task<IssuedTokensDto?> LoginWithPasswordAsync(
+        string email,
+        string password,
+        CancellationToken cancellationToken = default)
+    {
+        var outcome = await LoginAsync(email, password, cancellationToken);
+        return outcome is { MfaRequired: false, Tokens: not null } ? outcome.Tokens : null;
     }
 
     public async Task<IssuedTokensDto?> RefreshTokensAsync(
@@ -236,7 +288,6 @@ internal sealed class IdentityService(
         }
 
         var policy = authPolicy.Get();
-        var now = DateTimeOffset.UtcNow;
         var tokenHash = RefreshToken.ComputeTokenHash(refreshToken.Trim());
 
         using var platformScope = BeginPlatformScope();
@@ -249,6 +300,18 @@ internal sealed class IdentityService(
             return null;
         }
 
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var user = await dbContext.Users
+            .FromSqlInterpolated($"SELECT * FROM users WHERE id = {existing.UserId} FOR UPDATE")
+            .FirstOrDefaultAsync(cancellationToken);
+        if (user is not null)
+        {
+            await dbContext.Entry(user).ReloadAsync(cancellationToken);
+        }
+        // Volver a comprobar el token después de esperar al cambio de contraseña u otra rotación.
+        await dbContext.Entry(existing).ReloadAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+
         // Reutilización de un token ya rotado/revocado: se revocan todos los tokens del usuario.
         if (!existing.IsActiveAt(now))
         {
@@ -257,16 +320,15 @@ internal sealed class IdentityService(
                 .ExecuteUpdateAsync(
                     setters => setters.SetProperty(t => t.RevokedAtUtc, now),
                     cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return null;
         }
-
-        var user = await dbContext.Users
-            .FirstOrDefaultAsync(u => u.Id == existing.UserId, cancellationToken);
 
         if (user is null || !user.IsActive)
         {
             existing.Revoke(now);
             await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return null;
         }
 
@@ -275,10 +337,11 @@ internal sealed class IdentityService(
         {
             existing.Revoke(now);
             await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return null;
         }
 
-        var issued = await IssueAndPersistTokensAsync(user, policy, now, cancellationToken);
+        var issued = await IssueAndPersistTokensAsync(user, policy, now, existing.HasMultiFactor, cancellationToken);
         var newHash = RefreshToken.ComputeTokenHash(issued.RefreshToken);
 
         var replacement = await dbContext.RefreshTokens
@@ -287,6 +350,7 @@ internal sealed class IdentityService(
         existing.Revoke(now, replacement?.Id);
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        await transaction.CommitAsync(cancellationToken);
         return issued;
     }
 
@@ -340,11 +404,9 @@ internal sealed class IdentityService(
         UserAccount user,
         IdentityAuthPolicy policy,
         DateTimeOffset now,
+        bool hasMultiFactor,
         CancellationToken cancellationToken)
     {
-        var isPrivileged = user.IsPlatformAdmin || user.IsPlatformSupport;
-        var hasMultiFactor = !policy.EnforceMfaForPrivilegedRoles || !isPrivileged;
-
         var accessToken = tokenIssuer.CreateAccessToken(new AccessTokenDescriptor(
             Subject: user.Id,
             Issuer: policy.Issuer,
@@ -360,7 +422,8 @@ internal sealed class IdentityService(
             user.Id,
             RefreshToken.ComputeTokenHash(refreshTokenValue),
             now,
-            TokenLifetime.RefreshTokenLifetime);
+            TokenLifetime.RefreshTokenLifetime,
+            hasMultiFactor);
 
         if (refreshResult.IsFailure)
         {

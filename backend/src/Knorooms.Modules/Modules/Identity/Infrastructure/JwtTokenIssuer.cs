@@ -41,6 +41,8 @@ internal sealed class JwtTokenIssuer : ITokenIssuer
             ["sub"] = subject,
             ["aud"] = _options.Audience,
             ["iat"] = issuedAt,
+            // Conservar precisión para distinguir sesiones anteriores y posteriores a un cambio de contraseña en el mismo segundo.
+            ["issued_at_ticks"] = descriptor.IssuedAtUtc.UtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["nbf"] = issuedAt,
             ["exp"] = expiresUnix,
             ["email"] = descriptor.Email,
@@ -63,11 +65,10 @@ internal sealed class JwtTokenIssuer : ITokenIssuer
             payload["roles"] = roles.ToArray();
         }
 
-        if (descriptor.HasMultiFactor)
-        {
-            // Método de autenticación registrado ("pwd" por credencial local).
-            payload["amr"] = new[] { "pwd" };
-        }
+        // Método de autenticación registrado: ["pwd", "totp"] solo cuando MFA fue verificado realmente.
+        payload["amr"] = descriptor.HasMultiFactor
+            ? new[] { "pwd", "totp" }
+            : new[] { "pwd" };
 
         var encodedHeader = Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(header));
         var encodedPayload = Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(payload));

@@ -109,6 +109,11 @@ public interface IIdentityService
         Guid userId,
         CancellationToken cancellationToken = default);
 
+    Task<LoginOutcomeDto?> LoginAsync(
+        string email,
+        string password,
+        CancellationToken cancellationToken = default);
+
     Task<IssuedTokensDto?> LoginWithPasswordAsync(
         string email,
         string password,

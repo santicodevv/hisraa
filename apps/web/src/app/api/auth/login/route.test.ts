@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/auth/redis", () => ({
+  getRedisClient: () => {
+    throw new Error("Redis no disponible en esta prueba unitaria");
+  },
+}));
 const mocks = vi.hoisted(() => ({ login: vi.fn(), session: vi.fn() }));
 vi.mock("@/lib/auth/backend-auth", () => ({
   loginWithPassword: mocks.login,
@@ -11,6 +16,7 @@ vi.mock("@/lib/auth/session-store", () => ({
   getSessionCookieName: () => "knorooms_session",
   buildSessionCookieOptions: () => ({ httpOnly: true, sameSite: "lax", path: "/" }),
 }));
+import { resetMemoryRateLimiterForTests } from "@/lib/auth/rate-limit";
 import { POST } from "./route";
 function request(origin = "http://admin.localhost:3000") {
   return new NextRequest("http://admin.localhost:3000/api/auth/login", {
@@ -25,6 +31,7 @@ function request(origin = "http://admin.localhost:3000") {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  resetMemoryRateLimiterForTests();
   mocks.login.mockResolvedValue({
     ok: true,
     tokens: {
@@ -63,5 +70,16 @@ describe("Creación de sesión BFF", () => {
     });
     expect((await POST(request())).status).toBe(401);
     expect(mocks.session).not.toHaveBeenCalled();
+  });
+  it("limita los intentos de login aunque Redis no esté disponible", async () => {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      expect((await POST(request())).status).toBe(200);
+    }
+    const response = await POST(request());
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBeTruthy();
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(mocks.login).toHaveBeenCalledTimes(10);
+    expect(mocks.session).toHaveBeenCalledTimes(10);
   });
 });

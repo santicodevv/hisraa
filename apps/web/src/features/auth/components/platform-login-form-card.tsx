@@ -13,6 +13,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLoginForm } from "@/features/auth/hooks/use-login-form";
+import { useInlinePasswordRecovery } from "@/features/auth/hooks/use-inline-password-recovery";
+import { LoginRecoveryPanel } from "./login-recovery-panel";
+import { LoginMfaPanel } from "./login-mfa-panel";
+import recoveryStyles from "./login-recovery.module.css";
 export interface PlatformLoginFormCardProps {
   title: string;
   description: string;
@@ -25,7 +29,31 @@ export function PlatformLoginFormCard({
   returnTo = "/",
   hostLabel,
 }: PlatformLoginFormCardProps) {
-  const { form, problem, onSubmit } = useLoginForm({ returnTo });
+  const {
+    form,
+    problem,
+    onSubmit,
+    clearProblem,
+    mfaChallenge,
+    mfaCode,
+    setMfaCode,
+    mfaSubmitting,
+    onSubmitMfa,
+    cancelMfa,
+  } = useLoginForm({ returnTo });
+  const {
+    stage,
+    changing,
+    frameRef,
+    contentRef,
+    form: recoveryForm,
+    problem: recoveryProblem,
+    busy: recoveryBusy,
+    submit: submitRecovery,
+    openRecovery,
+    returnToLogin,
+  } = useInlinePasswordRecovery(form, clearProblem);
+  const loginBusy = form.formState.isSubmitting || changing;
   return (
     <main className="grid min-h-dvh bg-white lg:grid-cols-[1fr_1.1fr]">
       <section className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-12 text-white lg:flex xl:p-16">
@@ -71,7 +99,7 @@ export function PlatformLoginFormCard({
         <p className="relative text-xs text-slate-400">Gestión educativa · República Dominicana</p>
       </section>
       <section className="flex flex-col justify-center px-6 py-12 sm:px-12">
-        <div className="mx-auto w-full max-w-md">
+        <div className="mx-auto w-full max-w-md" data-login-region>
           <div className="mb-12 flex items-center gap-2 text-lg font-bold text-slate-950 lg:hidden">
             <GraduationCap className="size-7 text-blue-600" /> KNOROOMS
           </div>
@@ -79,47 +107,96 @@ export function PlatformLoginFormCard({
             <ShieldCheck className="size-3.5" />
             Acceso seguro
           </span>
-          <h2 className="text-3xl font-bold tracking-tight text-slate-950">Bienvenido de nuevo</h2>
-          <p className="mt-3 text-sm font-semibold text-slate-700">{title}</p>
-          <p className="mt-2 text-sm leading-6 text-slate-500">{description}</p>
-          {hostLabel ? <p className="text-muted mt-4 text-xs break-all">{hostLabel}</p> : null}
-          <div className="mt-8">{problem ? <ProblemAlert problem={problem} /> : null}</div>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="mt-6 space-y-5" noValidate>
-            <div className="space-y-2">
-              <Label htmlFor="login-email">Correo electrónico</Label>
-              <Input
-                id="login-email"
-                type="email"
-                autoComplete="username"
-                placeholder="usuario@colegio.edu.do"
-                aria-invalid={Boolean(form.formState.errors.email)}
-                {...form.register("email")}
-              />
-              <FormFieldError message={form.formState.errors.email?.message} />
+          <div className={recoveryStyles.frame} ref={frameRef}>
+            <div ref={contentRef}>
+              {mfaChallenge ? (
+                <LoginMfaPanel
+                  variant="platform"
+                  code={mfaCode}
+                  onCodeChange={setMfaCode}
+                  busy={mfaSubmitting}
+                  problem={problem}
+                  onSubmit={onSubmitMfa}
+                  onBack={cancelMfa}
+                />
+              ) : stage !== "login" ? (
+                <LoginRecoveryPanel
+                  variant="platform"
+                  sent={stage === "sent"}
+                  busy={recoveryBusy}
+                  register={recoveryForm.register}
+                  errors={recoveryForm.formState.errors}
+                  problem={recoveryProblem}
+                  onSubmit={submitRecovery}
+                  onBack={returnToLogin}
+                />
+              ) : (
+                <>
+                  <h2
+                    className="text-3xl font-bold tracking-tight text-slate-950"
+                    tabIndex={-1}
+                    data-login-focus
+                  >
+                    Bienvenido de nuevo
+                  </h2>
+                  <p className="mt-3 text-sm font-semibold text-slate-700">{title}</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-500">{description}</p>
+                  {hostLabel ? (
+                    <p className="text-muted mt-4 text-xs break-all">{hostLabel}</p>
+                  ) : null}
+                  <div className="mt-8">{problem ? <ProblemAlert problem={problem} /> : null}</div>
+                  <form
+                    onSubmit={form.handleSubmit(onSubmit)}
+                    className="mt-6 space-y-5"
+                    noValidate
+                  >
+                    <div className="space-y-2">
+                      <Label htmlFor="login-email">Correo electrónico</Label>
+                      <Input
+                        id="login-email"
+                        type="email"
+                        autoComplete="username"
+                        placeholder="usuario@colegio.edu.do"
+                        aria-invalid={Boolean(form.formState.errors.email)}
+                        disabled={loginBusy}
+                        {...form.register("email")}
+                      />
+                      <FormFieldError message={form.formState.errors.email?.message} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="login-password">Contraseña</Label>
+                      <Input
+                        id="login-password"
+                        type="password"
+                        autoComplete="current-password"
+                        placeholder="Escribe tu contraseña"
+                        aria-invalid={Boolean(form.formState.errors.password)}
+                        disabled={loginBusy}
+                        {...form.register("password")}
+                      />
+                      <FormFieldError message={form.formState.errors.password?.message} />
+                    </div>
+                    <Button type="submit" size="lg" className="mt-2 w-full" disabled={loginBusy}>
+                      {form.formState.isSubmitting ? (
+                        <LoaderCircle className="animate-spin" />
+                      ) : null}
+                      {form.formState.isSubmitting ? "Iniciando sesión…" : "Iniciar sesión"}
+                      {!form.formState.isSubmitting ? <ArrowRight /> : null}
+                    </Button>
+                    <button
+                      type="button"
+                      data-login-recovery-trigger
+                      onClick={openRecovery}
+                      disabled={loginBusy}
+                      className={`ui-button ${recoveryStyles.trigger}`}
+                    >
+                      Olvidé mi contraseña
+                    </button>
+                  </form>
+                </>
+              )}
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="login-password">Contraseña</Label>
-              <Input
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Escribe tu contraseña"
-                aria-invalid={Boolean(form.formState.errors.password)}
-                {...form.register("password")}
-              />
-              <FormFieldError message={form.formState.errors.password?.message} />
-            </div>
-            <Button
-              type="submit"
-              size="lg"
-              className="mt-2 w-full"
-              disabled={form.formState.isSubmitting}
-            >
-              {form.formState.isSubmitting ? <LoaderCircle className="animate-spin" /> : null}
-              {form.formState.isSubmitting ? "Iniciando sesión…" : "Iniciar sesión"}
-              {!form.formState.isSubmitting ? <ArrowRight /> : null}
-            </Button>
-          </form>
+          </div>
           <p className="text-muted mt-8 border-t border-slate-100 pt-6 text-center text-xs leading-5">
             Tu acceso está vinculado a la institución y los permisos de tu cuenta.
           </p>

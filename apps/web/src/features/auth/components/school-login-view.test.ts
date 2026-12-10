@@ -23,6 +23,12 @@ function renderLogin(overrides: Partial<SchoolLoginViewProps> = {}) {
 }
 
 describe("acceso escolar", () => {
+  it("ofrece recuperación como acción local sin navegar fuera del login", () => {
+    const markup = renderLogin();
+    expect(markup).toContain("Olvidé mi contraseña");
+    expect(markup).toContain("data-login-recovery-trigger");
+    expect(markup).not.toContain('href="/forgot-password"');
+  });
   it("etiqueta los campos nativos y permite que el gestor de contraseñas los reconozca", () => {
     const markup = renderLogin();
     expect(markup).toMatch(/<label[^>]*for="school-login-email"[^>]*>Correo electrónico<\/label>/);
@@ -71,7 +77,7 @@ describe("acceso escolar", () => {
     const inputs = markup.match(/<input[^>]*>/g) ?? [];
     const buttons = markup.match(/<button[^>]*>/g) ?? [];
     expect(inputs).toHaveLength(2);
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(3);
     expect([...inputs, ...buttons].every((control) => control.includes('disabled=""'))).toBe(true);
     expect(markup).toContain('role="status" aria-live="polite">Iniciando sesión…');
   });
