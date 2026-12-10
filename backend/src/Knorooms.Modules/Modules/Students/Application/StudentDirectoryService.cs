@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Knorooms.Modules.Modules.Students.Application;
 
-internal sealed class StudentDirectoryService(
+internal sealed partial class StudentDirectoryService(
     ApplicationDbContext dbContext,
     ITenantContextAccessor tenantContextAccessor) : IStudentDirectoryService
 {
@@ -60,7 +60,11 @@ internal sealed class StudentDirectoryService(
                     link.RelationshipType,
                     link.HasAcademicAccess,
                     link.HasFinancialResponsibility,
-                    link.HasPickupAuthorization)
+                    link.HasPickupAuthorization,
+                    guardian.NationalIdNumber,
+                    guardian.SecondaryPhoneNumber,
+                    guardian.Occupation,
+                    guardian.Workplace)
             }).ToListAsync(cancellationToken);
 
         var linksByStudent = links
@@ -96,18 +100,10 @@ internal sealed class StudentDirectoryService(
             .ToDictionary(g => g.Key, g => g.First().Dto);
 
         return students
-            .Select(s => new StudentDto(
-                s.Id,
-                s.StudentCode,
-                s.FirstName,
-                s.LastName,
-                $"{s.FirstName} {s.LastName}",
-                s.BirthDate,
-                s.SigerdExternalId,
-                s.IsActive,
+            .Select(s => ToStudentDto(
+                s,
                 linksByStudent.GetValueOrDefault(s.Id, []),
-                latestEnrollmentByStudent.GetValueOrDefault(s.Id),
-                s.CreatedAtUtc))
+                latestEnrollmentByStudent.GetValueOrDefault(s.Id)))
             .ToList();
     }
 
@@ -125,6 +121,8 @@ internal sealed class StudentDirectoryService(
         }
 
         var tenantId = scope.TenantId.Value;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
         var normalizedCode = command.StudentCode.Trim().ToUpperInvariant();
 
         var codeExists = await dbContext.Students
@@ -137,13 +135,26 @@ internal sealed class StudentDirectoryService(
                 $"Ya existe un expediente estudiantil con la matrícula/código '{normalizedCode}' en esta institución."));
         }
 
+        var sex = Enum.TryParse<BiologicalSex>(command.Sex, ignoreCase: true, out var parsedSex)
+            ? parsedSex
+            : BiologicalSex.Unspecified;
+
         var studentResult = StudentRecord.Create(
             tenantId,
             normalizedCode,
             command.FirstName,
             command.LastName,
             command.BirthDate,
-            command.SigerdExternalId);
+            command.SigerdExternalId,
+            sex,
+            command.Nationality,
+            command.BirthPlace,
+            command.NationalIdNumber,
+            command.BirthCertificateReference,
+            command.Province,
+            command.Municipality,
+            command.Sector,
+            command.StreetAddress);
 
         if (studentResult.IsFailure)
         {
@@ -164,19 +175,209 @@ internal sealed class StudentDirectoryService(
             summary: $"Expediente estudiantil '{student.FirstName} {student.LastName}' ({student.StudentCode}) registrado."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
-        return Result.Success(new StudentDto(
-            student.Id,
-            student.StudentCode,
-            student.FirstName,
-            student.LastName,
-            $"{student.FirstName} {student.LastName}",
-            student.BirthDate,
-            student.SigerdExternalId,
-            student.IsActive,
-            [],
-            null,
-            student.CreatedAtUtc));
+        return Result.Success(ToStudentDto(student, [], null));
+    }
+
+    public async Task<Result<StudentDto>> UpdateStudentAsync(
+        Guid actorUserId,
+        Guid studentId,
+        UpdateStudentCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = tenantContextAccessor.Current;
+        if (scope.TenantId is null || scope.TenantId == Guid.Empty)
+        {
+            return Result.Failure<StudentDto>(Error.Forbidden(
+                "Tenant.ContextRequired",
+                "Esta operación requiere un contexto institucional activo."));
+        }
+
+        var tenantId = scope.TenantId.Value;
+        var student = await dbContext.Students
+            .SingleOrDefaultAsync(s => s.TenantId == tenantId && s.Id == studentId, cancellationToken);
+
+        if (student is null)
+        {
+            return Result.Failure<StudentDto>(Error.NotFound(
+                "Student.NotFound",
+                "El expediente estudiantil no existe en esta institución."));
+        }
+
+        var sex = Enum.TryParse<BiologicalSex>(command.Sex, ignoreCase: true, out var parsedSex)
+            ? parsedSex
+            : student.Sex;
+
+        var updateResult = student.UpdateProfile(
+            command.FirstName,
+            command.LastName,
+            command.BirthDate,
+            command.SigerdExternalId,
+            sex,
+            command.Nationality,
+            command.BirthPlace,
+            command.NationalIdNumber,
+            command.BirthCertificateReference,
+            command.Province,
+            command.Municipality,
+            command.Sector,
+            command.StreetAddress);
+
+        if (updateResult.IsFailure)
+        {
+            return Result.Failure<StudentDto>(updateResult.Error);
+        }
+
+        dbContext.AuditLogs.Add(AuditLogEntry.Create(
+            tenantId: tenantId,
+            actorUserId: actorUserId,
+            actorAccessType: scope.AccessType.ToString(),
+            supportAccessGrantId: scope.SupportAccessGrantId,
+            action: "student.updated",
+            resourceType: nameof(StudentRecord),
+            resourceId: student.Id.ToString(),
+            summary: $"Expediente estudiantil '{student.FirstName} {student.LastName}' ({student.StudentCode}) actualizado."));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var refreshed = (await ListStudentsAsync(cancellationToken)).FirstOrDefault(s => s.Id == student.Id);
+        return Result.Success(refreshed ?? ToStudentDto(student, [], null));
+    }
+
+    public async Task<Result<StudentHealthProfileDto>> GetHealthProfileAsync(
+        Guid studentId,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = tenantContextAccessor.Current.TenantId;
+        if (tenantId is null || tenantId == Guid.Empty)
+        {
+            return Result.Failure<StudentHealthProfileDto>(Error.Forbidden(
+                "Tenant.ContextRequired",
+                "Esta operación requiere un contexto institucional activo."));
+        }
+
+        var exists = await dbContext.Students
+            .AsNoTracking()
+            .AnyAsync(s => s.TenantId == tenantId.Value && s.Id == studentId, cancellationToken);
+
+        if (!exists)
+        {
+            return Result.Failure<StudentHealthProfileDto>(Error.NotFound(
+                "Student.NotFound",
+                "El expediente estudiantil no existe en esta institución."));
+        }
+
+        var profile = await dbContext.StudentHealthProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(p => p.TenantId == tenantId.Value && p.StudentId == studentId, cancellationToken);
+
+        return Result.Success(profile is null
+            ? new StudentHealthProfileDto(studentId, null, null, null, null, null, null, null, null, null, null)
+            : new StudentHealthProfileDto(
+                profile.StudentId,
+                profile.BloodType,
+                profile.InsuranceProvider,
+                profile.InsurancePolicyNumber,
+                profile.Allergies,
+                profile.MedicalConditions,
+                profile.SpecialEducationalNeeds,
+                profile.EmergencyContactName,
+                profile.EmergencyContactRelationship,
+                profile.EmergencyContactPhone,
+                profile.UpdatedAtUtc ?? profile.CreatedAtUtc));
+    }
+
+    public async Task<Result<StudentHealthProfileDto>> UpsertHealthProfileAsync(
+        Guid actorUserId,
+        Guid studentId,
+        UpsertStudentHealthProfileCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = tenantContextAccessor.Current;
+        if (scope.TenantId is null || scope.TenantId == Guid.Empty)
+        {
+            return Result.Failure<StudentHealthProfileDto>(Error.Forbidden(
+                "Tenant.ContextRequired",
+                "Esta operación requiere un contexto institucional activo."));
+        }
+
+        var tenantId = scope.TenantId.Value;
+        var exists = await dbContext.Students
+            .AsNoTracking()
+            .AnyAsync(s => s.TenantId == tenantId && s.Id == studentId, cancellationToken);
+
+        if (!exists)
+        {
+            return Result.Failure<StudentHealthProfileDto>(Error.NotFound(
+                "Student.NotFound",
+                "El expediente estudiantil no existe en esta institución."));
+        }
+
+        var profile = await dbContext.StudentHealthProfiles
+            .SingleOrDefaultAsync(p => p.TenantId == tenantId && p.StudentId == studentId, cancellationToken);
+
+        if (profile is null)
+        {
+            var created = StudentHealthProfile.Create(
+                tenantId,
+                studentId,
+                command.BloodType,
+                command.InsuranceProvider,
+                command.InsurancePolicyNumber,
+                command.Allergies,
+                command.MedicalConditions,
+                command.SpecialEducationalNeeds,
+                command.EmergencyContactName,
+                command.EmergencyContactRelationship,
+                command.EmergencyContactPhone);
+
+            if (created.IsFailure)
+            {
+                return Result.Failure<StudentHealthProfileDto>(created.Error);
+            }
+
+            profile = created.Value;
+            dbContext.StudentHealthProfiles.Add(profile);
+        }
+        else
+        {
+            profile.Update(
+                command.BloodType,
+                command.InsuranceProvider,
+                command.InsurancePolicyNumber,
+                command.Allergies,
+                command.MedicalConditions,
+                command.SpecialEducationalNeeds,
+                command.EmergencyContactName,
+                command.EmergencyContactRelationship,
+                command.EmergencyContactPhone);
+        }
+
+        dbContext.AuditLogs.Add(AuditLogEntry.Create(
+            tenantId: tenantId,
+            actorUserId: actorUserId,
+            actorAccessType: scope.AccessType.ToString(),
+            supportAccessGrantId: scope.SupportAccessGrantId,
+            action: "student.health_profile.updated",
+            resourceType: nameof(StudentHealthProfile),
+            resourceId: studentId.ToString(),
+            summary: "Perfil de salud y contacto de emergencia del estudiante actualizado."));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(new StudentHealthProfileDto(
+            profile.StudentId,
+            profile.BloodType,
+            profile.InsuranceProvider,
+            profile.InsurancePolicyNumber,
+            profile.Allergies,
+            profile.MedicalConditions,
+            profile.SpecialEducationalNeeds,
+            profile.EmergencyContactName,
+            profile.EmergencyContactRelationship,
+            profile.EmergencyContactPhone,
+            profile.UpdatedAtUtc ?? profile.CreatedAtUtc));
     }
 
     public async Task<Result> DeactivateStudentAsync(
@@ -290,14 +491,7 @@ internal sealed class StudentDirectoryService(
             .ToDictionaryAsync(x => x.GuardianId, x => x.Count, cancellationToken);
 
         return guardians
-            .Select(g => new GuardianDto(
-                g.Id,
-                g.FullName,
-                g.Email,
-                g.PhoneNumber,
-                g.UserAccountId,
-                linkCounts.GetValueOrDefault(g.Id, 0),
-                g.CreatedAtUtc))
+            .Select(g => ToGuardianDto(g, linkCounts.GetValueOrDefault(g.Id, 0)))
             .ToList();
     }
 
@@ -315,28 +509,59 @@ internal sealed class StudentDirectoryService(
         }
 
         var tenantId = scope.TenantId.Value;
-        var normalizedEmail = command.Email.Trim().ToLowerInvariant();
+        var normalizedEmail = string.IsNullOrWhiteSpace(command.Email)
+            ? null
+            : command.Email.Trim().ToLowerInvariant();
+        var normalizedNationalId = string.IsNullOrWhiteSpace(command.NationalIdNumber)
+            ? null
+            : command.NationalIdNumber.Trim();
 
-        var emailExists = await dbContext.Guardians
-            .AnyAsync(g => g.TenantId == tenantId && g.Email == normalizedEmail, cancellationToken);
-
-        if (emailExists)
+        if (normalizedEmail is not null)
         {
-            return Result.Failure<GuardianDto>(Error.Conflict(
-                "Guardian.DuplicateEmail",
-                $"Ya existe un responsable familiar registrado con el correo '{normalizedEmail}' en esta institución."));
+            var emailExists = await dbContext.Guardians
+                .AnyAsync(g => g.TenantId == tenantId && g.Email == normalizedEmail, cancellationToken);
+
+            if (emailExists)
+            {
+                return Result.Failure<GuardianDto>(Error.Conflict(
+                    "Guardian.DuplicateEmail",
+                    $"Ya existe un responsable familiar registrado con el correo '{normalizedEmail}' en esta institución."));
+            }
         }
 
-        var existingUserAccount = await dbContext.Users
-            .AsNoTracking()
-            .SingleOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
+        if (normalizedNationalId is not null)
+        {
+            var idExists = await dbContext.Guardians
+                .AnyAsync(g => g.TenantId == tenantId && g.NationalIdNumber == normalizedNationalId, cancellationToken);
+
+            if (idExists)
+            {
+                return Result.Failure<GuardianDto>(Error.Conflict(
+                    "Guardian.DuplicateNationalId",
+                    $"Ya existe un responsable familiar registrado con la cédula/documento '{normalizedNationalId}' en esta institución."));
+            }
+        }
+
+        Guid? existingUserAccountId = null;
+        if (normalizedEmail is not null)
+        {
+            existingUserAccountId = await dbContext.Users
+                .AsNoTracking()
+                .Where(u => u.Email == normalizedEmail)
+                .Select(u => (Guid?)u.Id)
+                .SingleOrDefaultAsync(cancellationToken);
+        }
 
         var guardianResult = Guardian.Create(
             tenantId,
             command.FullName,
             normalizedEmail,
             command.PhoneNumber,
-            existingUserAccount?.Id);
+            existingUserAccountId,
+            normalizedNationalId,
+            command.SecondaryPhoneNumber,
+            command.Occupation,
+            command.Workplace);
 
         if (guardianResult.IsFailure)
         {
@@ -354,18 +579,192 @@ internal sealed class StudentDirectoryService(
             action: "guardian.created",
             resourceType: nameof(Guardian),
             resourceId: guardian.Id.ToString(),
-            summary: $"Responsable familiar '{guardian.FullName}' ({guardian.Email}) registrado."));
+            summary: $"Responsable familiar '{guardian.FullName}' registrado."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(new GuardianDto(
-            guardian.Id,
-            guardian.FullName,
-            guardian.Email,
-            guardian.PhoneNumber,
-            guardian.UserAccountId,
-            0,
-            guardian.CreatedAtUtc));
+        return Result.Success(ToGuardianDto(guardian, 0));
+    }
+
+    public async Task<Result<GuardianDto>> UpdateGuardianAsync(
+        Guid actorUserId,
+        Guid guardianId,
+        UpdateGuardianCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = tenantContextAccessor.Current;
+        if (scope.TenantId is null || scope.TenantId == Guid.Empty)
+        {
+            return Result.Failure<GuardianDto>(Error.Forbidden(
+                "Tenant.ContextRequired",
+                "Esta operación requiere un contexto institucional activo."));
+        }
+
+        var tenantId = scope.TenantId.Value;
+        var guardian = await dbContext.Guardians
+            .SingleOrDefaultAsync(g => g.TenantId == tenantId && g.Id == guardianId, cancellationToken);
+
+        if (guardian is null)
+        {
+            return Result.Failure<GuardianDto>(Error.NotFound(
+                "Guardian.NotFound",
+                "El responsable familiar no existe en esta institución."));
+        }
+
+        var normalizedEmail = string.IsNullOrWhiteSpace(command.Email)
+            ? null
+            : command.Email.Trim().ToLowerInvariant();
+        var normalizedNationalId = string.IsNullOrWhiteSpace(command.NationalIdNumber)
+            ? null
+            : command.NationalIdNumber.Trim();
+
+        if (normalizedEmail is not null)
+        {
+            var emailExists = await dbContext.Guardians
+                .AnyAsync(g => g.TenantId == tenantId && g.Id != guardianId && g.Email == normalizedEmail, cancellationToken);
+
+            if (emailExists)
+            {
+                return Result.Failure<GuardianDto>(Error.Conflict(
+                    "Guardian.DuplicateEmail",
+                    $"Ya existe otro responsable familiar con el correo '{normalizedEmail}'."));
+            }
+        }
+
+        if (normalizedNationalId is not null)
+        {
+            var idExists = await dbContext.Guardians
+                .AnyAsync(g => g.TenantId == tenantId && g.Id != guardianId && g.NationalIdNumber == normalizedNationalId, cancellationToken);
+
+            if (idExists)
+            {
+                return Result.Failure<GuardianDto>(Error.Conflict(
+                    "Guardian.DuplicateNationalId",
+                    $"Ya existe otro responsable familiar con la cédula/documento '{normalizedNationalId}'."));
+            }
+        }
+
+        var updateResult = guardian.Update(
+            command.FullName,
+            normalizedEmail,
+            command.PhoneNumber,
+            normalizedNationalId,
+            command.SecondaryPhoneNumber,
+            command.Occupation,
+            command.Workplace);
+
+        if (updateResult.IsFailure)
+        {
+            return Result.Failure<GuardianDto>(updateResult.Error);
+        }
+
+        dbContext.AuditLogs.Add(AuditLogEntry.Create(
+            tenantId: tenantId,
+            actorUserId: actorUserId,
+            actorAccessType: scope.AccessType.ToString(),
+            supportAccessGrantId: scope.SupportAccessGrantId,
+            action: "guardian.updated",
+            resourceType: nameof(Guardian),
+            resourceId: guardian.Id.ToString(),
+            summary: $"Responsable familiar '{guardian.FullName}' actualizado."));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var linkCount = await dbContext.StudentGuardianLinks
+            .AsNoTracking()
+            .CountAsync(l => l.TenantId == tenantId && l.GuardianId == guardianId, cancellationToken);
+
+        return Result.Success(ToGuardianDto(guardian, linkCount));
+    }
+
+    private static StudentDto ToStudentDto(
+        StudentRecord s,
+        IReadOnlyList<StudentGuardianSummaryDto> guardians,
+        StudentEnrollmentSummaryDto? latestEnrollment) =>
+        new(
+            s.Id,
+            s.StudentCode,
+            s.FirstName,
+            s.LastName,
+            $"{s.FirstName} {s.LastName}",
+            s.BirthDate,
+            s.SigerdExternalId,
+            s.IsActive,
+            guardians,
+            latestEnrollment,
+            s.CreatedAtUtc,
+            s.Sex.ToString(),
+            s.Nationality,
+            s.BirthPlace,
+            s.NationalIdNumber,
+            s.BirthCertificateReference,
+            s.Province,
+            s.Municipality,
+            s.Sector,
+            s.StreetAddress);
+
+    private static GuardianDto ToGuardianDto(Guardian g, int linkedStudentsCount) =>
+        new(
+            g.Id,
+            g.FullName,
+            g.Email,
+            g.PhoneNumber,
+            g.UserAccountId,
+            linkedStudentsCount,
+            g.CreatedAtUtc,
+            g.NationalIdNumber,
+            g.SecondaryPhoneNumber,
+            g.Occupation,
+            g.Workplace);
+
+    public async Task<Result> UnlinkGuardianAsync(
+        Guid actorUserId,
+        Guid studentId,
+        Guid guardianId,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = tenantContextAccessor.Current;
+        if (scope.ExecutionMode != DatabaseExecutionMode.Tenant ||
+            scope.TenantId is null || scope.TenantId == Guid.Empty)
+        {
+            return Result.Failure(Error.Forbidden(
+                "Tenant.ContextRequired",
+                "Esta operación requiere un contexto institucional activo."));
+        }
+
+        var tenantId = scope.TenantId.Value;
+        var link = await dbContext.StudentGuardianLinks
+            .SingleOrDefaultAsync(
+                l => l.TenantId == tenantId &&
+                     l.StudentId == studentId &&
+                     l.GuardianId == guardianId,
+                cancellationToken);
+
+        if (link is null)
+        {
+            return Result.Failure(Error.NotFound(
+                "StudentGuardian.NotFound",
+                "El vínculo del responsable con el estudiante no existe en esta institución."));
+        }
+
+        dbContext.StudentGuardianLinks.Remove(link);
+        dbContext.AuditLogs.Add(AuditLogEntry.Create(
+            tenantId: tenantId,
+            actorUserId: actorUserId,
+            actorAccessType: scope.AccessType.ToString(),
+            supportAccessGrantId: scope.SupportAccessGrantId,
+            action: "student.guardian_unlinked",
+            resourceType: nameof(StudentGuardianLink),
+            resourceId: link.Id.ToString(),
+            summary: "Responsable desvinculado del expediente estudiantil.",
+            metadata: new Dictionary<string, string?>
+            {
+                ["studentId"] = studentId.ToString(),
+                ["guardianId"] = guardianId.ToString()
+            }));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Result.Success();
     }
 
     public async Task<Result<StudentGuardianSummaryDto>> LinkGuardianAsync(
