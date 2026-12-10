@@ -1,5 +1,5 @@
-using FluentValidation;
 using System.Text.Json.Serialization;
+using FluentValidation;
 using Knorooms.SharedKernel.Tenancy;
 
 namespace Knorooms.Api.Contracts;

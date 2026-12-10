@@ -4,8 +4,8 @@ using Knorooms.Api.Contracts;
 using Knorooms.IntegrationTests.Infrastructure;
 using Knorooms.Modules.Modules.Academic.Contracts;
 using Knorooms.Modules.Modules.Attendance.Contracts;
-using Knorooms.Modules.Modules.Identity.Contracts;
 using Knorooms.Modules.Modules.Enrollments.Contracts;
+using Knorooms.Modules.Modules.Identity.Contracts;
 using Knorooms.Modules.Modules.Students.Contracts;
 using Npgsql;
 

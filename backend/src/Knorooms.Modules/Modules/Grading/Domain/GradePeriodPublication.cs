@@ -1,6 +1,6 @@
+using System.Text.RegularExpressions;
 using Knorooms.SharedKernel.Domain;
 using Knorooms.SharedKernel.Results;
-using System.Text.RegularExpressions;
 namespace Knorooms.Modules.Modules.Grading.Domain;
 
 public sealed class GradePeriodPublication : TenantScopedEntity
