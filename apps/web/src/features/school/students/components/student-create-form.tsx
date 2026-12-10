@@ -1,38 +1,65 @@
 import { Input } from "@/components/ui/input";
 import { StudentFormField } from "./student-form-field";
 import { StudentSidePanel } from "./student-side-panel";
-import { ProblemAlert } from "@/components/api/problem-alert";
+import { StudentProfileFields } from "./student-rd-fields";
 import type { ReturnTypeOfStudents } from "../hooks/use-students-workspace";
 import styles from "./students.module.css";
+
 export function StudentCreateForm({
   state: s,
   guardian = false,
+  editingStudent = false,
 }: {
   state: ReturnTypeOfStudents;
   guardian?: boolean;
+  editingStudent?: boolean;
 }) {
-  const studentErrors = s.studentForm.formState.errors;
   const guardianErrors = s.guardianForm.formState.errors;
+  const isEditingGuardian = guardian && Boolean(s.editingGuardian);
+  const title = guardian
+    ? isEditingGuardian
+      ? "Editar responsable"
+      : "Nuevo responsable"
+    : editingStudent
+      ? "Editar ficha del estudiante"
+      : "Nuevo estudiante";
+  const subtitle = guardian
+    ? "Padre, madre o tutor"
+    : editingStudent && s.editingStudent
+      ? `Expediente ${s.editingStudent.studentCode}`
+      : "Expediente permanente";
+  const submitLabel = guardian
+    ? isEditingGuardian
+      ? "Guardar responsable"
+      : "Registrar responsable"
+    : editingStudent
+      ? "Guardar cambios"
+      : "Crear expediente";
+
   return (
     <StudentSidePanel
-      title={guardian ? "Nuevo responsable" : "Nuevo estudiante"}
-      subtitle={guardian ? "Padre, madre o tutor" : "Expediente permanente"}
+      title={title}
+      subtitle={subtitle}
       busy={s.isPending}
       onClose={s.closeCreatePanel}
-      onSubmit={guardian ? s.submitCreateGuardian : s.submitCreateStudent}
-      submitLabel={guardian ? "Registrar responsable" : "Crear expediente"}
+      onExitAnimationReady={s.registerCreatePanelExit}
+      onSubmit={
+        guardian
+          ? s.submitCreateGuardian
+          : editingStudent
+            ? s.submitUpdateStudent
+            : s.submitCreateStudent
+      }
+      submitLabel={submitLabel}
     >
-      {s.feedback?.tone === "error" && (
-        <ProblemAlert
-          problem={{
-            title: s.feedback.title,
-            status: s.feedback.status ?? 500,
-            detail: s.feedback.detail,
-          }}
-        />
-      )}
       {guardian ? (
         <>
+          {!isEditingGuardian && (
+            <p className="text-school-small text-school-secondary">
+              Puedes adjuntar la cédula después de registrar al responsable, desde «Documentos» en
+              el directorio de responsables. Su consulta y carga requieren permiso de documentos.
+            </p>
+          )}
           <StudentFormField
             id="guardian-fullName"
             label="Nombre completo *"
@@ -51,7 +78,7 @@ export function StudentCreateForm({
           </StudentFormField>
           <StudentFormField
             id="guardian-email"
-            label="Correo electrónico *"
+            label="Correo electrónico (opcional)"
             error={guardianErrors.email?.message}
           >
             <Input
@@ -65,104 +92,92 @@ export function StudentCreateForm({
               {...s.guardianForm.register("email")}
             />
           </StudentFormField>
-          <StudentFormField
-            id="guardian-phoneNumber"
-            label="Teléfono"
-            error={guardianErrors.phoneNumber?.message}
-          >
-            <Input
-              id="guardian-phoneNumber"
-              type="tel"
-              autoComplete="tel"
-              aria-invalid={!!guardianErrors.phoneNumber}
-              aria-describedby={
-                guardianErrors.phoneNumber ? "guardian-phoneNumber-error" : undefined
-              }
-              disabled={s.isPending}
-              {...s.guardianForm.register("phoneNumber")}
-            />
-          </StudentFormField>
-        </>
-      ) : (
-        <>
-          <StudentFormField
-            id="student-code"
-            label="Código de expediente *"
-            error={studentErrors.studentCode?.message}
-          >
-            <Input
-              id="student-code"
-              autoFocus
-              autoComplete="off"
-              placeholder="Código del expediente"
-              aria-invalid={!!studentErrors.studentCode}
-              aria-describedby={studentErrors.studentCode ? "student-code-error" : undefined}
-              disabled={s.isPending}
-              {...s.studentForm.register("studentCode")}
-            />
-          </StudentFormField>
           <div className="grid grid-cols-2 gap-4">
             <StudentFormField
-              id="student-firstName"
-              label="Nombres *"
-              error={studentErrors.firstName?.message}
+              id="guardian-phoneNumber"
+              label="Teléfono principal"
+              error={guardianErrors.phoneNumber?.message}
             >
               <Input
-                id="student-firstName"
-                autoComplete="given-name"
-                aria-invalid={!!studentErrors.firstName}
-                aria-describedby={studentErrors.firstName ? "student-firstName-error" : undefined}
+                id="guardian-phoneNumber"
+                type="tel"
+                autoComplete="tel"
+                placeholder="809-555-0000"
+                aria-invalid={!!guardianErrors.phoneNumber}
+                aria-describedby={
+                  guardianErrors.phoneNumber ? "guardian-phoneNumber-error" : undefined
+                }
                 disabled={s.isPending}
-                {...s.studentForm.register("firstName")}
+                {...s.guardianForm.register("phoneNumber")}
               />
             </StudentFormField>
             <StudentFormField
-              id="student-lastName"
-              label="Apellidos *"
-              error={studentErrors.lastName?.message}
+              id="guardian-secondaryPhoneNumber"
+              label="Teléfono secundario"
+              error={guardianErrors.secondaryPhoneNumber?.message}
             >
               <Input
-                id="student-lastName"
-                autoComplete="family-name"
-                aria-invalid={!!studentErrors.lastName}
-                aria-describedby={studentErrors.lastName ? "student-lastName-error" : undefined}
+                id="guardian-secondaryPhoneNumber"
+                type="tel"
+                placeholder="829-555-0000"
+                aria-invalid={!!guardianErrors.secondaryPhoneNumber}
+                aria-describedby={
+                  guardianErrors.secondaryPhoneNumber
+                    ? "guardian-secondaryPhoneNumber-error"
+                    : undefined
+                }
                 disabled={s.isPending}
-                {...s.studentForm.register("lastName")}
+                {...s.guardianForm.register("secondaryPhoneNumber")}
               />
             </StudentFormField>
           </div>
           <StudentFormField
-            id="student-birthDate"
-            label="Fecha de nacimiento *"
-            error={studentErrors.birthDate?.message}
+            id="guardian-nationalIdNumber"
+            label="Cédula o documento de identidad"
+            error={guardianErrors.nationalIdNumber?.message}
           >
             <Input
-              id="student-birthDate"
-              type="date"
-              min="1995-01-01"
-              aria-invalid={!!studentErrors.birthDate}
-              aria-describedby={studentErrors.birthDate ? "student-birthDate-error" : undefined}
-              disabled={s.isPending}
-              {...s.studentForm.register("birthDate")}
-            />
-          </StudentFormField>
-          <StudentFormField
-            id="student-sigerd"
-            label="Identificador SIGERD (opcional)"
-            hint="Si el estudiante ya tiene uno asignado."
-            error={studentErrors.sigerdExternalId?.message}
-          >
-            <Input
-              id="student-sigerd"
-              aria-invalid={!!studentErrors.sigerdExternalId}
+              id="guardian-nationalIdNumber"
+              placeholder="001-0000000-0"
+              aria-invalid={!!guardianErrors.nationalIdNumber}
               aria-describedby={
-                studentErrors.sigerdExternalId ? "student-sigerd-error" : "student-sigerd-hint"
+                guardianErrors.nationalIdNumber ? "guardian-nationalIdNumber-error" : undefined
               }
               disabled={s.isPending}
-              {...s.studentForm.register("sigerdExternalId")}
+              {...s.guardianForm.register("nationalIdNumber")}
             />
           </StudentFormField>
+          <div className="grid grid-cols-2 gap-4">
+            <StudentFormField
+              id="guardian-occupation"
+              label="Ocupación"
+              error={guardianErrors.occupation?.message}
+            >
+              <Input
+                id="guardian-occupation"
+                placeholder="Docente, Comerciante…"
+                disabled={s.isPending}
+                {...s.guardianForm.register("occupation")}
+              />
+            </StudentFormField>
+            <StudentFormField
+              id="guardian-workplace"
+              label="Lugar de trabajo"
+              error={guardianErrors.workplace?.message}
+            >
+              <Input
+                id="guardian-workplace"
+                placeholder="Empresa o institución"
+                disabled={s.isPending}
+                {...s.guardianForm.register("workplace")}
+              />
+            </StudentFormField>
+          </div>
         </>
+      ) : editingStudent ? (
+        <StudentProfileFields form={s.editStudentForm} busy={s.isPending} showCode={false} />
+      ) : (
+        <StudentProfileFields form={s.studentForm} busy={s.isPending} showCode={true} />
       )}
       <p className={styles.note}>
         {guardian

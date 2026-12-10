@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Upload } from "lucide-react";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -12,6 +13,12 @@ import { StudentActionDialog } from "./student-action-dialog";
 import { GuardianDirectory } from "./guardian-directory";
 import { EnrollmentDirectory } from "./enrollment-directory";
 import { StudentIcon } from "./student-icon";
+import { useGuardianDocuments } from "../hooks/use-guardian-documents";
+import { GuardianDocumentsPanel } from "./guardian-documents-panel";
+import { useStudentHealth } from "../hooks/use-student-health";
+import { useStudentDocuments } from "../hooks/use-student-documents";
+import { useStudentCsvImport } from "../hooks/use-student-csv-import";
+import { StudentCsvImportPanel } from "./student-csv-import-panel";
 import type {
   EnrollmentsOverviewDto,
   ProblemDetails,
@@ -30,25 +37,54 @@ interface Props {
   canReadEnrollments: boolean;
   directoryAvailable: boolean;
   enrollmentsAvailable: boolean;
+  canReadDocuments?: boolean;
+  canManageDocuments?: boolean;
 }
 export function StudentsWorkspace({
   path = ["students"],
   canManageStudents,
   canManageEnrollments,
+  canReadDocuments = false,
+  canManageDocuments = false,
   ...data
 }: Props) {
   const [area, record] = path;
   const guardian = area === "guardians";
   const profile = area === "students" && !!record && record !== "new";
+  const documents = useGuardianDocuments({
+    csrfToken: data.csrfToken,
+    canRead: canReadDocuments,
+    canManage: canManageDocuments,
+  });
   const s = useStudentsWorkspace({ ...data, studentId: profile ? record : undefined });
-  useUnsavedChanges(s.studentForm.formState.isDirty || s.guardianForm.formState.isDirty);
   const create = canManageStudents && s.canReadStudents && s.directoryAvailable;
+  const activeProfileStudentId = profile ? (s.selectedStudent?.id ?? null) : null;
+  const health = useStudentHealth({
+    studentId: activeProfileStudentId,
+    csrfToken: data.csrfToken,
+    canRead: s.canReadStudents && s.directoryAvailable,
+    canManage: create,
+  });
+  const studentDocuments = useStudentDocuments({
+    studentId: activeProfileStudentId,
+    enrollmentId: s.selectedStudent?.latestEnrollment?.enrollmentId ?? null,
+    csrfToken: data.csrfToken,
+    canRead: s.canReadStudents && s.directoryAvailable,
+    canManage: create,
+  });
+  const csvImport = useStudentCsvImport({
+    csrfToken: data.csrfToken,
+    availableSections: s.availableSections,
+    onImported: s.handleRefresh,
+  });
+  useUnsavedChanges(
+    s.studentForm.formState.isDirty ||
+      s.editStudentForm.formState.isDirty ||
+      s.guardianForm.formState.isDirty ||
+      (health.panelOpen && health.form.formState.isDirty),
+  );
   const panel = record === "new" ? (guardian ? "guardian" : "student") : s.openDrawer;
-  const problem =
-    s.problem ??
-    (s.feedback?.tone === "error"
-      ? { title: s.feedback.title, status: s.feedback.status ?? 500, detail: s.feedback.detail }
-      : null);
+  const problem = s.problem;
   return (
     <div className={styles.workspace} aria-busy={s.isPending}>
       {!profile && (
@@ -69,6 +105,12 @@ export function StudentsWorkspace({
             <StudentIcon name="refresh" />
             {s.isPending ? "Actualizando…" : "Actualizar"}
           </Button>
+          {area !== "enrollments" && create && !guardian && (
+            <Button variant="outline" disabled={s.isPending} onClick={csvImport.openPanel}>
+              <Upload aria-hidden="true" />
+              Importar CSV
+            </Button>
+          )}
           {area !== "enrollments" && create && (
             <Button onClick={() => s.toggleDrawer(guardian ? "guardian" : "student")}>
               <StudentIcon name="plus" />
@@ -118,6 +160,9 @@ export function StudentsWorkspace({
             state={s}
             canManageStudents={create}
             canManageEnrollments={canManageEnrollments && s.enrollmentsAvailable}
+            documents={documents}
+            health={health}
+            studentDocuments={studentDocuments}
           />
         ) : (
           <EmptyState
@@ -129,37 +174,29 @@ export function StudentsWorkspace({
       ) : area === "enrollments" ? (
         <EnrollmentDirectory state={s} canManage={canManageEnrollments} />
       ) : guardian ? (
-        <GuardianDirectory state={s} canCreate={create} />
+        <GuardianDirectory state={s} canCreate={create} documents={documents} />
       ) : (
         <StudentDirectory state={s} canCreate={create} />
       )}
-      {create && (panel === "student" || panel === "guardian") && (
-        <StudentCreateForm state={s} guardian={panel === "guardian"} />
+      {create && (panel === "student" || panel === "edit-student" || panel === "guardian") && (
+        <StudentCreateForm
+          state={s}
+          guardian={panel === "guardian"}
+          editingStudent={panel === "edit-student"}
+        />
       )}
       <StudentActionDialog state={s} />
+      {create && csvImport.open && <StudentCsvImportPanel state={csvImport} />}
+      {documents.guardian && <GuardianDocumentsPanel state={documents} />}
       {s.createdStudent && (
-        <aside role="status" className={styles.success}>
-          <span className="bg-school-success flex size-8 shrink-0 items-center justify-center rounded-full">
-            <StudentIcon name="check" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-school-button font-semibold">Expediente creado</p>
-            <p className="text-school-label text-school-border mt-0.5">
-              {s.createdStudent.fullName} · {s.createdStudent.studentCode}
-            </p>
-          </div>
+        <div className="flex justify-end">
           <Link
             href={"/students/" + s.createdStudent.id}
-            className="ui-button bg-school-surface text-school-ink rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap"
+            className="ui-button text-school-button inline-flex min-h-11 items-center underline underline-offset-4"
           >
-            Ver ficha
+            Ver ficha de {s.createdStudent.fullName}
           </Link>
-        </aside>
-      )}
-      {s.feedback?.tone === "success" && !s.createdStudent && (
-        <p role="status" className="text-school-small text-school-success">
-          {s.feedback.title}
-        </p>
+        </div>
       )}
     </div>
   );

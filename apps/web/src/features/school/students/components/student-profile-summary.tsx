@@ -1,12 +1,27 @@
 import type { StudentDto } from "@/lib/api/types";
 import { formatStudentDate } from "../schemas/student-directory";
+import { getBiologicalSexLabel } from "../schemas/students-schemas";
 import styles from "./students.module.css";
+
 export function StudentProfileSummary({ student }: { student: StudentDto }) {
+  const addressParts = [
+    student.streetAddress,
+    student.sector,
+    student.municipality,
+    student.province,
+  ].filter(Boolean);
+
   const items = [
     ["Nombre completo", student.fullName],
     ["Código de expediente", student.studentCode],
     ["Fecha de nacimiento", formatStudentDate(student.birthDate)],
     ["Identificador SIGERD", student.sigerdExternalId || "No registrado"],
+    ["Sexo", getBiologicalSexLabel(student.sex)],
+    ["Nacionalidad", student.nationality || "Dominicana"],
+    ["Lugar de nacimiento", student.birthPlace || "No registrado"],
+    ["Cédula / NUI", student.nationalIdNumber || "No registrado"],
+    ["Acta de nacimiento", student.birthCertificateReference || "No registrado"],
+    ["Dirección residencial", addressParts.length ? addressParts.join(", ") : "No registrada"],
     [
       "Situación académica",
       student.latestEnrollment?.status === "Active"

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Select, type SelectOption } from "@/components/ui/select";
 import {
   Table,
   TableHeader,
@@ -17,8 +18,17 @@ import { studentInitials } from "../schemas/student-directory";
 import { studentProfileHref } from "../student-navigation";
 import { StudentIcon } from "./student-icon";
 import { StudentDirectoryCards } from "./student-directory-cards";
+import { StudentGuardiansSummary } from "./student-guardians-summary";
 import type { ReturnTypeOfStudents, StudentStatusFilter } from "../hooks/use-students-workspace";
 import styles from "./students.module.css";
+
+const statusOptions = [
+  { value: "all", label: "Todos los expedientes" },
+  { value: "active", label: "Activos" },
+  { value: "inactive", label: "Inactivos" },
+  { value: "unassigned", label: "Sin matrícula" },
+] as const satisfies readonly SelectOption<StudentStatusFilter>[];
+
 export function StudentDirectory({
   state: s,
   canCreate = false,
@@ -46,25 +56,16 @@ export function StudentDirectory({
             }}
           />
         </div>
-        <div className={styles.selectWrap}>
-          <select
-            className={styles.select}
-            aria-label="Estado del estudiante"
-            value={s.studentStatusFilter}
-            onChange={(e) => {
-              s.setStudentStatusFilter(e.target.value as StudentStatusFilter);
-              list.setPage(1);
-            }}
-          >
-            <option value="all">Todos los expedientes</option>
-            <option value="active">Activos</option>
-            <option value="inactive">Inactivos</option>
-            <option value="unassigned">Sin matrícula</option>
-          </select>
-          <span className={styles.selectIcon}>
-            <StudentIcon name="down" />
-          </span>
-        </div>
+        <Select
+          className={styles.statusSelect}
+          aria-label="Estado del estudiante"
+          options={statusOptions}
+          value={s.studentStatusFilter}
+          onValueChange={(value) => {
+            s.setStudentStatusFilter(value);
+            list.setPage(1);
+          }}
+        />
       </div>
       {!list.total ? (
         <EmptyState
@@ -134,7 +135,9 @@ export function StudentDirectory({
                         "—"
                       )}
                     </TableCell>
-                    <TableCell>{student.guardians[0]?.fullName ?? "—"}</TableCell>
+                    <TableCell>
+                      <StudentGuardiansSummary guardians={student.guardians} />
+                    </TableCell>
                     <TableCell>
                       <Badge variant={student.isActive ? "success" : "secondary"}>
                         {student.isActive ? "Activo" : "Inactivo"}

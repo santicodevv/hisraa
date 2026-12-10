@@ -3,15 +3,18 @@ import { useId, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import toast from "react-hot-toast";
-import { enrollStudent } from "@/features/school/students/api/students-api";
+import { useSchoolFeedback } from "../../hooks/use-school-feedback";
+import { changeEnrollmentStatus, enrollStudent } from "@/features/school/students/api/students-api";
 import {
+  changeEnrollmentStatusSchema,
   enrollStudentSchema,
+  type ChangeEnrollmentStatusFormValues,
   type EnrollStudentFormValues,
 } from "@/features/school/students/schemas/students-schemas";
 import { paginateRecords } from "@/features/school/students/schemas/student-directory";
 import type { ProblemDetails } from "@/lib/api/types";
-import type { EnrollmentsWorkspaceData } from "../schemas/enrollment-types";
+import type { EnrollmentRecord, EnrollmentsWorkspaceData } from "../schemas/enrollment-types";
+import { usePanelExitRegistration } from "../../hooks/use-school-panel-motion";
 import {
   deriveEnrollmentYears,
   selectEnrollmentSections,
@@ -21,10 +24,25 @@ import {
   enrollmentStudentLabel,
 } from "../schemas/enrollment-selectors";
 
+const defaultEnrollValues: EnrollStudentFormValues = {
+  studentId: "",
+  sectionId: "",
+  admissionType: "NewAdmission",
+  isRepeatingGrade: false,
+  scholarshipStatus: "None",
+  scholarshipNotes: "",
+  previousSchoolName: "",
+  previousSchoolMinerdCode: "",
+  initialStatus: "Active",
+};
+
 export function useEnrollmentsWorkspace(data: EnrollmentsWorkspaceData) {
   const router = useRouter();
   const search = useSearchParams();
   const id = useId();
+  const { register: registerPanelExit, waitForExit: animatePanelExit } = usePanelExitRegistration();
+  const { register: registerStatusPanelExit, waitForExit: animateStatusPanelExit } =
+    usePanelExitRegistration();
   const [refreshing, startRefresh] = useTransition();
   const years = deriveEnrollmentYears(data.years, data.overview?.sectionCapacities ?? []);
   const [yearId, setYearId] = useState(
@@ -42,8 +60,17 @@ export function useEnrollmentsWorkspace(data: EnrollmentsWorkspaceData) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [statusTarget, setStatusTarget] = useState<EnrollmentRecord | null>(null);
   const [studentQuery, setStudentQuery] = useState("");
   const [formProblem, setFormProblem] = useState<ProblemDetails | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  useSchoolFeedback(
+    formProblem
+      ? { tone: "error", ...formProblem }
+      : successMessage
+        ? { tone: "success", title: successMessage }
+        : null,
+  );
   const availableSections = selectAvailableEnrollmentSections(
     data.overview?.sectionCapacities ?? [],
     yearId,
@@ -60,17 +87,24 @@ export function useEnrollmentsWorkspace(data: EnrollmentsWorkspaceData) {
     data.overview !== null &&
     !!selectedYear &&
     !selectedYear.isClosed;
+  const canChangeStatus =
+    data.canManageEnrollments && data.overview !== null && !!selectedYear && !selectedYear.isClosed;
   const rows = selectSectionEnrollments(
     data.overview?.enrollments ?? [],
     selectedSection?.sectionId ?? "",
     query,
+    true,
   );
   const pagination = paginateRecords(rows, page);
   const form = useForm<EnrollStudentFormValues>({
     resolver: zodResolver(enrollStudentSchema),
-    defaultValues: { studentId: "", sectionId: "" },
+    defaultValues: defaultEnrollValues,
   });
-  const busy = form.formState.isSubmitting || refreshing;
+  const statusForm = useForm<ChangeEnrollmentStatusFormValues>({
+    resolver: zodResolver(changeEnrollmentStatusSchema),
+    defaultValues: { targetStatus: "Active", reason: "" },
+  });
+  const busy = form.formState.isSubmitting || statusForm.formState.isSubmitting || refreshing;
 
   function selection(year: string, section: string) {
     const params = new URLSearchParams(window.location.search);
@@ -101,13 +135,27 @@ export function useEnrollmentsWorkspace(data: EnrollmentsWorkspaceData) {
     const section =
       availableSections.find((item) => item.sectionId === selectedSection?.sectionId) ??
       availableSections[0];
-    form.reset({ studentId: "", sectionId: section?.sectionId ?? "" });
+    form.reset({ ...defaultEnrollValues, sectionId: section?.sectionId ?? "" });
     setStudentQuery("");
     setFormProblem(null);
+    setSuccessMessage(null);
     setPanelOpen(true);
   }
   function closePanel() {
     if (!busy) setPanelOpen(false);
+  }
+  function openStatusPanel(record: EnrollmentRecord) {
+    if (!canChangeStatus || busy) return;
+    setFormProblem(null);
+    setSuccessMessage(null);
+    setStatusTarget(record);
+    statusForm.reset({
+      targetStatus: record.status,
+      reason: record.statusReason ?? "",
+    });
+  }
+  function closeStatusPanel() {
+    if (!busy) setStatusTarget(null);
   }
   function changeStudent(value: string) {
     setStudentQuery(value);
@@ -129,21 +177,68 @@ export function useEnrollmentsWorkspace(data: EnrollmentsWorkspaceData) {
         return;
       }
       setFormProblem(null);
-      const result = await enrollStudent(values, data.csrfToken);
+      setSuccessMessage(null);
+      const result = await enrollStudent(
+        {
+          studentId: values.studentId,
+          sectionId: values.sectionId,
+          admissionType: values.admissionType ?? "NewAdmission",
+          isRepeatingGrade: Boolean(values.isRepeatingGrade),
+          scholarshipStatus: values.scholarshipStatus ?? "None",
+          scholarshipNotes:
+            values.scholarshipStatus && values.scholarshipStatus !== "None"
+              ? values.scholarshipNotes?.trim() || null
+              : null,
+          previousSchoolName:
+            values.admissionType !== "Returning" ? values.previousSchoolName?.trim() || null : null,
+          previousSchoolMinerdCode:
+            values.admissionType !== "Returning"
+              ? values.previousSchoolMinerdCode?.trim() || null
+              : null,
+          initialStatus: values.initialStatus ?? "Active",
+        },
+        data.csrfToken,
+      );
       if (!result.ok) {
         setFormProblem({ ...result.problem, status: result.status });
         return;
       }
+      if (!(await animatePanelExit())) return;
       setPanelOpen(false);
-      form.reset();
-      toast.success("Matrícula registrada");
+      form.reset(defaultEnrollValues);
+      setSuccessMessage("Matrícula registrada");
       refresh();
     },
     (errors) => {
       if (errors.studentId) document.getElementById(id + "-student")?.focus();
     },
   );
+  const submitStatusChange = statusForm.handleSubmit(async (values) => {
+    if (!statusTarget || !canChangeStatus) return;
+    setFormProblem(null);
+    setSuccessMessage(null);
+    const result = await changeEnrollmentStatus(
+      statusTarget.id,
+      {
+        targetStatus: values.targetStatus,
+        reason: values.reason?.trim() || null,
+      },
+      data.csrfToken,
+    );
+    if (!result.ok) {
+      setFormProblem({ ...result.problem, status: result.status });
+      return;
+    }
+    if (!(await animateStatusPanelExit())) return;
+    setStatusTarget(null);
+    setSuccessMessage("Estado de matrícula actualizado");
+    refresh();
+  });
+
   const formSectionId = useWatch({ control: form.control, name: "sectionId" });
+  const formAdmissionType = useWatch({ control: form.control, name: "admissionType" });
+  const formScholarshipStatus = useWatch({ control: form.control, name: "scholarshipStatus" });
+  const statusTargetValue = useWatch({ control: statusForm.control, name: "targetStatus" });
   const formSection = availableSections.find((section) => section.sectionId === formSectionId);
   return {
     id,
@@ -166,13 +261,24 @@ export function useEnrollmentsWorkspace(data: EnrollmentsWorkspaceData) {
     panelOpen,
     openPanel,
     closePanel,
+    registerPanelExit,
+    statusTarget,
+    openStatusPanel,
+    closeStatusPanel,
+    registerStatusPanelExit,
+    statusForm,
+    statusTargetValue,
+    submitStatusChange,
     canEnroll,
+    canChangeStatus,
     availableSections,
     eligibleStudents,
     studentQuery,
     changeStudent,
     form,
     formSection,
+    formAdmissionType,
+    formScholarshipStatus,
     formProblem,
     submit,
     busy,

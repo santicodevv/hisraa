@@ -1,7 +1,8 @@
 import { StudentConfirmation } from "./student-confirmation";
+import { Controller } from "react-hook-form";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { ProblemAlert } from "@/components/api/problem-alert";
 import { StudentSidePanel } from "./student-side-panel";
 import { StudentFormField } from "./student-form-field";
 import type { ReturnTypeOfStudents } from "../hooks/use-students-workspace";
@@ -33,6 +34,16 @@ export function StudentActionDialog({ state: s }: { state: ReturnTypeOfStudents 
       (section.academicYearId === s.transferringEnrollment?.academicYearId &&
         section.sectionId !== s.transferringEnrollment?.sectionId),
   );
+  const guardianOptions = s.directory.guardians
+    .filter(
+      (guardian) => !s.selectedStudent?.guardians.some((link) => link.guardianId === guardian.id),
+    )
+    .map((guardian) => ({ value: guardian.id, label: `${guardian.fullName} · ${guardian.email}` }));
+  const noAvailableGuardians = !guardianOptions.length;
+  const guardianDescription =
+    [error && "link-guardian-error", noAvailableGuardians && "link-guardian-hint"]
+      .filter(Boolean)
+      .join(" ") || undefined;
   return (
     <StudentSidePanel
       title={transfer ? "Trasladar de sección" : label}
@@ -41,38 +52,51 @@ export function StudentActionDialog({ state: s }: { state: ReturnTypeOfStudents 
       onClose={() => s.setOpenDrawer(null)}
       onSubmit={form}
       submitLabel={label}
+      submitDisabled={link && noAvailableGuardians}
     >
-      {s.feedback?.tone === "error" && (
-        <ProblemAlert
-          problem={{
-            title: s.feedback.title,
-            status: s.feedback.status ?? 500,
-            detail: s.feedback.detail,
-          }}
-        />
-      )}
       {link ? (
         <>
-          <StudentFormField id="link-guardian" label="Responsable *" error={error}>
-            <select
-              id="link-guardian"
-              autoFocus
-              disabled={s.isPending}
-              aria-invalid={!!error}
-              aria-describedby={error ? "link-guardian-error" : undefined}
-              {...s.linkGuardianForm.register("guardianId")}
-            >
-              <option value="">Selecciona un responsable registrado</option>
-              {s.directory.guardians
-                .filter(
-                  (g) => !s.selectedStudent?.guardians.some((link) => link.guardianId === g.id),
-                )
-                .map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.fullName} · {g.email}
-                  </option>
-                ))}
-            </select>
+          <StudentFormField
+            id="link-guardian"
+            label="Responsable *"
+            error={error}
+            hint={
+              noAvailableGuardians
+                ? "Para registrar a otra persona, cierra este panel y elige «Nuevo responsable» en la ficha del estudiante."
+                : undefined
+            }
+          >
+            <Controller
+              name="guardianId"
+              control={s.linkGuardianForm.control}
+              render={({ field }) => (
+                <Select
+                  {...field}
+                  id="link-guardian"
+                  autoFocus
+                  searchable
+                  allowEmpty
+                  searchPlaceholder="Buscar nombre o correo…"
+                  placeholder={
+                    noAvailableGuardians
+                      ? "Sin responsables disponibles"
+                      : "Selecciona un responsable registrado"
+                  }
+                  emptyMessage={
+                    s.directory.guardians.length
+                      ? "Todos los responsables registrados ya están vinculados a este estudiante."
+                      : "Todavía no hay responsables registrados."
+                  }
+                  aria-label="Responsable"
+                  disabled={s.isPending}
+                  aria-invalid={!!error}
+                  aria-describedby={guardianDescription}
+                  options={guardianOptions}
+                  onValueChange={field.onChange}
+                  className="w-full"
+                />
+              )}
+            />
           </StudentFormField>
           <StudentFormField
             id="link-relationship"
@@ -145,24 +169,57 @@ export function StudentActionDialog({ state: s }: { state: ReturnTypeOfStudents 
               : "Solo aparecen secciones abiertas con cupos disponibles."
           }
         >
-          <select
-            id="enrollment-section"
-            autoFocus
-            disabled={s.isPending}
-            aria-invalid={!!error}
-            aria-describedby={error ? "enrollment-section-error" : "enrollment-section-hint"}
-            {...(transfer
-              ? s.transferForm.register("targetSectionId")
-              : s.enrollForm.register("sectionId"))}
-          >
-            <option value="">Selecciona una sección con cupos</option>
-            {sections.map((section) => (
-              <option key={section.sectionId} value={section.sectionId}>
-                {section.gradeLevelName} {section.sectionCode} · {section.academicYearCode} ·{" "}
-                {section.availableSeats} cupos
-              </option>
-            ))}
-          </select>
+          {transfer ? (
+            <Controller
+              name="targetSectionId"
+              control={s.transferForm.control}
+              render={({ field }) => (
+                <Select
+                  {...field}
+                  id="enrollment-section"
+                  autoFocus
+                  searchable
+                  searchPlaceholder="Buscar sección, grado o año…"
+                  placeholder="Selecciona una sección con cupos"
+                  aria-label="Sección de destino"
+                  disabled={s.isPending}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "enrollment-section-error" : "enrollment-section-hint"}
+                  options={sections.map((section) => ({
+                    value: section.sectionId,
+                    label: `${section.gradeLevelName} ${section.sectionCode} · ${section.academicYearCode} · ${section.availableSeats} cupos`,
+                  }))}
+                  onValueChange={field.onChange}
+                  className="w-full"
+                />
+              )}
+            />
+          ) : (
+            <Controller
+              name="sectionId"
+              control={s.enrollForm.control}
+              render={({ field }) => (
+                <Select
+                  {...field}
+                  id="enrollment-section"
+                  autoFocus
+                  searchable
+                  searchPlaceholder="Buscar sección, grado o año…"
+                  placeholder="Selecciona una sección con cupos"
+                  aria-label="Sección"
+                  disabled={s.isPending}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "enrollment-section-error" : "enrollment-section-hint"}
+                  options={sections.map((section) => ({
+                    value: section.sectionId,
+                    label: `${section.gradeLevelName} ${section.sectionCode} · ${section.academicYearCode} · ${section.availableSeats} cupos`,
+                  }))}
+                  onValueChange={field.onChange}
+                  className="w-full"
+                />
+              )}
+            />
+          )}
         </StudentFormField>
       )}
     </StudentSidePanel>

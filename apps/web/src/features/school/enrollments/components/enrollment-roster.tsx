@@ -13,6 +13,11 @@ import {
 import { EmptyState } from "@/components/shared/empty-state";
 import { SchoolIcon } from "@/components/shared/school-icon";
 import { SchoolPagination } from "../../components/school-pagination";
+import {
+  getAdmissionTypeLabel,
+  getEnrollmentStatusMeta,
+  getScholarshipStatusLabel,
+} from "@/features/school/students/schemas/students-schemas";
 import { enrollmentSectionLabel, enrollmentDateLabel } from "../schemas/enrollment-selectors";
 import type { EnrollmentsWorkspaceState } from "../hooks/use-enrollments-workspace";
 import { EnrollmentIcon } from "./enrollment-icon";
@@ -54,35 +59,76 @@ export function EnrollmentRoster({ state: s }: { state: EnrollmentsWorkspaceStat
               <TableRow>
                 <TableHead>Estudiante</TableHead>
                 <TableHead>Fecha de matrícula</TableHead>
-                <TableHead>Estado</TableHead>
+                <TableHead>Perfil y estado</TableHead>
+                {s.canChangeStatus && (
+                  <TableHead className="text-right">
+                    <span className="sr-only">Acciones</span>
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {s.pagination.rows.map((record) => (
-                <TableRow key={record.id}>
-                  <TableCell>
-                    <span className="text-school-ink block font-semibold">
-                      {s.data.canReadStudents ? (
-                        <Link
-                          href={`/students/${record.studentId}?tab=enrollments`}
-                          className="ui-button underline-offset-4 hover:underline"
+              {s.pagination.rows.map((record) => {
+                const statusMeta = getEnrollmentStatusMeta(record.status);
+                const statusVariant =
+                  record.status === "Active"
+                    ? "success"
+                    : record.status === "Withdrawn"
+                      ? "destructive"
+                      : record.status === "Transferred" || record.status === "Repeated"
+                        ? "warning"
+                        : "secondary";
+                return (
+                  <TableRow key={record.id}>
+                    <TableCell>
+                      <span className="text-school-ink block font-semibold">
+                        {s.data.canReadStudents ? (
+                          <Link
+                            href={`/students/${record.studentId}?tab=enrollments`}
+                            className="ui-button underline-offset-4 hover:underline"
+                          >
+                            {record.studentFullName}
+                          </Link>
+                        ) : (
+                          record.studentFullName
+                        )}
+                      </span>
+                      <span className="text-school-secondary text-school-label block">
+                        {record.studentCode}
+                      </span>
+                    </TableCell>
+                    <TableCell>{enrollmentDateLabel(record.enrolledAtUtc)}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant={statusVariant}>{statusMeta.shortLabel}</Badge>
+                        {record.admissionType && (
+                          <Badge variant="outline">
+                            {getAdmissionTypeLabel(record.admissionType)}
+                          </Badge>
+                        )}
+                        {record.scholarshipStatus && record.scholarshipStatus !== "None" && (
+                          <Badge variant="secondary">
+                            Beca {getScholarshipStatusLabel(record.scholarshipStatus).toLowerCase()}
+                          </Badge>
+                        )}
+                        {record.isRepeatingGrade && <Badge variant="warning">Repitente</Badge>}
+                      </div>
+                    </TableCell>
+                    {s.canChangeStatus && (
+                      <TableCell className="text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={s.busy}
+                          onClick={() => s.openStatusPanel(record)}
                         >
-                          {record.studentFullName}
-                        </Link>
-                      ) : (
-                        record.studentFullName
-                      )}
-                    </span>
-                    <span className="text-school-secondary text-school-label block">
-                      {record.studentCode}
-                    </span>
-                  </TableCell>
-                  <TableCell>{enrollmentDateLabel(record.enrolledAtUtc)}</TableCell>
-                  <TableCell>
-                    <Badge variant="success">Activo</Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
+                          Cambiar estado
+                        </Button>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
           <div className="flex-1" />

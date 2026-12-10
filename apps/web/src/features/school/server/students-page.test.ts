@@ -53,6 +53,29 @@ beforeEach(() => {
 });
 
 describe("carga del servidor de Estudiantes y Responsables", () => {
+  it("no concede acceso a cédulas mediante permisos de estudiantes o archivos", async () => {
+    mocks.context.mockResolvedValue(
+      context([...permissions, "institution.files.read", "institution.files.manage"]),
+    );
+    const props = workspace(await SchoolStudentsPage({ path: ["guardians"] }));
+    expect(props.canReadDocuments).toBe(false);
+    expect(props.canManageDocuments).toBe(false);
+  });
+  it("separa consulta de documentos, gestión y capacidad de escritura", async () => {
+    mocks.context.mockResolvedValue(context([...permissions, "institution.documents.read"]));
+    let props = workspace(await SchoolStudentsPage({ path: ["guardians"] }));
+    expect(props.canReadDocuments).toBe(true);
+    expect(props.canManageDocuments).toBe(false);
+    mocks.context.mockResolvedValue(
+      context([...permissions, "institution.documents.read", "institution.documents.manage"]),
+    );
+    props = workspace(await SchoolStudentsPage({ path: ["guardians"] }));
+    expect(props.canManageDocuments).toBe(true);
+    mocks.capabilities.mockResolvedValue(capabilities(true, false));
+    props = workspace(await SchoolStudentsPage({ path: ["guardians"] }));
+    expect(props.canReadDocuments).toBe(true);
+    expect(props.canManageDocuments).toBe(false);
+  });
   it("no consulta capacidades ni datos institucionales sin sesión", async () => {
     mocks.context.mockResolvedValue({ ...context(), session: null, contextResult: null });
     const page = await SchoolStudentsPage({ path: ["students"] });

@@ -58,12 +58,13 @@ export function selectSectionEnrollments(
   enrollments: readonly EnrollmentRecord[],
   sectionId: string,
   query: string,
+  includeAllStatuses = false,
 ) {
   const search = normalize(query);
   return enrollments.filter(
     (enrollment) =>
       enrollment.sectionId === sectionId &&
-      enrollment.status === "Active" &&
+      (includeAllStatuses || enrollment.status === "Active") &&
       (!search ||
         normalize(enrollment.studentFullName).includes(search) ||
         normalize(enrollment.studentCode).includes(search)),

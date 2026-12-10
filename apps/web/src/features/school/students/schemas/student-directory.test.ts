@@ -6,6 +6,7 @@ import {
   filterStudents,
   linkedGuardianStudents,
   paginateRecords,
+  summarizeStudentGuardians,
 } from "./student-directory";
 
 function student(overrides: Partial<StudentDto> = {}): StudentDto {
@@ -108,6 +109,41 @@ describe("filtros reales del directorio escolar", () => {
     expect(linkedGuardianStudents([linked, other], target.id)).toEqual([linked]);
     expect(linkedGuardianStudents([linked, other], randomUUID())).toEqual([]);
   });
+});
+
+describe("resumen de responsables", () => {
+  it("representa ausencia de vínculos sin inventar un responsable", () => {
+    expect(summarizeStudentGuardians([])).toEqual({
+      displayName: null,
+      additionalCount: 0,
+      additionalNames: [],
+    });
+  });
+
+  it("no agrega contador cuando hay un único vínculo", () => {
+    expect(summarizeStudentGuardians([{ fullName: "Responsable único" }])).toEqual({
+      displayName: "Responsable único",
+      additionalCount: 0,
+      additionalNames: [],
+    });
+  });
+
+  it.each([2, 3])(
+    "conserva el orden recibido y cuenta los demás vínculos con %i responsables",
+    (count) => {
+      const guardians = [
+        { fullName: "Zoraida" },
+        { fullName: "Ana" },
+        { fullName: "Carlos" },
+      ].slice(0, count);
+      expect(summarizeStudentGuardians(guardians)).toEqual({
+        displayName: "Zoraida",
+        additionalCount: count - 1,
+        additionalNames: guardians.slice(1).map((guardian) => guardian.fullName),
+      });
+      expect(guardians[0].fullName).toBe("Zoraida");
+    },
+  );
 });
 
 describe("paginación del directorio", () => {

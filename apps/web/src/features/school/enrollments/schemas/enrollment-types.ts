@@ -34,6 +34,14 @@ export type EnrollmentRecord = Pick<
   | "sectionId"
   | "status"
   | "enrolledAtUtc"
+  | "admissionType"
+  | "isRepeatingGrade"
+  | "scholarshipStatus"
+  | "scholarshipNotes"
+  | "previousSchoolName"
+  | "previousSchoolMinerdCode"
+  | "statusReason"
+  | "statusChangedAtUtc"
 >;
 export interface EnrollmentOverview {
   enrollments: EnrollmentRecord[];
