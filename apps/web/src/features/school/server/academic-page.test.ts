@@ -131,10 +131,15 @@ describe("autorización y disponibilidad de la carga académica", () => {
       initialProblem: null,
     });
   });
-  it("proyecta sólo los datos necesarios de miembros sin identificador de cuenta ni roles", async () => {
+  it("conserva los códigos de rol necesarios para identificar docentes sin exponer datos de cuenta", async () => {
     const props = workspace(await SchoolAcademicPage({ path: ["academic", "assignments"] }));
     expect(props.members).toEqual([
-      { membershipId: member.membershipId, displayName: member.displayName, status: member.status },
+      {
+        membershipId: member.membershipId,
+        displayName: member.displayName,
+        status: member.status,
+        roles: member.roles,
+      },
     ]);
   });
 
@@ -164,26 +169,29 @@ describe("autorización y disponibilidad de la carga académica", () => {
     });
     mocks.api.mockImplementation(async (path: string) => ({
       ok: true,
-      data: path.includes("enrollments")
-        ? {
-            enrollments: [{ studentFullName: "Dato personal innecesario" }],
-            sectionCapacities: [
-              {
-                sectionId,
-                capacity: 20,
-                activeEnrollmentsCount: 2,
-                availableSeats: 18,
-                academicYearId: randomUUID(),
-              },
-            ],
-          }
-        : overview,
+      data: path.includes("members")
+        ? [member]
+        : path.includes("enrollments")
+          ? {
+              enrollments: [{ studentFullName: "Dato personal innecesario" }],
+              sectionCapacities: [
+                {
+                  sectionId,
+                  capacity: 20,
+                  activeEnrollmentsCount: 2,
+                  availableSeats: 18,
+                  academicYearId: randomUUID(),
+                },
+              ],
+            }
+          : overview,
     }));
     const props = workspace(await SchoolAcademicPage({ path: ["academic", "grades"] }));
     expect(props.initialSectionCapacities).toEqual([
       { sectionId, capacity: 20, activeEnrollmentsCount: 2 },
     ]);
     expect(JSON.stringify(props)).not.toContain("Dato personal innecesario");
-    expect(mocks.api).not.toHaveBeenCalledWith("/api/tenant/members");
+    expect(mocks.api).toHaveBeenCalledWith("/api/tenant/members");
+    expect(JSON.stringify(props.members)).not.toContain(member.email);
   });
 });

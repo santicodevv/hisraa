@@ -6,7 +6,11 @@ import type {
   SectionCapacitySnapshotDto,
 } from "@/lib/api/types";
 
-export type AcademicMember = Pick<MemberDto, "membershipId" | "displayName" | "status">;
+export type AcademicMember = Pick<MemberDto, "membershipId" | "displayName" | "status" | "roles">;
+
+export function selectAcademicTeachers(members: readonly AcademicMember[]) {
+  return members.filter((member) => member.status === "Active" && member.roles.includes("Teacher"));
+}
 export type AcademicSectionCapacity = Pick<
   SectionCapacitySnapshotDto,
   "sectionId" | "capacity" | "activeEnrollmentsCount"

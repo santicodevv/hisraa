@@ -68,14 +68,14 @@ export function AcademicSubjectsDirectory({
               <colgroup>
                 <col className="w-[200px]" />
                 <col />
-                <col className="w-20" />
+                <col className="w-40" />
               </colgroup>
               <TableHeader className="school:bg-school-surface school:border-t-0">
                 <TableRow>
                   <TableHead>Código</TableHead>
                   <TableHead>Nombre</TableHead>
                   <TableHead>
-                    <span className="sr-only">Consultar carga docente</span>
+                    <span className="sr-only">Acciones de la materia</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -85,13 +85,26 @@ export function AcademicSubjectsDirectory({
                     <TableCell className="font-semibold">{item.code}</TableCell>
                     <TableCell>{item.name}</TableCell>
                     <TableCell>
-                      <Link
-                        href="/academic/assignments"
-                        aria-label={`Consultar carga docente desde ${item.name}`}
-                        className="ui-button flex min-h-8 items-center justify-end"
-                      >
-                        <SchoolIcon name="chevron" />
-                      </Link>
+                      <div className="flex items-center justify-end gap-2">
+                        {canManage && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={s.isPending}
+                            aria-label={`Editar materia ${item.name}`}
+                            onClick={() => s.openEditSubject(item)}
+                          >
+                            Editar
+                          </Button>
+                        )}
+                        <Link
+                          href="/academic/assignments"
+                          aria-label={`Consultar carga docente desde ${item.name}`}
+                          className="ui-button flex min-h-8 items-center justify-end"
+                        >
+                          <SchoolIcon name="chevron" />
+                        </Link>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -100,11 +113,24 @@ export function AcademicSubjectsDirectory({
           </div>
           <ul className="divide-school-border divide-y md:hidden">
             {list.rows.map((item) => (
-              <li key={item.id} className="space-y-1 p-5">
-                <p className="text-school-body font-semibold">{item.name}</p>
-                <p className="text-school-small text-school-secondary">
-                  {item.code} · {item.assignedSectionsCount} secciones asignadas
-                </p>
+              <li key={item.id} className="flex items-center justify-between gap-3 p-5">
+                <div className="min-w-0 space-y-1">
+                  <p className="text-school-body font-semibold">{item.name}</p>
+                  <p className="text-school-small text-school-secondary">
+                    {item.code} · {item.assignedSectionsCount} secciones asignadas
+                  </p>
+                </div>
+                {canManage && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={s.isPending}
+                    aria-label={`Editar materia ${item.name}`}
+                    onClick={() => s.openEditSubject(item)}
+                  >
+                    Editar
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

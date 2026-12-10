@@ -99,6 +99,8 @@ export async function SchoolEvaluationsPage({ path = [] }: { path?: string[] } =
   const canRecordAttendance =
     permissions.includes("institution.attendance.record") && writable("attendance");
   const canReadGrades = permissions.includes("institution.grading.read");
+  const canManagePolicies =
+    permissions.includes("institution.academic.manage") && writable("grading");
   const canRecordGrades = permissions.includes("institution.grading.record") && writable("grading");
   const canApproveGrades =
     permissions.includes("institution.grading.approve") && writable("grading");
@@ -166,6 +168,7 @@ export async function SchoolEvaluationsPage({ path = [] }: { path?: string[] } =
           canRecordGrades={canRecordGrades}
           canApproveGrades={canApproveGrades}
           canPublishReportCards={canPublishReportCards}
+          canManagePolicies={canManagePolicies}
         />
       ) : null}
     </SchoolPageAccess>

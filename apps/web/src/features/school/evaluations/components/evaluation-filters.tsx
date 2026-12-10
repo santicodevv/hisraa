@@ -1,5 +1,5 @@
 import { SchoolPanel, SchoolField, schoolSelectClass } from "../../components/school-ui";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import type { EvaluationsState } from "../hooks/use-evaluations-workspace";
 import { EVALUATION_PERIOD_OPTIONS } from "../schemas/evaluations-schemas";
 export function EvaluationFilters({ state: s, area }: { state: EvaluationsState; area: string }) {
@@ -63,14 +63,21 @@ export function EvaluationFilters({ state: s, area }: { state: EvaluationsState;
         )}
         {area === "attendance" ? (
           <div className="min-w-40 flex-1">
-            <SchoolField label="Fecha">
-              <Input
-                type="date"
+            <div className="space-y-2">
+              <label
+                htmlFor="evaluation-attendance-date"
+                className="text-school-label font-semibold"
+              >
+                Fecha
+              </label>
+              <DatePicker
+                id="evaluation-attendance-date"
+                aria-label="Fecha de evaluación de asistencia"
                 disabled={s.isLoadingFilters}
                 value={s.selectedDate}
-                onChange={(e) => void s.handleDateChange(e.target.value)}
+                onValueChange={(value) => void s.handleDateChange(value)}
               />
-            </SchoolField>
+            </div>
           </div>
         ) : (
           area !== "settings" && (

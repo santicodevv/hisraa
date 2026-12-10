@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AcademicWorkspace } from "./academic-workspace";
 import { AcademicRecordForm } from "./academic-record-form";
 import { useAcademicWorkspace } from "../hooks/use-academic-workspace";
+import type { AcademicState } from "../hooks/use-academic-workspace";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -69,8 +70,9 @@ function props(): ComponentProps<typeof AcademicWorkspace> {
     members: [
       {
         membershipId: randomUUID(),
-        displayName: "Miembro activo sin rol prefijado",
+        displayName: "Docente activo de prueba",
         status: "Active",
+        roles: ["Teacher"],
       },
     ],
     canReadAcademic: true,
@@ -85,12 +87,31 @@ function props(): ComponentProps<typeof AcademicWorkspace> {
 function render(input: ComponentProps<typeof AcademicWorkspace>) {
   return renderToStaticMarkup(createElement(AcademicWorkspace, input));
 }
-function panel(input: ComponentProps<typeof AcademicWorkspace>, kind = "assignment") {
+function panel(
+  input: ComponentProps<typeof AcademicWorkspace>,
+  kind = "assignment",
+  invalidSubject = false,
+  feedback: AcademicState["feedback"] = null,
+) {
   function Harness() {
-    const state = useAcademicWorkspace(input);
+    const state = { ...useAcademicWorkspace(input), feedback };
     return createElement(AcademicRecordForm, {
       kind,
-      state,
+      state: invalidSubject
+        ? {
+            ...state,
+            subjectForm: {
+              ...state.subjectForm,
+              formState: {
+                ...state.subjectForm.formState,
+                errors: {
+                  code: { type: "min", message: "Indica un código válido." },
+                  name: { type: "min", message: "Indica el nombre de la materia." },
+                },
+              },
+            },
+          }
+        : state,
       members: input.members,
       canReadMembers: input.canReadMembers,
       membersAvailable: input.membersAvailable,
@@ -99,6 +120,49 @@ function panel(input: ComponentProps<typeof AcademicWorkspace>, kind = "assignme
   return renderToStaticMarkup(createElement(Harness));
 }
 describe("estados y permisos de organización académica", () => {
+  it("bloquea la ruta directa de crear año hasta cerrar el vigente", () => {
+    const input = props();
+    input.path = ["academic", "years", "new"];
+    const html = render(input);
+    expect(html).toContain("Cierra el año escolar QA-YEAR antes de crear o reabrir otro");
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
+    expect(html).toContain("Cancelar");
+  });
+  it("el panel de docente conserva campos sin duplicar el aviso operacional del toast", () => {
+    const html = panel(props(), "assignment", false, {
+      tone: "error",
+      title: "TeacherAssignment.Duplicate",
+      status: 409,
+      detail: "Este docente ya tiene asignada esta materia en la sección.",
+    });
+    expect(html).toContain("<form");
+    expect(html).toContain("Asignar docente");
+    expect(html).toContain('name="teacherMembershipId"');
+    expect(html).not.toContain("TeacherAssignment.Duplicate");
+    expect(html).not.toContain("HTTP 409");
+    expect(html).not.toContain("Este docente ya tiene asignada");
+  });
+  it("registra Materias con panel compartido, etiquetas y límites de entrada coherentes", () => {
+    const html = panel(props(), "subject");
+    expect(html).toContain('data-motion="true"');
+    expect(html).toContain('for="academic-subject-code"');
+    expect(html).toContain('for="academic-subject-name"');
+    expect(html).toContain('maxLength="32"');
+    expect(html).toContain('maxLength="120"');
+    expect(html).toContain('aria-describedby="academic-subject-code-hint"');
+    expect(html.match(/required=""/g)).toHaveLength(2);
+  });
+  it("conserva la ayuda de código cuando Materias muestra su validación", () => {
+    const html = panel(props(), "subject", true);
+    expect(html).toContain(
+      'aria-describedby="academic-subject-code-hint academic-subject-code-error"',
+    );
+    expect(html).toContain('aria-describedby="academic-subject-name-error"');
+    expect(html).toContain('aria-invalid="true"');
+    expect(html.match(/id="academic-subject-code-error"/g)).toHaveLength(1);
+    expect(html).toContain("Indica un código válido.");
+    expect(html).toContain("Indica el nombre de la materia.");
+  });
   it("no presenta una estructura sin permiso como un año vacío", () => {
     const input = props();
     input.canReadAcademic = false;
@@ -150,16 +214,34 @@ describe("estados y permisos de organización académica", () => {
     expect(html).not.toContain('name="teacherMembershipId"');
     expect(html.match(/<button[^>]*disabled=""/g)).toHaveLength(1);
   });
-  it("ofrece miembros activos sin exigir un nombre de rol que el contrato no pide", () => {
+  it("ofrece solo docentes activos y búsqueda en sección, materia y docente", () => {
     const input = props();
     input.members.push({
       membershipId: randomUUID(),
       displayName: "Membresía revocada",
       status: "Revoked",
+      roles: ["Teacher"],
+    });
+    input.members.push({
+      membershipId: randomUUID(),
+      displayName: "Administrador sin rol docente",
+      status: "Active",
+      roles: ["InstitutionAdmin"],
     });
     const html = panel(input);
-    expect(html).toContain("Miembro activo sin rol prefijado");
+    expect(html).toContain("Docente activo de prueba");
     expect(html).not.toContain("Membresía revocada");
+    expect(html).not.toContain("Administrador sin rol docente");
+    for (const placeholder of ["Buscar sección…", "Buscar materia…", "Buscar docente…"]) {
+      expect(html).toContain(`placeholder="${placeholder}"`);
+    }
+  });
+  it("sin docentes elegibles bloquea la asignación aunque exista un administrador activo", () => {
+    const input = props();
+    input.members[0].roles = ["InstitutionAdmin"];
+    const html = panel(input);
+    expect(html).toContain("una materia y un docente activo");
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
   });
   it("sin un año abierto impide crear una sección y conserva Cancelar", () => {
     const input = props();

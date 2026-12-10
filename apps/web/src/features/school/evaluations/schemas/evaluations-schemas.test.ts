@@ -6,6 +6,27 @@ import {
 } from "./evaluations-schemas";
 
 describe("evaluations-schemas", () => {
+  it("no configura una fórmula de final por omisión ni por otro valor", () => {
+    const policy = {
+      academicYearId: "0195b3c4-1111-7000-8000-000000000001",
+      policyCode: "QA-POLICY",
+      versionNumber: 1,
+      name: "Política institucional",
+      minPassingScore: 65,
+      isValidatedWithPilotSchool: false,
+    };
+    expect(createEvaluationPolicySchema.safeParse(policy).success).toBe(false);
+    expect(
+      createEvaluationPolicySchema.safeParse({ ...policy, finalCalculation: "OtherFormula" })
+        .success,
+    ).toBe(false);
+    expect(
+      createEvaluationPolicySchema.safeParse({
+        ...policy,
+        finalCalculation: "FourPeriodArithmeticMean",
+      }).success,
+    ).toBe(true);
+  });
   it("valida correctamente una política de evaluación institucional", () => {
     const valid = createEvaluationPolicySchema.safeParse({
       academicYearId: "0195b3c4-1111-7000-8000-000000000001",
@@ -13,6 +34,7 @@ describe("evaluations-schemas", () => {
       versionNumber: 1,
       name: "Ordenanza 22-2017 Secundaria",
       minPassingScore: 70,
+      finalCalculation: "FourPeriodArithmeticMean",
       notes: "Escala 0-100 con 4 períodos parciales",
       isValidatedWithPilotSchool: true,
     });

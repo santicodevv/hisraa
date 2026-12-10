@@ -1,26 +1,14 @@
-import { SchoolIcon } from "@/components/shared/school-icon";
+import { Select } from "@/components/ui/select";
 import type { AcademicState } from "../hooks/use-academic-workspace";
-import styles from "./academic.module.css";
 export function AcademicYearFilter({ state: s }: { state: AcademicState }) {
   return (
-    <label className={styles.select}>
-      <span>Año escolar</span>
-      <select
-        aria-label="Año escolar"
-        value={s.selectedAcademicYearId}
-        onChange={(e) => s.setSelectedAcademicYearId(e.target.value)}
-        disabled={!s.overview.academicYears.length}
-      >
-        {!s.overview.academicYears.length && <option value="">No disponible</option>}
-        {s.overview.academicYears.map((year) => (
-          <option key={year.id} value={year.id}>
-            {year.code}
-          </option>
-        ))}
-      </select>
-      <span className={styles.selectIcon}>
-        <SchoolIcon name="down" />
-      </span>
-    </label>
+    <Select
+      aria-label="Año escolar"
+      leadingLabel="Año escolar"
+      value={s.selectedAcademicYearId}
+      onValueChange={s.setSelectedAcademicYearId}
+      options={s.overview.academicYears.map((year) => ({ value: year.id, label: year.code }))}
+      placeholder="No disponible"
+    />
   );
 }

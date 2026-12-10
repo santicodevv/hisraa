@@ -3,7 +3,6 @@ import { ButtonLink } from "@/components/ui/button";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SchoolPageHeading, SchoolMetrics } from "../../components/school-ui";
-import { useSchoolFeedback } from "../../hooks/use-school-feedback";
 import { useUnsavedChanges } from "@/features/platform/hooks/use-unsaved-changes";
 import { useEvaluationsWorkspace } from "../hooks/use-evaluations-workspace";
 import { EvaluationFilters } from "./evaluation-filters";
@@ -30,6 +29,7 @@ interface Props {
   canRecordGrades: boolean;
   canApproveGrades: boolean;
   canPublishReportCards: boolean;
+  canManagePolicies?: boolean;
 }
 export function EvaluationsWorkspace({
   path = ["attendance"],
@@ -38,6 +38,7 @@ export function EvaluationsWorkspace({
   canRecordGrades,
   canApproveGrades,
   canPublishReportCards,
+  canManagePolicies = false,
   ...data
 }: Props) {
   const area = path[0],
@@ -53,7 +54,6 @@ export function EvaluationsWorkspace({
               ? "report-cards"
               : "attendance",
     });
-  useSchoolFeedback(s.feedback);
   useUnsavedChanges(
     s.effectiveAttendanceRoster.some((r) => r.isDirty) ||
       s.effectiveGradebookRows.some((r) => r.isDirty),
@@ -65,8 +65,8 @@ export function EvaluationsWorkspace({
         ? "Calificaciones"
         : area === "settings"
           ? creating
-            ? "Nueva política de evaluación"
-            : "Políticas de evaluación"
+            ? "Nuevas reglas de calificación"
+            : "Reglas de calificación"
           : "Boletas";
   const metrics =
     area === "attendance"
@@ -99,9 +99,18 @@ export function EvaluationsWorkspace({
             },
           ]
         : [];
+  const problem = s.problem ?? initialProblem;
+  if (area === "settings") {
+    return (
+      <div>
+        {problem && <ProblemAlert problem={problem} />}
+        <EvaluationPolicies state={s} creating={creating} canManage={canManagePolicies} />
+      </div>
+    );
+  }
   return (
     <div>
-      {initialProblem && <ProblemAlert problem={initialProblem} />}
+      {problem && <ProblemAlert problem={problem} />}
       <SchoolPageHeading
         onRefresh={creating ? undefined : () => void s.handleRefresh()}
         refreshing={s.isLoadingFilters}
@@ -112,28 +121,20 @@ export function EvaluationsWorkspace({
             : area === "grading"
               ? "Registra notas por materia y período. La aprobación corresponde a otro usuario autorizado."
               : area === "settings"
-                ? "Configura las reglas académicas por año y versión."
+                ? "Define la nota mínima para aprobar una materia y cómo se calcula su final en cada año escolar."
                 : "Publica versiones y consulta el historial académico de cada estudiante."
         }
         back={creating ? "/settings/policies" : undefined}
         actions={
           area === "grading" ? (
             <ButtonLink variant="outline" href="/settings/policies">
-              Políticas de evaluación
+              Reglas de calificación
             </ButtonLink>
-          ) : area === "settings" && !creating && canApproveGrades ? (
-            <ButtonLink href="/settings/policies/new">Nueva política</ButtonLink>
+          ) : area === "settings" && !creating && canManagePolicies ? (
+            <ButtonLink href="/settings/policies/new">Crear reglas de calificación</ButtonLink>
           ) : undefined
         }
       />
-      {s.feedback?.tone === "error" && (
-        <p
-          role="alert"
-          className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800"
-        >
-          {s.feedback.title} · {s.feedback.detail}
-        </p>
-      )}
       {!creating && <EvaluationFilters state={s} area={area} />}{" "}
       {metrics.length > 0 && <SchoolMetrics items={metrics} />}{" "}
       {area === "attendance" ? (
@@ -151,8 +152,12 @@ export function EvaluationsWorkspace({
       ) : area === "grading" ? (
         <Gradebook state={s} canRecord={canRecordGrades} canApprove={canApproveGrades} />
       ) : area === "settings" ? (
-        creating && !canApproveGrades ? (
-          <EmptyState title="No tienes permiso para crear políticas" />
+        !canManagePolicies ? (
+          <EmptyState
+            variant="school"
+            title="Sin permiso para administrar reglas de calificación"
+            description="La configuración académica corresponde a la administración de la institución."
+          />
         ) : (
           <EvaluationPolicies state={s} creating={creating} />
         )

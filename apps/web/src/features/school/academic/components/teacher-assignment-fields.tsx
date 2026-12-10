@@ -1,9 +1,9 @@
+import { Controller } from "react-hook-form";
+import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { SchoolFormField } from "../../components/school-form-field";
-import { AcademicIcon } from "./academic-icon";
-import type { AcademicMember } from "../schemas/academic-view";
+import { selectAcademicTeachers, type AcademicMember } from "../schemas/academic-view";
 import type { AcademicState } from "../hooks/use-academic-workspace";
-import styles from "./academic.module.css";
 export function TeacherAssignmentFields({
   state: s,
   members,
@@ -20,79 +20,92 @@ export function TeacherAssignmentFields({
         label="Sección *"
         error={e.sectionId?.message}
       >
-        <div className={styles.fieldSelect}>
-          <select
-            id="academic-assignment-section"
-            disabled={s.isPending}
-            aria-invalid={!!e.sectionId}
-            aria-describedby={e.sectionId ? "academic-assignment-section-error" : undefined}
-            {...f.register("sectionId")}
-          >
-            <option value="">Selecciona una sección</option>
-            {s.availableSections.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.academicYearCode} · {item.gradeLevelName} {item.code}
-              </option>
-            ))}
-          </select>
-          <span>
-            <AcademicIcon name="select-down" />
-          </span>
-        </div>
+        <Controller
+          name="sectionId"
+          control={f.control}
+          render={({ field }) => (
+            <Select
+              id="academic-assignment-section"
+              name={field.name}
+              ref={field.ref}
+              value={field.value}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              options={s.availableSections.map((item) => ({
+                value: item.id,
+                label: `${item.academicYearCode} · ${item.gradeLevelName} ${item.code}`,
+              }))}
+              placeholder="Selecciona una sección"
+              searchable
+              searchPlaceholder="Buscar sección…"
+              aria-label="Sección"
+              disabled={s.isPending}
+              aria-invalid={!!e.sectionId}
+              aria-describedby={e.sectionId ? "academic-assignment-section-error" : undefined}
+            />
+          )}
+        />
       </SchoolFormField>
       <SchoolFormField
         id="academic-assignment-subject"
         label="Materia *"
         error={e.subjectId?.message}
       >
-        <div className={styles.fieldSelect}>
-          <select
-            id="academic-assignment-subject"
-            disabled={s.isPending}
-            aria-invalid={!!e.subjectId}
-            aria-describedby={e.subjectId ? "academic-assignment-subject-error" : undefined}
-            {...f.register("subjectId")}
-          >
-            <option value="">Selecciona una materia</option>
-            {s.overview.subjects.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-          <span>
-            <AcademicIcon name="select-down" />
-          </span>
-        </div>
+        <Controller
+          name="subjectId"
+          control={f.control}
+          render={({ field }) => (
+            <Select
+              id="academic-assignment-subject"
+              name={field.name}
+              ref={field.ref}
+              value={field.value}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              options={s.overview.subjects.map((item) => ({ value: item.id, label: item.name }))}
+              placeholder="Selecciona una materia"
+              searchable
+              searchPlaceholder="Buscar materia…"
+              aria-label="Materia"
+              disabled={s.isPending}
+              aria-invalid={!!e.subjectId}
+              aria-describedby={e.subjectId ? "academic-assignment-subject-error" : undefined}
+            />
+          )}
+        />
       </SchoolFormField>
       <SchoolFormField
         id="academic-assignment-member"
         label="Docente institucional *"
         error={e.teacherMembershipId?.message}
       >
-        <div className={styles.fieldSelect}>
-          <select
-            id="academic-assignment-member"
-            disabled={s.isPending}
-            aria-invalid={!!e.teacherMembershipId}
-            aria-describedby={
-              e.teacherMembershipId ? "academic-assignment-member-error" : undefined
-            }
-            {...f.register("teacherMembershipId")}
-          >
-            <option value="">Selecciona un docente</option>
-            {members
-              .filter((item) => item.status === "Active")
-              .map((item) => (
-                <option key={item.membershipId} value={item.membershipId}>
-                  {item.displayName}
-                </option>
-              ))}
-          </select>
-          <span>
-            <AcademicIcon name="select-down" />
-          </span>
-        </div>
+        <Controller
+          name="teacherMembershipId"
+          control={f.control}
+          render={({ field }) => (
+            <Select
+              id="academic-assignment-member"
+              name={field.name}
+              ref={field.ref}
+              value={field.value}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              options={selectAcademicTeachers(members).map((item) => ({
+                value: item.membershipId,
+                label: item.displayName,
+              }))}
+              placeholder="Selecciona un docente"
+              searchable
+              searchPlaceholder="Buscar docente…"
+              aria-label="Docente institucional"
+              disabled={s.isPending}
+              aria-invalid={!!e.teacherMembershipId}
+              aria-describedby={
+                e.teacherMembershipId ? "academic-assignment-member-error" : undefined
+              }
+            />
+          )}
+        />
       </SchoolFormField>
       <SchoolFormField
         id="academic-assignment-hours"

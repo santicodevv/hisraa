@@ -3,12 +3,15 @@ import { Button } from "@/components/ui/button";
 import { SchoolIcon } from "@/components/shared/school-icon";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ProblemAlert } from "@/components/api/problem-alert";
-import { useSchoolFeedback } from "../../hooks/use-school-feedback";
 import { useUnsavedChanges } from "@/features/platform/hooks/use-unsaved-changes";
 import { useAcademicWorkspace, type AcademicDrawerKind } from "../hooks/use-academic-workspace";
 import { AcademicDirectory } from "./academic-directory";
 import { AcademicRecordForm } from "./academic-record-form";
 import { AcademicYearConfirmation } from "./academic-year-confirmation";
+import { SectionTutorPanel } from "./section-tutor-panel";
+import { AcademicPeriodsPanel } from "./academic-periods-panel";
+import { useSectionTutor } from "../hooks/use-section-tutor";
+import { useAcademicPeriods } from "../hooks/use-academic-periods";
 import type { AcademicMember, AcademicSectionCapacity } from "../schemas/academic-view";
 import type { AcademicStructureOverviewDto, ProblemDetails } from "@/lib/api/types";
 import styles from "./academic.module.css";
@@ -74,21 +77,26 @@ export function AcademicWorkspace({
     creating = path[2] === "new";
   const s = useAcademicWorkspace(data);
   const manage = canManageAcademic && s.canReadAcademic && s.overviewAvailable;
+  const tutor = useSectionTutor(
+    data.csrfToken,
+    s.canReadAcademic && s.overviewAvailable && (view === "grades" || view === "sections")
+      ? s.filteredSections.map((section) => section.id).join(",")
+      : "",
+    s.overview,
+  );
+  const periods = useAcademicPeriods(data.csrfToken, s.handleRefresh);
   const drawer = creating ? config.kind : s.openDrawer;
-  useSchoolFeedback(s.feedback);
   useUnsavedChanges(
-    Boolean(drawer) &&
+    (Boolean(drawer) &&
       (s.yearForm.formState.isDirty ||
         s.gradeForm.formState.isDirty ||
         s.sectionForm.formState.isDirty ||
         s.subjectForm.formState.isDirty ||
-        s.assignmentForm.formState.isDirty),
+        s.assignmentForm.formState.isDirty)) ||
+      Boolean(tutor.section && tutor.form.formState.isDirty) ||
+      Boolean(periods.year && periods.isDirty),
   );
-  const problem =
-    s.problem ??
-    (s.feedback?.tone === "error"
-      ? { title: s.feedback.title, status: s.feedback.status ?? 500, detail: s.feedback.detail }
-      : null);
+  const problem = s.problem;
   return (
     <div className={styles.workspace} aria-busy={s.isPending}>
       <header className="flex flex-wrap items-center gap-4">
@@ -142,7 +150,29 @@ export function AcademicWorkspace({
           />
         </section>
       ) : (
-        <AcademicDirectory view={view} state={s} canManage={manage} />
+        <AcademicDirectory
+          view={view}
+          state={s}
+          canManage={manage}
+          tutors={tutor.tutors}
+          onManagePeriods={(year) => {
+            void periods.open(year);
+          }}
+          onManageTutor={
+            manage && canReadMembers && membersAvailable
+              ? (sectionId) => {
+                  const section = s.overview.sections.find((item) => item.id === sectionId);
+                  if (
+                    section &&
+                    s.overview.academicYears.some(
+                      (year) => year.id === section.academicYearId && !year.isClosed,
+                    )
+                  )
+                    void tutor.open(section);
+                }
+              : undefined
+          }
+        />
       )}
       {drawer && manage && (
         <AcademicRecordForm
@@ -154,6 +184,8 @@ export function AcademicWorkspace({
         />
       )}
       {s.confirmation && manage && <AcademicYearConfirmation state={s} />}
+      {tutor.section && manage && <SectionTutorPanel state={tutor} members={members} />}
+      {periods.year && <AcademicPeriodsPanel state={periods} canManage={manage} />}
     </div>
   );
 }

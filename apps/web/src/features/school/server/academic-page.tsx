@@ -35,7 +35,9 @@ export async function SchoolAcademicPage({ path = [] }: { path?: string[] } = {}
     canReadAcademic
       ? serverApiFetch<AcademicStructureOverviewDto>("/api/tenant/academic/overview")
       : Promise.resolve(null),
-    canReadAcademic && canReadMembers && path[1] === "assignments"
+    canReadAcademic &&
+    canReadMembers &&
+    (path[1] === "assignments" || (canManageAcademic && ["grades", "sections"].includes(path[1])))
       ? serverApiFetch<MemberDto[]>("/api/tenant/members")
       : Promise.resolve(null),
     canReadAcademic && canReadEnrollments && (path[1] === "grades" || path[1] === "sections")
@@ -64,10 +66,11 @@ export async function SchoolAcademicPage({ path = [] }: { path?: string[] } = {}
           initialProblem={initialProblem}
           members={
             membersResult?.ok
-              ? membersResult.data.map(({ membershipId, displayName, status }) => ({
+              ? membersResult.data.map(({ membershipId, displayName, status, roles }) => ({
                   membershipId,
                   displayName,
                   status,
+                  roles,
                 }))
               : []
           }
