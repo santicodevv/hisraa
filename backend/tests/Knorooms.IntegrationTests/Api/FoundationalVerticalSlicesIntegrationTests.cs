@@ -610,6 +610,8 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
             Assert.Equal("MAT-S4", subjectA.Code);
         }
 
+        await TeacherAssignmentTestData.AddTeacherRoleAsync(factory.Services, institutionA.Id, teacherMembershipId);
+
         // 5. Asignar Docente a Sección + Asignatura en Colegio A
         using (var assignTeacherReq = CreateRequest(
             HttpMethod.Post,
@@ -707,6 +709,124 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
         {
             var res = await client.SendAsync(crossTenantSectionReq);
             Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+        }
+
+        // 9. El año siguiente no se puede crear mientras el vigente siga abierto, aunque no se solapen.
+        using (var blockedCreation = await CreateYearAsync(slugA, directorASub, directorAEmail, 2027))
+        {
+            await AssertOpenYearConflictAsync(blockedCreation);
+        }
+
+        // La regla pertenece al colegio: el año abierto de A no impide crear el de B.
+        using (var independentCreation = await CreateYearAsync(slugB, directorBSub, directorBEmail, 2026))
+        {
+            Assert.Equal(HttpStatusCode.Created, independentCreation.StatusCode);
+        }
+
+        using (var closeCurrent = await ChangeYearStatusAsync(yearA.Id, "close"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, closeCurrent.StatusCode);
+        }
+
+        Guid nextYearId;
+        using (var nextCreation = await CreateYearAsync(slugA, directorASub, directorAEmail, 2027))
+        {
+            Assert.Equal(HttpStatusCode.Created, nextCreation.StatusCode);
+            var nextYear = Assert.IsType<Knorooms.Modules.Modules.Academic.Contracts.AcademicYearDto>(
+                await nextCreation.Content.ReadFromJsonAsync<Knorooms.Modules.Modules.Academic.Contracts.AcademicYearDto>());
+            nextYearId = nextYear.Id;
+            Assert.False(nextYear.IsClosed);
+        }
+
+        // Reabrir un año anterior tampoco puede producir dos años abiertos.
+        using (var blockedReopening = await ChangeYearStatusAsync(yearA.Id, "reopen"))
+        {
+            await AssertOpenYearConflictAsync(blockedReopening);
+        }
+
+        using (var closeNext = await ChangeYearStatusAsync(nextYearId, "close"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, closeNext.StatusCode);
+        }
+
+        using (var reopenPrevious = await ChangeYearStatusAsync(yearA.Id, "reopen"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, reopenPrevious.StatusCode);
+        }
+
+        using (var closePrevious = await ChangeYearStatusAsync(yearA.Id, "close"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, closePrevious.StatusCode);
+        }
+
+        // Dos solicitudes simultáneas tampoco deben abrir dos años en el mismo colegio.
+        var concurrentCreations = await Task.WhenAll(
+            CreateYearAsync(slugA, directorASub, directorAEmail, 2028),
+            CreateYearAsync(slugA, directorASub, directorAEmail, 2029));
+        try
+        {
+            Assert.Single(concurrentCreations, response => response.StatusCode == HttpStatusCode.Created);
+            var rejected = Assert.Single(concurrentCreations, response => response.StatusCode == HttpStatusCode.Conflict);
+            await AssertOpenYearConflictAsync(rejected);
+        }
+        finally
+        {
+            foreach (var response in concurrentCreations)
+            {
+                response.Dispose();
+            }
+        }
+
+        using (var finalOverviewRequest = CreateRequest(
+            HttpMethod.Get,
+            "/api/tenant/academic/overview",
+            $"{slugA}.localhost:3000",
+            directorASub,
+            directorAEmail))
+        {
+            using var finalOverviewResponse = await client.SendAsync(finalOverviewRequest);
+            Assert.Equal(HttpStatusCode.OK, finalOverviewResponse.StatusCode);
+            var overview = Assert.IsType<Knorooms.Modules.Modules.Academic.Contracts.AcademicStructureOverviewDto>(
+                await finalOverviewResponse.Content.ReadFromJsonAsync<Knorooms.Modules.Modules.Academic.Contracts.AcademicStructureOverviewDto>());
+            Assert.Equal(3, overview.AcademicYears.Count);
+            Assert.Single(overview.AcademicYears, year => !year.IsClosed);
+            Assert.True(overview.AcademicYears.Single(year => year.Id == yearA.Id).IsClosed);
+            Assert.True(overview.AcademicYears.Single(year => year.Id == nextYearId).IsClosed);
+        }
+
+        async Task<HttpResponseMessage> CreateYearAsync(string slug, string subject, string email, int startYear)
+        {
+            using var request = CreateRequest(
+                HttpMethod.Post,
+                "/api/tenant/academic/years",
+                $"{slug}.localhost:3000",
+                subject,
+                email,
+                body: new CreateAcademicYearRequest(
+                    $"{startYear}-{startYear + 1}",
+                    $"Año Escolar {startYear}-{startYear + 1}",
+                    new DateOnly(startYear, 8, 24),
+                    new DateOnly(startYear + 1, 6, 25)));
+            return await client.SendAsync(request);
+        }
+
+        async Task<HttpResponseMessage> ChangeYearStatusAsync(Guid yearId, string action)
+        {
+            using var request = CreateRequest(
+                HttpMethod.Post,
+                $"/api/tenant/academic/years/{yearId}/{action}",
+                $"{slugA}.localhost:3000",
+                directorASub,
+                directorAEmail);
+            return await client.SendAsync(request);
+        }
+
+        static async Task AssertOpenYearConflictAsync(HttpResponseMessage response)
+        {
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            var problem = Assert.IsType<ProblemDetails>(await response.Content.ReadFromJsonAsync<ProblemDetails>());
+            Assert.Equal((int)HttpStatusCode.Conflict, problem.Status);
+            Assert.Equal("AcademicYear.OpenYearExists", problem.Title);
         }
     }
 
@@ -1168,7 +1288,23 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
             enrollment = (await res.Content.ReadFromJsonAsync<Knorooms.Modules.Modules.Enrollments.Contracts.StudentEnrollmentDto>())!;
         }
 
-        // 2. Pase de lista de asistencia y actualización idempotente en la misma fecha
+        Knorooms.Modules.Modules.Academic.Contracts.TeacherAssignmentDto attendanceAssignment;
+        using (var membersRequest = CreateRequest(HttpMethod.Get, "/api/tenant/members",
+            $"{slugA}.localhost:3000", directorASub, directorAEmail))
+        {
+            using var membersResponse = await client.SendAsync(membersRequest);
+            var members = (await membersResponse.Content.ReadFromJsonAsync<List<MemberDto>>())!;
+            var membership = members.Single(m => m.Email == teacherAEmail);
+            await TeacherAssignmentTestData.AddTeacherRoleAsync(factory.Services, institutionA.Id, membership.MembershipId);
+            using var assignRequest = CreateRequest(HttpMethod.Post, "/api/tenant/academic/teacher-assignments",
+                $"{slugA}.localhost:3000", directorASub, directorAEmail,
+                body: new AssignTeacherRequest(sectionA.Id, subjectMath.Id, membership.MembershipId, 4));
+            using var assignedResponse = await client.SendAsync(assignRequest);
+            Assert.Equal(HttpStatusCode.Created, assignedResponse.StatusCode);
+            attendanceAssignment = (await assignedResponse.Content.ReadFromJsonAsync<Knorooms.Modules.Modules.Academic.Contracts.TeacherAssignmentDto>())!;
+        }
+
+        // 2. Pase de lista propio por materia y fecha
         var classDate = new DateOnly(2026, 9, 15);
         using (var attReq = CreateRequest(
             HttpMethod.Post,
@@ -1179,7 +1315,8 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
             body: new RecordSectionAttendanceBatchRequest(
                 sectionA.Id,
                 classDate,
-                [new AttendanceEntryItemRequest(enrollment.Id, "Late", "Tráfico en Av. 27 de Febrero")])))
+                [new AttendanceEntryItemRequest(enrollment.Id, "Late", "Tráfico en Av. 27 de Febrero")],
+                attendanceAssignment.Id)))
         {
             var res = await client.SendAsync(attReq);
             Assert.Equal(HttpStatusCode.OK, res.StatusCode);
@@ -1190,7 +1327,7 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
 
         using (var attOverviewReq = CreateRequest(
             HttpMethod.Get,
-            $"/api/tenant/attendance?academicYearId={yearA.Id}&sectionId={sectionA.Id}&attendanceDate=2026-09-15",
+            $"/api/tenant/attendance?academicYearId={yearA.Id}&sectionId={sectionA.Id}&attendanceDate=2026-09-15&teacherAssignmentId={attendanceAssignment.Id}",
             $"{slugA}.localhost:3000",
             teacherASub,
             teacherAEmail))
@@ -1218,7 +1355,7 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
                 70m,
                 ["P1", "P2", "P3", "P4"],
                 "Evaluación por períodos parciales",
-                true)))
+                false, "FourPeriodArithmeticMean")))
         {
             var res = await client.SendAsync(polReq);
             Assert.Equal(HttpStatusCode.Created, res.StatusCode);
@@ -1256,98 +1393,20 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
             gradeEntryId = overview.GradebookRows.Single().GradeEntryId!.Value;
         }
 
-        // 4. Separación de funciones: el docente que registró la nota NO puede aprobarla él mismo (403 Forbidden)
-        using (var selfApproveReq = CreateRequest(
-            HttpMethod.Post,
-            $"/api/tenant/grading/entries/{gradeEntryId}/approve",
-            $"{slugA}.localhost:3000",
-            teacherASub,
-            teacherAEmail))
+        // Las aprobaciones por nota y publicaciones parciales anteriores no pueden evadir el nuevo flujo final.
+        foreach (var actor in new[] { (teacherASub, teacherAEmail), (directorASub, directorAEmail) })
         {
-            var res = await client.SendAsync(selfApproveReq);
-            Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+            using var legacyApprove = CreateRequest(HttpMethod.Post, $"/api/tenant/grading/entries/{gradeEntryId}/approve",
+                $"{slugA}.localhost:3000", actor.Item1, actor.Item2);
+            using var response = await client.SendAsync(legacyApprove);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         }
-
-        // Dirección aprueba la calificación -> 200 OK
-        using (var directorApproveReq = CreateRequest(
-            HttpMethod.Post,
-            $"/api/tenant/grading/entries/{gradeEntryId}/approve",
-            $"{slugA}.localhost:3000",
-            directorASub,
-            directorAEmail))
-        {
-            var res = await client.SendAsync(directorApproveReq);
-            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-            var approved = (await res.Content.ReadFromJsonAsync<Knorooms.Modules.Modules.Grading.Contracts.GradeEntryDto>())!;
-            Assert.Equal("Approved", approved.Status);
-        }
-
-        // 5. Publicar Boletín Inmutable v1 -> luego rectificar calificación con motivo -> publicar Boletín Rectificado v2
-        Knorooms.Modules.Modules.ReportCards.Contracts.ReportCardSnapshotDto snapshotV1;
-        using (var pubV1Req = CreateRequest(
-            HttpMethod.Post,
-            "/api/tenant/report-cards/publish",
-            $"{slugA}.localhost:3000",
-            directorASub,
-            directorAEmail,
+        using (var legacyPublish = CreateRequest(HttpMethod.Post, "/api/tenant/report-cards/publish",
+            $"{slugA}.localhost:3000", directorASub, directorAEmail,
             body: new PublishReportCardRequest(enrollment.Id, policy.Id, "P1")))
         {
-            var res = await client.SendAsync(pubV1Req);
-            Assert.Equal(HttpStatusCode.Created, res.StatusCode);
-            snapshotV1 = (await res.Content.ReadFromJsonAsync<Knorooms.Modules.Modules.ReportCards.Contracts.ReportCardSnapshotDto>())!;
-            Assert.Equal(1, snapshotV1.VersionNumber);
-            Assert.Null(snapshotV1.SupersedesSnapshotId);
-        }
-
-        // Intentar re-publicar sin motivo de rectificación de >= 10 caracteres -> 400 Bad Request
-        using (var pubMissingReasonReq = CreateRequest(
-            HttpMethod.Post,
-            "/api/tenant/report-cards/publish",
-            $"{slugA}.localhost:3000",
-            directorASub,
-            directorAEmail,
-            body: new PublishReportCardRequest(enrollment.Id, policy.Id, "P1", "corto")))
-        {
-            var res = await client.SendAsync(pubMissingReasonReq);
-            Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
-        }
-
-        // Corregir calificación con motivo y emitir v2 que referencia SupersedesSnapshotId = v1.Id
-        using (var gradeFixReq = CreateRequest(
-            HttpMethod.Post,
-            "/api/tenant/grading/entries/batch",
-            $"{slugA}.localhost:3000",
-            teacherASub,
-            teacherAEmail,
-            body: new RecordSectionGradesBatchRequest(
-                sectionA.Id,
-                subjectMath.Id,
-                policy.Id,
-                "P1",
-                [new StudentGradeItemRequest(enrollment.Id, 94m, "Revisión de proyecto práctico validada por coordinación")])))
-        {
-            var res = await client.SendAsync(gradeFixReq);
-            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        }
-
-        using (var pubV2Req = CreateRequest(
-            HttpMethod.Post,
-            "/api/tenant/report-cards/publish",
-            $"{slugA}.localhost:3000",
-            directorASub,
-            directorAEmail,
-            body: new PublishReportCardRequest(
-                enrollment.Id,
-                policy.Id,
-                "P1",
-                "Rectificación oficial por acta del consejo técnico #204")))
-        {
-            var res = await client.SendAsync(pubV2Req);
-            Assert.Equal(HttpStatusCode.Created, res.StatusCode);
-            var snapshotV2 = (await res.Content.ReadFromJsonAsync<Knorooms.Modules.Modules.ReportCards.Contracts.ReportCardSnapshotDto>())!;
-            Assert.Equal(2, snapshotV2.VersionNumber);
-            Assert.Equal(snapshotV1.Id, snapshotV2.SupersedesSnapshotId);
-            Assert.Contains("94", snapshotV2.ImmutablePayloadJson, StringComparison.Ordinal);
+            using var response = await client.SendAsync(legacyPublish);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         }
 
         // 6. Aislamiento Multi-Tenant: Colegio B no ve asistencia, calificaciones ni boletines de Colegio A
