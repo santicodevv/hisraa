@@ -29,7 +29,6 @@ public sealed class DeploymentIsolationTests
     [InlineData("Tenancy:BaseDomain", "example.com")]
     [InlineData("Invitations:BaseDomain", "example.com")]
     [InlineData("Invitations:Scheme", "http")]
-    [InlineData("Invitations:RestrictRecipients", "false")]
     [InlineData("Invitations:AllowedRecipients:0", "*@example.com")]
     [InlineData("Authentication:Tokens:Issuer", "https://example.com")]
     [InlineData("Authentication:Tokens:Audience", "hisraa-production-api")]
@@ -58,6 +57,18 @@ public sealed class DeploymentIsolationTests
         values[key] = value;
         var error = Assert.Throws<InvalidOperationException>(() => DeploymentIsolationValidator.Validate(Config(values), new Host("Staging"), false));
         Assert.DoesNotContain("Password=test;SSL Mode=VerifyFull", error.Message);
+    }
+
+    [Fact]
+    public void Staging_AllowsOpenRecipientsOnlyWhenExplicitlyUnrestricted()
+    {
+        var values = Valid("staging");
+        values["Invitations:RestrictRecipients"] = "false";
+        values.Remove("Invitations:AllowedRecipients:0");
+        DeploymentIsolationValidator.Validate(Config(values), new Host("Staging"), false);
+
+        values["Invitations:RestrictRecipients"] = "true";
+        Assert.Throws<InvalidOperationException>(() => DeploymentIsolationValidator.Validate(Config(values), new Host("Staging"), false));
     }
 
     [Theory]

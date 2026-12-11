@@ -56,9 +56,11 @@ public static class DeploymentIsolationValidator
         if (name == "staging")
         {
             var mail = config.GetSection("Invitations").Get<InvitationOptions>() ?? new();
-            if (!mail.RestrictRecipients || mail.AllowedRecipients.Length == 0 || mail.AllowedRecipients.Any(x =>
-                x.IndexOfAny(['*', '?']) >= 0 || !MailAddress.TryCreate(x, out var address) || !string.Equals(address.Address, x, StringComparison.OrdinalIgnoreCase)))
-                errors.Add("Staging requiere una lista explícita de buzones permitidos y RestrictRecipients=true.");
+            // Staging puede abrir el envío a cualquier destinatario (pruebas con varias personas) solo con
+            // RestrictRecipients=false explícito; si se restringe, la lista debe ser de buzones exactos.
+            if (mail.RestrictRecipients && (mail.AllowedRecipients.Length == 0 || mail.AllowedRecipients.Any(x =>
+                x.IndexOfAny(['*', '?']) >= 0 || !MailAddress.TryCreate(x, out var address) || !string.Equals(address.Address, x, StringComparison.OrdinalIgnoreCase))))
+                errors.Add("Con RestrictRecipients=true, staging requiere una lista explícita de buzones permitidos.");
         }
         if (errors.Count > 0) throw new InvalidOperationException("Aislamiento de entorno inválido:\n- " + string.Join("\n- ", errors));
     }
