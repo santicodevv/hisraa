@@ -33,6 +33,12 @@ public sealed class ReverseProxyOptions
         {
             // En despliegues en red privada (Docker/Railway/Fly), el BFF y proxy interno se conectan por red privada.
             // Limpiar listas por defecto permite aceptar X-Forwarded-For con límite estricto de saltos (ForwardLimit).
+            // Despliegue Vercel (BFF) → Railway (API pública): no hay IPs de proxy estables, por lo que no se usa
+            // KnownProxies. La confianza se apoya en InternalApiKeyMiddleware, que corre ANTES de UseForwardedHeaders
+            // y rechaza (401) a todo llamador sin la clave interna. ForwardLimit=2 cubre los dos saltos esperados:
+            // el borde de Railway (agrega la IP del llamador, es decir la función Vercel) y el X-Forwarded-For que
+            // fija el BFF con la IP real del cliente. Con límite 2 se procesan como máximo las dos entradas más
+            // a la derecha (las que agregó infraestructura confiable) y se ignoran las anteriores.
             options.KnownIPNetworks.Clear();
             options.KnownProxies.Clear();
             return;

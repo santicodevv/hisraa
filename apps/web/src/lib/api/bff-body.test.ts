@@ -27,3 +27,23 @@ describe("límite de cargas multipart en el BFF", () => {
     expect(new Uint8Array(await readBoundedBody(request, 4))).toEqual(bytes);
   });
 });
+
+describe("tope de cuerpo en Vercel", () => {
+  it("limita a 4 MB con mensaje en español cuando VERCEL=1", async () => {
+    const { getMaxProxiedBodyBytes, bodyLimitDetail, MAX_MULTIPART_BODY_BYTES } =
+      await import("./bff-body");
+    expect(getMaxProxiedBodyBytes({ VERCEL: "1" })).toBe(4 * 1024 * 1024);
+    expect(getMaxProxiedBodyBytes({})).toBe(MAX_MULTIPART_BODY_BYTES);
+    expect(bodyLimitDetail({ VERCEL: "1" })).toContain("4 MB");
+  });
+  it("rechaza un cuerpo de 5 MB con el tope de Vercel", async () => {
+    const { getMaxProxiedBodyBytes } = await import("./bff-body");
+    const request = new Request("https://x.test/api/bff/tenant", {
+      method: "POST",
+      body: new Uint8Array(5 * 1024 * 1024),
+    });
+    await expect(
+      readBoundedBody(request, getMaxProxiedBodyBytes({ VERCEL: "1" })),
+    ).rejects.toBeInstanceOf(BffBodyTooLargeError);
+  });
+});

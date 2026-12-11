@@ -40,3 +40,24 @@ describe("ruta original del portal en el proxy", () => {
     expect(response.status).toBe(404);
   });
 });
+
+describe("redirección de www", () => {
+  it("redirige www.<base> con 308 al dominio raíz conservando ruta y query", () => {
+    vi.stubEnv("APP_BASE_DOMAIN", "hisraa.com");
+    const response = proxy(
+      new NextRequest("https://www.hisraa.com/login?x=1", {
+        headers: { host: "www.hisraa.com", "x-forwarded-proto": "https" },
+      }),
+    );
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe("https://hisraa.com/login?x=1");
+  });
+
+  it("mantiene 404 para otros subdominios reservados", () => {
+    vi.stubEnv("APP_BASE_DOMAIN", "hisraa.com");
+    const response = proxy(
+      new NextRequest("https://api.hisraa.com/", { headers: { host: "api.hisraa.com" } }),
+    );
+    expect(response.status).toBe(404);
+  });
+});

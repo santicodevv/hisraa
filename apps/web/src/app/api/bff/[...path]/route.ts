@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { applyInternalApiKey, getApiBaseUrl } from "@/lib/api/internal-api";
 import { isMutatingMethod, verifyCsrfProtection } from "@/lib/auth/csrf";
 import { deriveRequestOrigin } from "@/lib/auth/request-origin";
 import { getSessionCookieName, getValidSessionById } from "@/lib/auth/session-store";
 import {
   BffBodyTooLargeError,
-  MAX_MULTIPART_BODY_BYTES,
+  bodyLimitDetail,
+  getMaxProxiedBodyBytes,
   readBoundedBody,
 } from "@/lib/api/bff-body";
 
@@ -21,10 +23,6 @@ export function isAllowedBffPath(segments: string[]): boolean {
 
   const joined = segments.join("/");
   return joined === "me" || joined.startsWith("platform/") || joined.startsWith("tenant/");
-}
-
-function getApiBaseUrl(): string {
-  return (process.env.API_BASE_URL ?? "http://localhost:5080").trim().replace(/\/$/, "");
 }
 
 async function handleBffProxy(
@@ -105,6 +103,8 @@ async function handleBffProxy(
 
   // Explicitly construct headers without forwarding Cookie
   const upstreamHeaders = new Headers();
+  // Nunca reenviar una clave interna proporcionada por el cliente; se aplica la del servidor.
+  applyInternalApiKey(upstreamHeaders);
   upstreamHeaders.set("Authorization", `Bearer ${session.tokens.accessToken}`);
   upstreamHeaders.set("X-Forwarded-Host", host);
   upstreamHeaders.set("X-Forwarded-Proto", proto);
@@ -120,11 +120,8 @@ async function handleBffProxy(
 
   const hasBody = !["GET", "HEAD"].includes(request.method.toUpperCase());
   try {
-    const bodyBuffer = hasBody
-      ? contentType?.toLowerCase().startsWith("multipart/form-data")
-        ? await readBoundedBody(request, MAX_MULTIPART_BODY_BYTES)
-        : await request.arrayBuffer()
-      : undefined;
+    const maxBodyBytes = getMaxProxiedBodyBytes();
+    const bodyBuffer = hasBody ? await readBoundedBody(request, maxBodyBytes) : undefined;
     const upstreamResponse = await fetch(upstreamUrl, {
       method: request.method,
       headers: upstreamHeaders,
@@ -162,7 +159,7 @@ async function handleBffProxy(
         {
           title: "Archivo demasiado grande",
           status: 413,
-          detail: "La carga supera el tamaño máximo permitido.",
+          detail: bodyLimitDetail(),
         },
         {
           status: 413,

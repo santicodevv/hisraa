@@ -12,12 +12,15 @@ export function getRedisClient(): Redis {
   }
 
   const redisUrl = (process.env.REDIS_URL ?? "redis://localhost:6379").trim();
+  // rediss:// habilita TLS (Upstash incluido) sin opciones adicionales. El cliente se crea una sola vez
+  // por instancia (globalThis) para reutilizar la conexión entre invocaciones serverless.
   const client = new Redis(redisUrl, {
     lazyConnect: true,
     maxRetriesPerRequest: 2,
     enableReadyCheck: false,
     connectTimeout: 4000,
     commandTimeout: SESSION_COMMAND_TIMEOUT_MS,
+    retryStrategy: (attempt) => Math.min(attempt * 200, 2000),
   });
 
   // Prevent unhandled error events from crashing the Node.js process when Redis is unreachable

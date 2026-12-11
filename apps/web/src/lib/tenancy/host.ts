@@ -169,7 +169,8 @@ export function resolveHost(
 export type ProxyRoutingDecision =
   | { type: "next"; resolution: HostResolution }
   | { type: "rewrite"; targetPathname: string; resolution: HostResolution }
-  | { type: "not-found"; resolution: HostResolution; reason: string };
+  | { type: "not-found"; resolution: HostResolution; reason: string }
+  | { type: "redirect"; hostname: string; status: 308; resolution: HostResolution };
 
 export function isInternalTenantPath(pathname: string): boolean {
   return (
@@ -186,6 +187,18 @@ export function resolveProxyRouting(
   options?: HostResolutionOptions,
 ): ProxyRoutingDecision {
   const resolution = resolveHost(rawHost, options);
+
+  // www.<base> redirige (308) al sitio público del dominio raíz.
+  if (resolution.kind === "invalid" && resolution.reason === "reserved_subdomain") {
+    if (resolution.subdomain === "www") {
+      return {
+        type: "redirect",
+        hostname: normalizeBaseDomain(options?.baseDomain),
+        status: 308,
+        resolution,
+      };
+    }
+  }
 
   // Never allow direct external access to internal route trees (/platform/* or /school/*)
   if (isInternalTenantPath(pathname)) {

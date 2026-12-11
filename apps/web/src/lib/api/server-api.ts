@@ -1,11 +1,8 @@
 import "server-only";
 import { headers } from "next/headers";
 import type { ApiResult, ProblemDetails } from "@/lib/api/types";
+import { getApiBaseUrl, internalApiHeaders } from "@/lib/api/internal-api";
 import { getServerSession } from "@/lib/auth/session-store";
-
-function getApiBaseUrl(): string {
-  return (process.env.API_BASE_URL ?? "http://localhost:5080").trim().replace(/\/$/, "");
-}
 
 export async function serverApiFetch<T>(
   apiPath: string,
@@ -43,9 +40,11 @@ export async function serverApiFetch<T>(
       headers: {
         Accept: "application/json, application/problem+json",
         Authorization: `Bearer ${session.tokens.accessToken}`,
+        ...internalApiHeaders(),
         "X-Forwarded-Host": forwardedHost,
         "X-Forwarded-Proto": forwardedProto,
         ...init?.headers,
+        ...internalApiHeaders(),
       },
       cache: "no-store",
     });

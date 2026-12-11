@@ -10,6 +10,16 @@ export function proxy(request: NextRequest): NextResponse {
   const rawHost = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   const decision = resolveProxyRouting(rawHost, request.nextUrl.pathname);
 
+  if (decision.type === "redirect") {
+    const target = request.nextUrl.clone();
+    target.hostname = decision.hostname;
+    // Conserva el puerto solo si la petición original lo traía (desarrollo local).
+    target.port = (rawHost ?? "").split(",")[0]?.trim().split(":")[1] ?? "";
+    const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+    if (proto === "http" || proto === "https") target.protocol = proto;
+    return NextResponse.redirect(target, decision.status);
+  }
+
   if (decision.type === "not-found") {
     return new NextResponse("Recurso o subdominio no encontrado (404).", {
       status: 404,

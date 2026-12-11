@@ -27,16 +27,18 @@ const MAX_MEMORY_BUCKETS = 5000;
 const memoryFallback = new Map<string, MemoryBucket>();
 
 /**
- * Extrae la IP real del cliente desde las cabeceras estándar del reverse proxy / edge.
- * En entornos detrás de un proxy de confianza (Cloudflare, Railway, Fly, Nginx), el primer
- * salto de X-Forwarded-For o CF-Connecting-IP / X-Real-IP identifica al cliente original.
+ * Extrae la IP real del cliente.
+ * En Vercel solo se confía en `x-vercel-forwarded-for` / `x-real-ip`, que el edge sobrescribe;
+ * cualquier otra cabecera (`cf-connecting-ip`, el primer salto de `x-forwarded-for`) la puede
+ * enviar el propio cliente y permitiría esquivar o abusar de los límites por IP.
+ * Fuera de Vercel (Compose detrás de un proxy propio) se usa `x-real-ip` y, como último
+ * recurso, el primer salto de `x-forwarded-for` fijado por ese proxy.
  */
 export function extractClientIp(headers: Headers): string {
-  const candidates = [
-    headers.get("cf-connecting-ip"),
-    headers.get("x-real-ip"),
-    headers.get("x-forwarded-for")?.split(",")[0],
-  ];
+  const candidates =
+    process.env.VERCEL === "1"
+      ? [headers.get("x-vercel-forwarded-for")?.split(",")[0], headers.get("x-real-ip")]
+      : [headers.get("x-real-ip"), headers.get("x-forwarded-for")?.split(",")[0]];
 
   for (const raw of candidates) {
     const cleaned = sanitizeIp(raw);

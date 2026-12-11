@@ -8,7 +8,7 @@ public sealed class TokenSigningOptions
 {
     public const string SectionName = "Authentication:Tokens";
 
-    public string Issuer { get; set; } = "https://knorooms.com";
+    public string Issuer { get; set; } = "https://hisraa.com";
 
     public string Audience { get; set; } = "knorooms-api";
 

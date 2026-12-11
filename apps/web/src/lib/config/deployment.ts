@@ -28,18 +28,13 @@ export function validateDeploymentConfiguration(env: Environment = process.env):
   )
     errors.push("APP_BASE_DOMAIN debe identificar el dominio público del entorno.");
 
-  const api = parseUrl(env.API_BASE_URL);
-  if (
-    !api ||
-    !["http:", "https:"].includes(api.protocol) ||
-    !isPrivateService(api.hostname, `${prefix}-api`) ||
-    api.username ||
-    api.password ||
-    api.pathname !== "/" ||
-    api.search ||
-    api.hash
-  )
-    errors.push("API_BASE_URL debe apuntar a la API privada del mismo entorno.");
+  if (!isValidApiBaseUrl(env, deployment, prefix))
+    errors.push(
+      "API_BASE_URL debe ser https://<DEPLOYMENT_API_HOST> sin ruta (o el servicio privado interno del mismo entorno); en staging el host requiere la etiqueta staging y en producción no.",
+    );
+  const internalKey = env.INTERNAL_API_KEY ?? "";
+  if (internalKey.length < 32 || /change_me|replace_with|placeholder/i.test(internalKey))
+    errors.push("INTERNAL_API_KEY debe tener al menos 32 caracteres y no ser un marcador.");
 
   const redis = parseUrl(env.REDIS_URL);
   if (
@@ -71,6 +66,30 @@ function parseUrl(raw: string | undefined): URL | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Reglas de API_BASE_URL:
+ * - Forma privada (compose): `http(s)://knorooms-<env>-api[.*.internal]` sin DEPLOYMENT_API_HOST.
+ * - Cualquier otro host (API pública, p. ej. Railway): https obligatorio y host == DEPLOYMENT_API_HOST,
+ *   con etiqueta `staging` en staging y sin ella en producción.
+ */
+function isValidApiBaseUrl(env: Environment, deployment: string, prefix: string): boolean {
+  const api = parseUrl(env.API_BASE_URL);
+  if (!api || api.username || api.password || api.pathname !== "/" || api.search || api.hash)
+    return false;
+  if (!["http:", "https:"].includes(api.protocol)) return false;
+  if (isPrivateService(api.hostname, `${prefix}-api`)) return true;
+  const expected = (env.DEPLOYMENT_API_HOST ?? "").toLowerCase();
+  if (
+    api.protocol !== "https:" ||
+    !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(expected) ||
+    api.hostname !== expected ||
+    api.hostname.includes("localhost")
+  )
+    return false;
+  const hasStagingLabel = api.hostname.split(".").includes("staging");
+  return deployment === "staging" ? hasStagingLabel : !hasStagingLabel;
 }
 
 function isRedisService(host: string, prefix: string, expectedHost: string | undefined): boolean {

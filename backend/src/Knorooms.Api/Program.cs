@@ -192,6 +192,9 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi().AllowAnonymous();
 }
 
+// La clave interna BFF→API se valida ANTES de UseForwardedHeaders y del resto del pipeline:
+// un llamador sin clave no puede influir en IP, esquema ni host reenviados.
+app.UseMiddleware<InternalApiKeyMiddleware>(app.Configuration[InternalApiKeyMiddleware.ConfigurationKey] ?? string.Empty);
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
