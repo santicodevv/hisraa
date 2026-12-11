@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { DeploymentBanner } from "@/components/shared/deployment-banner";
 import "./globals.css";
 import { AppToaster } from "@/components/shared/app-toaster";
 
@@ -18,9 +16,6 @@ export default function RootLayout({
   return (
     <html lang="es" className="h-full antialiased">
       <body className="flex min-h-full flex-col bg-slate-50 text-slate-900">
-        <Suspense fallback={null}>
-          <DeploymentBanner />
-        </Suspense>
         {children}
         <AppToaster />
       </body>
