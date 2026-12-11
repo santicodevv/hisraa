@@ -11,7 +11,14 @@ Si es tu primera vez, lee [docs/SCRUM.md §10 — Guía para el equipo](docs/SCR
 
 ## Ramas
 
-Crea la rama desde `main` actualizado, con la clave del ticket:
+Flujo de entornos:
+
+| Rama | Se despliega en | Cómo llega el código |
+| --- | --- | --- |
+| `develop` | **staging** (`staging.hisraa.com`) | PR desde tu rama de trabajo |
+| `main` | **producción** (`hisraa.com`) | PR de `develop` → `main`, después de probar en staging |
+
+Crea la rama desde `develop` actualizado y abre el PR contra `develop`. Solo los *hotfix* urgentes salen de `main` y luego se integran también en `develop`. Ramas con la clave del ticket:
 
 | Tipo | Ejemplo |
 | --- | --- |
@@ -33,8 +40,8 @@ test(attendance): KNO-9 cubrir registro duplicado por fecha
 
 - El **título lleva la clave**: `feat(reportcards): KNO-12 exportar boleta en PDF`.
 - Completa la plantilla (el campo *Ticket de Jira* es obligatorio).
-- Checks requeridos para mergear a `main`: CI backend, CI frontend y **Ticket de Jira**.
-- Se necesita 1 aprobación; un commit nuevo descarta la aprobación anterior y todas las conversaciones deben quedar resueltas.
+- Checks requeridos: CI backend, CI frontend, política de archivos y **Ticket de Jira**, tanto en `develop` como en `main`.
+- En `develop` no se exige aprobación; en `main` se necesita 1 aprobación; un commit nuevo descarta la aprobación anterior y todas las conversaciones deben quedar resueltas.
 - Al abrir el PR el ticket pasa solo a **En revisión**; al mergearlo pasa a **Finalizado** con un comentario que enlaza el PR.
 
 ## Archivos locales y protección de Git
