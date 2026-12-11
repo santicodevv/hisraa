@@ -201,3 +201,25 @@ test('alojado: las plantillas del repositorio se parsean y solo fallan por place
   assert.ok(errors.length);
   assert.ok(errors.every(x => /completar|clave inválida|TLS|base o rol|migrador|Redis|reutilizar|insuficiente|INTERNAL|pooler|restricción/.test(x)), errors.join('\n'));
 });
+
+function railway(env) {
+  const r = hosted(env); const prefix = `hisraa-${env}`;
+  r.web.API_BASE_URL = `http://${prefix}-api.railway.internal:8080`; delete r.web.DEPLOYMENT_API_HOST;
+  r.web.REDIS_URL = `redis://default:redis-${env}@${prefix}-redis.railway.internal:6379`; delete r.web.DEPLOYMENT_REDIS_HOST;
+  r.api.FileStorage__BucketName = `${prefix}-private-files-x8k2m1`;
+  return r;
+}
+
+test('alojado: acepta Railway con red privada, bucket con sufijo y envío abierto en staging', () => {
+  const s = railway('staging'); s.api.Invitations__RestrictRecipients = 'false'; delete s.api.Invitations__AllowedRecipients__0;
+  assert.deepEqual(runHosted(s, railway('production')), []);
+});
+
+test('alojado: en Railway rechaza Redis o API privados de otro entorno y buckets ajenos', () => {
+  let s = railway('staging'); s.web.REDIS_URL = 'redis://default:redis-staging@hisraa-production-redis.railway.internal:6379';
+  assert.ok(runHosted(s, railway('production')).some(x => x.includes('Redis') || x.includes('DEPLOYMENT_REDIS_HOST')));
+  s = railway('staging'); s.web.API_BASE_URL = 'http://hisraa-production-api.railway.internal:8080';
+  assert.ok(runHosted(s, railway('production')).length);
+  s = railway('staging'); s.api.FileStorage__BucketName = 'hisraa-production-private-files-x8k2m1';
+  assert.ok(runHosted(s, railway('production')).some(x => x.includes('bucket')));
+});

@@ -96,7 +96,14 @@ export function validateHostedPair(stagingApi, stagingWeb, productionApi, produc
     const dbPrefix = prefix.replaceAll('-', '_');
     const domain = api.Deployment__BaseDomain;
     const apiRequired = ['Deployment__Environment','DEPLOYMENT_ENVIRONMENT','Deployment__ResourcePrefix','DEPLOYMENT_RESOURCE_PREFIX','Deployment__BaseDomain','Deployment__InternalApiKey','Tenancy__BaseDomain','Invitations__BaseDomain','ASPNETCORE_ENVIRONMENT','ConnectionStrings__DefaultConnection','MIGRATOR_CONNECTION_STRING','Authentication__Tokens__Issuer','Authentication__Tokens__Audience','Authentication__Tokens__SigningKey','Authentication__Tokens__EnforceMfaForPrivilegedRoles','Database__AutoMigrateOnStartup','Database__SeedDevelopmentData','FileStorage__ServiceUrl','FileStorage__BucketName','FileStorage__AccessKey','FileStorage__SecretKey','Invitations__Provider','Invitations__FromAddress','Invitations__ResendApiKey','Invitations__SigningKey','Invitations__Scheme'];
-    const webRequired = ['DEPLOYMENT_ENVIRONMENT','DEPLOYMENT_RESOURCE_PREFIX','APP_BASE_DOMAIN','API_BASE_URL','DEPLOYMENT_API_HOST','INTERNAL_API_KEY','REDIS_URL','DEPLOYMENT_REDIS_HOST','SESSION_ENCRYPTION_KEY','SESSION_COOKIE_SECURE'];
+    // Railway: la web llega a la API y a Redis por la red privada (<prefix>-api/-redis.railway.internal),
+    // así que DEPLOYMENT_API_HOST y DEPLOYMENT_REDIS_HOST solo se exigen para los servicios públicos.
+    const railwayApi = `${prefix}-api.railway.internal`;
+    const railwayRedis = `${prefix}-redis.railway.internal`;
+    const privateApi = safeHost(web.API_BASE_URL) === railwayApi;
+    const privateRedis = safeHost(web.REDIS_URL) === railwayRedis;
+    const webRequired = ['DEPLOYMENT_ENVIRONMENT','DEPLOYMENT_RESOURCE_PREFIX','APP_BASE_DOMAIN','API_BASE_URL','INTERNAL_API_KEY','REDIS_URL','SESSION_ENCRYPTION_KEY','SESSION_COOKIE_SECURE',
+      ...(privateApi ? [] : ['DEPLOYMENT_API_HOST']), ...(privateRedis ? [] : ['DEPLOYMENT_REDIS_HOST'])];
     for (const [kind, config, required] of [['api', api, apiRequired], ['web', web, webRequired]]) {
       for (const key of required) check(typeof config[key] === 'string' && Boolean(config[key].trim()), `${env}/${kind}: falta ${key}.`);
       for (const [key, value] of Object.entries(config)) check(value && !/CHANGE_ME|REPLACE_WITH|\.invalid|example\.com/i.test(value), `${env}/${kind}: completar ${key}.`);
@@ -113,28 +120,30 @@ export function validateHostedPair(stagingApi, stagingWeb, productionApi, produc
     check(db.ssl === 'verifyfull' && migrator.ssl === 'verifyfull', `${env}: PostgreSQL debe verificar TLS completo.`);
     check(!isNeonPooler(db.host) && !isNeonPooler(migrator.host), `${env}: usar el endpoint directo de Neon, nunca -pooler (RLS requiere sesión fija).`);
     check(api.Authentication__Tokens__Issuer === `https://${domain}` && api.Authentication__Tokens__Audience === `${prefix}-api`, `${env}: issuer/audience incompatible.`);
-    check(api.FileStorage__BucketName === `${prefix}-private-files`, `${env}: bucket incompatible.`);
+    check(new RegExp(`^${prefix}-private-files(-[a-z0-9]{4,16})?$`).test(api.FileStorage__BucketName ?? ''), `${env}: bucket incompatible.`);
     check(/^https:\/\//.test(api.FileStorage__ServiceUrl ?? ''), `${env}: S3 debe usar HTTPS.`);
     check(api.Database__AutoMigrateOnStartup === 'false' && api.Database__SeedDevelopmentData === 'false', `${env}: migración/seed automático prohibido.`);
     check(web.SESSION_COOKIE_SECURE === 'true' && api.Authentication__Tokens__EnforceMfaForPrivilegedRoles === 'true', `${env}: cookies o MFA inseguros.`);
     check(api.Invitations__Scheme === 'https', `${env}: invitaciones deben usar HTTPS.`);
-    if (env === 'staging') check(api.Invitations__RestrictRecipients === 'true' && Boolean(api.Invitations__AllowedRecipients__0), 'staging: falta restricción de destinatarios.');
+    if (env === 'staging') check(api.Invitations__RestrictRecipients === 'false' || (api.Invitations__RestrictRecipients === 'true' && Boolean(api.Invitations__AllowedRecipients__0)), 'staging: falta restricción de destinatarios (o RestrictRecipients=false explícito).');
     const internalKey = api.Deployment__InternalApiKey ?? '';
     check(internalKey.length >= 32, `${env}: clave interna de API insuficiente (>=32 caracteres).`);
     check(internalKey === web.INTERNAL_API_KEY, `${env}: INTERNAL_API_KEY de la web debe coincidir con Deployment__InternalApiKey.`);
     let apiUrl;
     try { apiUrl = new URL(web.API_BASE_URL); } catch { check(false, `${env}: API_BASE_URL inválida.`); }
     const expectedApiHost = `api.${domain}`;
-    check(apiUrl?.protocol === 'https:' && apiUrl.hostname === web.DEPLOYMENT_API_HOST && web.DEPLOYMENT_API_HOST === expectedApiHost && ['', '/'].includes(apiUrl.pathname) && !apiUrl.port && !apiUrl.username && !apiUrl.password && !apiUrl.search && !apiUrl.hash, `${env}: API_BASE_URL debe ser https://${expectedApiHost} y coincidir con DEPLOYMENT_API_HOST.`);
+    if (privateApi) check(apiUrl?.protocol === 'http:' && apiUrl.port === '8080' && ['', '/'].includes(apiUrl.pathname) && !apiUrl.username && !apiUrl.password && !apiUrl.search && !apiUrl.hash, `${env}: API privada debe ser http://${railwayApi}:8080.`);
+    else check(apiUrl?.protocol === 'https:' && apiUrl.hostname === web.DEPLOYMENT_API_HOST && web.DEPLOYMENT_API_HOST === expectedApiHost && ['', '/'].includes(apiUrl.pathname) && !apiUrl.port && !apiUrl.username && !apiUrl.password && !apiUrl.search && !apiUrl.hash, `${env}: API_BASE_URL debe ser https://${expectedApiHost} y coincidir con DEPLOYMENT_API_HOST.`);
     let redis;
     try { redis = new URL(web.REDIS_URL); } catch { check(false, `${env}: REDIS_URL inválida.`); }
-    check(redis?.protocol === 'rediss:' && Boolean(redis.password) && redis.hostname === web.DEPLOYMENT_REDIS_HOST && ['', '/', '/0'].includes(redis.pathname), `${env}: Redis sin TLS, credencial o identidad esperada.`);
+    const redisIdentity = privateRedis ? redis?.protocol === 'redis:' : redis?.protocol === 'rediss:' && redis.hostname === web.DEPLOYMENT_REDIS_HOST;
+    check(redisIdentity && Boolean(redis?.password) && ['', '/', '/0'].includes(redis?.pathname), `${env}: Redis sin TLS, credencial o identidad esperada.`);
     for (const [key, value] of [['SESSION_ENCRYPTION_KEY', web.SESSION_ENCRYPTION_KEY], ['Authentication__Tokens__SigningKey', api.Authentication__Tokens__SigningKey]]) {
       const bytes = base64Key(value);
       check(bytes.length === 32 && new Set(bytes).size >= 8, `${env}: clave inválida en ${key}.`);
     }
     check((api.Invitations__SigningKey?.length ?? 0) >= 32, `${env}: firma de invitaciones insuficiente.`);
-    resources.push({ db, migrator, redis, apiHost: web.DEPLOYMENT_API_HOST, api, web });
+    resources.push({ db, migrator, redis, apiHost: privateApi ? railwayApi : web.DEPLOYMENT_API_HOST, api, web });
   }
   const [s, p] = resources;
   check(stagingApi.Deployment__BaseDomain !== productionApi.Deployment__BaseDomain, 'Los dominios deben ser distintos.');
@@ -165,4 +174,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
     else console.log('Separación de configuración aprobada. Verificar permisos y recursos reales antes de desplegar.');
   } catch { console.error('No se pudo validar. Uso: node validate-environments.mjs staging.env production.env | staging.api.env staging.web.env production.api.env production.web.env. No se muestran valores privados.'); process.exitCode = 1; }
+}
+
+function safeHost(raw) {
+  try { return new URL(raw).hostname; } catch { return ''; }
 }
