@@ -35,6 +35,10 @@ public sealed class DeploymentIsolationTests
     [InlineData("Authentication:Tokens:Audience", "hisraa-production-api")]
     [InlineData("Authentication:Tokens:EnforceMfaForPrivilegedRoles", "false")]
     [InlineData("FileStorage:BucketName", "hisraa-production-private-files")]
+    [InlineData("FileStorage:BucketName", "hisraa-production-private-files-x8k2m1")]
+    [InlineData("FileStorage:BucketName", "hisraa-staging-private-files-X8K2")]
+    [InlineData("FileStorage:BucketName", "hisraa-staging-private-files-a.b")]
+    [InlineData("FileStorage:BucketName", "hisraa-staging-private-files-")]
     [InlineData("Database:SeedDevelopmentData", "true")]
     [InlineData("Database:AutoMigrateOnStartup", "true")]
     [InlineData("ConnectionStrings:DefaultConnection", "Host=pg;Database=hisraa_production;Username=hisraa_production_app;Password=test;SSL Mode=VerifyFull")]
@@ -54,6 +58,16 @@ public sealed class DeploymentIsolationTests
         values[key] = value;
         var error = Assert.Throws<InvalidOperationException>(() => DeploymentIsolationValidator.Validate(Config(values), new Host("Staging"), false));
         Assert.DoesNotContain("Password=test;SSL Mode=VerifyFull", error.Message);
+    }
+
+    [Theory]
+    [InlineData("hisraa-staging-private-files")]
+    [InlineData("hisraa-staging-private-files-x8k2m1")]
+    public void Staging_AcceptsExactOrRailwaySuffixedBucket(string bucket)
+    {
+        var values = Valid("staging");
+        values["FileStorage:BucketName"] = bucket;
+        DeploymentIsolationValidator.Validate(Config(values), new Host("Staging"), false);
     }
 
     [Theory]
