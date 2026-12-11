@@ -32,4 +32,4 @@ Se verifica la carga, descarga, eliminación, aislamiento entre colegios y ausen
 
 Ejecutar las pruebas de integración con:
 
-`dotnet test .\tests\Knorooms.IntegrationTests\Knorooms.IntegrationTests.csproj`
+`dotnet test .\tests\Hisraa.IntegrationTests\Hisraa.IntegrationTests.csproj`

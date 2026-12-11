@@ -6,8 +6,8 @@
       <DataCollector friendlyName="XPlat Code Coverage">
         <Configuration>
           <Format>cobertura</Format>
-          <Include>[Knorooms.*]*</Include>
-          <Exclude>[Knorooms.UnitTests]*,[Knorooms.IntegrationTests]*</Exclude>
+          <Include>[Hisraa.*]*</Include>
+          <Exclude>[Hisraa.UnitTests]*,[Hisraa.IntegrationTests]*</Exclude>
           <ExcludeByFile>**/Persistence/Migrations/**/*.cs</ExcludeByFile>
           <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
           <SkipAutoProps>true</SkipAutoProps>

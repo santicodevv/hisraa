@@ -1,4 +1,4 @@
-name: knorooms-mail-local
+name: hisraa-mail-local
 services:
   mailpit:
     image: axllent/mailpit:v1.27.4

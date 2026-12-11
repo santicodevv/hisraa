@@ -18,7 +18,7 @@ export async function PasswordPage({ action }: { action: PasswordAction }) {
   const authenticated = session && session.host.toLowerCase() === host;
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-5 py-12">
-      <p className="mb-7 text-lg font-semibold tracking-tight">KNOROOMS</p>
+      <p className="mb-7 text-lg font-semibold tracking-tight">Hisraa</p>
       {action === "change" && !authenticated ? (
         <div className="space-y-4">
           <h1 className="text-2xl font-semibold">Inicie sesión para cambiar su contraseña</h1>

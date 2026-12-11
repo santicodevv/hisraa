@@ -3,12 +3,12 @@ import styles from "@/features/auth/components/school-login.module.css";
 
 export function SchoolLoginBrand() {
   return (
-    <section className={styles.brand} aria-label="KNOROOMS">
+    <section className={styles.brand} aria-label="Hisraa">
       <div className={styles.logo}>
         <span className={styles.mark} aria-hidden="true">
           K
         </span>
-        <span>KNOROOMS</span>
+        <span>Hisraa</span>
       </div>
       <div className={styles.message}>
         <Image

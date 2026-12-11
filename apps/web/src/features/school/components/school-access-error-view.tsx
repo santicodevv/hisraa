@@ -43,7 +43,7 @@ export function SchoolAccessErrorView({
               <Building2 className="size-5" />
             </div>
             <div>
-              <span className="font-bold text-slate-900">KNOROOMS</span>
+              <span className="font-bold text-slate-900">Hisraa</span>
               <Badge variant="outline" className="ml-2 font-mono text-xs">
                 {rawHost}
               </Badge>
@@ -71,7 +71,7 @@ export function SchoolAccessErrorView({
             </CardHeader>
             <CardContent className="text-sm text-slate-600">
               {presentation.description ??
-                "Verifique la dirección institucional o contacte a la administración de KNOROOMS."}
+                "Verifique la dirección institucional o contacte a la administración de Hisraa."}
             </CardContent>
           </Card>
         ) : status === 423 ? (

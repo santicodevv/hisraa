@@ -3,16 +3,16 @@ import { isValidTenantSlug, resolveHost, resolveProxyRouting } from "@/lib/tenan
 
 describe("resolveHost & multi-tenant subdomain routing", () => {
   const options = {
-    baseDomain: "knorooms.com",
+    baseDomain: "hisraa.example",
     platformSubdomain: "admin",
   };
 
   it("resolves root domain as public host", () => {
-    const res = resolveHost("knorooms.com", options);
+    const res = resolveHost("hisraa.example", options);
     expect(res).toEqual({
       kind: "public",
-      hostname: "knorooms.com",
-      rawHost: "knorooms.com",
+      hostname: "hisraa.example",
+      rawHost: "hisraa.example",
     });
   });
 
@@ -26,28 +26,28 @@ describe("resolveHost & multi-tenant subdomain routing", () => {
   });
 
   it("resolves admin subdomain as platform host", () => {
-    const res = resolveHost("admin.knorooms.com", options);
+    const res = resolveHost("admin.hisraa.example", options);
     expect(res).toEqual({
       kind: "platform",
-      hostname: "admin.knorooms.com",
-      rawHost: "admin.knorooms.com",
+      hostname: "admin.hisraa.example",
+      rawHost: "admin.hisraa.example",
       subdomain: "admin",
     });
   });
 
   it("resolves valid school slug as tenant host", () => {
-    const res = resolveHost("colegio-san-judas.knorooms.com:3000", options);
+    const res = resolveHost("colegio-san-judas.hisraa.example:3000", options);
     expect(res).toEqual({
       kind: "tenant",
-      hostname: "colegio-san-judas.knorooms.com",
-      rawHost: "colegio-san-judas.knorooms.com:3000",
+      hostname: "colegio-san-judas.hisraa.example",
+      rawHost: "colegio-san-judas.hisraa.example:3000",
       slug: "colegio-san-judas",
     });
   });
 
   it("rejects reserved subdomains as invalid tenant slugs", () => {
     for (const reserved of ["www", "api", "app", "auth", "static", "mail"]) {
-      const res = resolveHost(`${reserved}.knorooms.com`, options);
+      const res = resolveHost(`${reserved}.hisraa.example`, options);
       expect(res.kind).toBe("invalid");
       if (res.kind === "invalid") {
         expect(res.reason).toBe("reserved_subdomain");
@@ -57,10 +57,10 @@ describe("resolveHost & multi-tenant subdomain routing", () => {
   });
 
   it("rejects malformed slugs (leading/trailing hyphens, 2-char, or nested dots)", () => {
-    expect(resolveHost("-colegio.knorooms.com", options).kind).toBe("invalid");
-    expect(resolveHost("colegio-.knorooms.com", options).kind).toBe("invalid");
-    expect(resolveHost("ab.knorooms.com", options).kind).toBe("invalid");
-    expect(resolveHost("sub.colegio-a.knorooms.com", options).kind).toBe("invalid");
+    expect(resolveHost("-colegio.hisraa.example", options).kind).toBe("invalid");
+    expect(resolveHost("colegio-.hisraa.example", options).kind).toBe("invalid");
+    expect(resolveHost("ab.hisraa.example", options).kind).toBe("invalid");
+    expect(resolveHost("sub.colegio-a.hisraa.example", options).kind).toBe("invalid");
   });
 
   it("rewrites platform host paths to /platform/* and tenant host paths to /school/*", () => {

@@ -25,7 +25,7 @@ export function buildErrorReport(
 export function reportError(error: Error & { digest?: string }): ErrorReport {
   const report = buildErrorReport(error);
   // Única salida a consola permitida en la aplicación (ver eslint.config.mjs).
-  console.error("[knorooms] error-boundary", report);
+  console.error("[hisraa] error-boundary", report);
   return report;
 }
 

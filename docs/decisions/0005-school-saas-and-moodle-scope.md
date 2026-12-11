@@ -14,7 +14,7 @@ El proyecto avanzó en gestión académica, pero la administración de suscripci
 4. Completar administración de colegios y administradores, implementación inicial, suscripciones y módulos.
 5. Incorporar Subscriptions, Entitlements e Integrations como responsabilidades modulares previstas dentro del monolito existente.
 6. Moodle será opcional por colegio, con conexión propia y primera importación controlada; no sincronización bidireccional inicial.
-7. Mantener KNOROOMS como autoridad de la publicación oficial. Importar no equivale a aprobar ni publicar.
+7. Mantener Hisraa como autoridad de la publicación oficial. Importar no equivale a aprobar ni publicar.
 8. Aplicar derechos comerciales junto con permisos y aislamiento, también en trabajadores.
 9. Seguir la secuencia documentada y adelantar prerrequisitos de integridad académica antes de aplicar importaciones.
 

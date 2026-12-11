@@ -11,19 +11,19 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         throw new Error("Unexpected Redis ping response");
       }
       return NextResponse.json(
-        { status: "ok", service: "knorooms-web", redis: "ok" },
+        { status: "ok", service: "hisraa-web", redis: "ok" },
         { status: 200, headers: { "Cache-Control": "no-store" } },
       );
     } catch {
       return NextResponse.json(
-        { status: "degraded", service: "knorooms-web", redis: "unreachable" },
+        { status: "degraded", service: "hisraa-web", redis: "unreachable" },
         { status: 503, headers: { "Cache-Control": "no-store" } },
       );
     }
   }
 
   return NextResponse.json(
-    { status: "ok", service: "knorooms-web" },
+    { status: "ok", service: "hisraa-web" },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
 }

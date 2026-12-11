@@ -1,6 +1,6 @@
 # Portal de colegios — interfaz aprobada y adaptación funcional
 
-Referencia del propietario: `school-portal-reference.html`, copia de `KNOROOMS-Portal-Colegios.html`. Implementación local revisada el 23/10/2026.
+Referencia del propietario: `school-portal-reference.html`, copia de `Hisraa-Portal-Colegios.html`. Implementación local revisada el 23/10/2026.
 
 ## Diseño y navegación
 

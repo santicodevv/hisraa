@@ -29,7 +29,7 @@ export default async function PlatformAdministrationPage({
     return (
       <LoginFormCard
         title="Consola de Administración Global"
-        description="Inicie sesión con su cuenta de operador de plataforma para gestionar las instituciones educativas registradas en KNOROOMS."
+        description="Inicie sesión con su cuenta de operador de plataforma para gestionar las instituciones educativas registradas en Hisraa."
         returnTo="/institutions"
         hostLabel={rawHost}
       />

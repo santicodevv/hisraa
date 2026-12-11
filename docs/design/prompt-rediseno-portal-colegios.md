@@ -1,6 +1,6 @@
-# Prompt para rediseñar el portal de colegios de KNOROOMS
+# Prompt para rediseñar el portal de colegios de Hisraa
 
-Actúa como diseñador senior de producto y UX/UI especializado en software de gestión escolar. Te adjunto capturas de las páginas actuales del portal de un colegio en KNOROOMS. Analízalas junto con esta descripción funcional, que corresponde al código actual del proyecto.
+Actúa como diseñador senior de producto y UX/UI especializado en software de gestión escolar. Te adjunto capturas de las páginas actuales del portal de un colegio en Hisraa. Analízalas junto con esta descripción funcional, que corresponde al código actual del proyecto.
 
 Necesito un rediseño completo de la experiencia del colegio: navegación, organización de la información, listados, formularios, fichas y flujos. Conserva sus capacidades y reglas. Puedes dividir las pantallas sobrecargadas en páginas y pasos específicos. Quiero una propuesta concreta que después pueda implementar mi desarrollador, como hicimos con el rediseño de la administración global.
 
@@ -8,11 +8,11 @@ No te limites a cambiar colores o reorganizar las mismas tarjetas. Resuelve prim
 
 ## 1. Producto, usuarios y alcance
 
-KNOROOMS es un SaaS para colegios y escuelas de República Dominicana. Ahora nos concentramos en educación escolar, no en universidades.
+Hisraa es un SaaS para colegios y escuelas de República Dominicana. Ahora nos concentramos en educación escolar, no en universidades.
 
 Hay dos espacios distintos:
 
-- Administración global de KNOROOMS: nuestros operadores crean colegios, habilitan sus módulos y envían la invitación del administrador inicial. Su rediseño ya está trabajado y sirve como referencia visual.
+- Administración global de Hisraa: nuestros operadores crean colegios, habilitan sus módulos y envían la invitación del administrador inicial. Su rediseño ya está trabajado y sirve como referencia visual.
 - Portal del colegio: el espacio institucional que vamos a rediseñar ahora. Cada colegio entra por su propio subdominio y solo trabaja con sus datos.
 
 El administrador inicial recibe una invitación por correo, activa su cuenta y define su contraseña. Si ya tiene cuenta, debe autenticarse con su contraseña existente. No se pide al superadministrador que conozca la contraseña del colegio.

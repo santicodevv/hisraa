@@ -31,7 +31,7 @@ Los trabajos futuros deben establecer contexto institucional y comprobar IEntitl
 Se audita creación de plan y cada cambio de suscripción con condiciones previas/nuevas y motivo, dentro de la transacción. No se añaden secretos.
 
 ## Aplicación
-Migración incremental: AddSubscriptionsAndEntitlements. Aplicar con rol migrador; el runtime sigue con knorooms_app sin BYPASSRLS. No asigna planes automáticamente a colegios existentes: quedan en consulta hasta configurar sus condiciones reales. No modifica históricos académicos ni contraseñas.
+Migración incremental: AddSubscriptionsAndEntitlements. Aplicar con rol migrador; el runtime sigue con hisraa_app sin BYPASSRLS. No asigna planes automáticamente a colegios existentes: quedan en consulta hasta configurar sus condiciones reales. No modifica históricos académicos ni contraseñas.
 
 ## Validación
 Pruebas con PostgreSQL real y rol de aplicación: dos colegios, denegación sin contrato, acceso global/institucional, aislamiento incluso sin filtros EF, rechazo de escritura comercial por el colegio, versiones inmutables, edición obsoleta, cupo concurrente, límite de secciones, dependencia deshabilitada, suspensión/vencimiento con históricos preservados y bloqueo de trabajo sin HTTP. Pruebas de formulario: límites, precio/moneda y fechas.

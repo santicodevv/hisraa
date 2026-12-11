@@ -1,5 +1,5 @@
 # =============================================================================
-# KNOROOMS Web / BFF (Next.js 16 Standalone) — Multi-stage Production Build
+# Hisraa Web / BFF (Next.js 16 Standalone) — Multi-stage Production Build
 # =============================================================================
 
 FROM node:22-alpine AS base

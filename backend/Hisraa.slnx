@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Hisraa.Api/Hisraa.Api.csproj" />
+    <Project Path="src/Hisraa.Modules/Hisraa.Modules.csproj" />
+    <Project Path="src/Hisraa.SharedKernel/Hisraa.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Hisraa.IntegrationTests/Hisraa.IntegrationTests.csproj" />
+    <Project Path="tests/Hisraa.UnitTests/Hisraa.UnitTests.csproj" />
+  </Folder>
+</Solution>

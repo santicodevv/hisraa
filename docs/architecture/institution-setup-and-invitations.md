@@ -18,7 +18,7 @@ pwsh -File infrastructure/scripts/configure-local-mail.ps1
 ```
 El script genera una clave aleatoria en appsettings.Local.json (ignorado por Git), conserva la clave si ya existe y configura SMTP en 127.0.0.1:1025. La API carga ese archivo solo en Development. Reiniciar la API tras configurar. El buzón está en http://localhost:8025 y no entrega correos a Internet. El compose expone sus puertos solo en loopback. [Referencia oficial de Mailpit](https://mailpit.axllent.org/docs/install/docker/).
 
-Aplicar primero la migración AddInstitutionSetupAndInvitations con el rol migrador del entorno; la aplicación continúa con knorooms_app sin bypass RLS. No ejecutar migraciones con las credenciales runtime ni aplicar cambios a producción por ejecutar esta guía.
+Aplicar primero la migración AddInstitutionSetupAndInvitations con el rol migrador del entorno; la aplicación continúa con hisraa_app sin bypass RLS. No ejecutar migraciones con las credenciales runtime ni aplicar cambios a producción por ejecutar esta guía.
 
 ## Producción
 Configurar mediante secretos/variables:

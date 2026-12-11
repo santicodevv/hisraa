@@ -42,7 +42,7 @@ export function isSessionCookieSecure(): boolean {
 }
 
 export function getSessionCookieName(): string {
-  return isSessionCookieSecure() ? "__Host-knorooms_session" : "knorooms_session";
+  return isSessionCookieSecure() ? "__Host-hisraa_session" : "hisraa_session";
 }
 
 function sessionRedisKey(sessionId: string): string {

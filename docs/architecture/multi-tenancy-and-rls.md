@@ -2,12 +2,12 @@
 
 ## 1. Estrategia Multi-Tenant de Defensa en Profundidad
 
-KNOROOMS implementa aislamiento multi-tenant en **cuatro capas complementarias**:
+Hisraa implementa aislamiento multi-tenant en **cuatro capas complementarias**:
 
 1. **Identificación por subdominio (`HostSubdomainParser` + `TenantAndIdentityResolutionMiddleware`)**:
-   - `knorooms.com` / `localhost:3000` → `TenantHostKind.Public`
-   - `admin.knorooms.com` / `admin.localhost:3000` → `TenantHostKind.Platform`
-   - `{slug}.knorooms.com` / `{slug}.localhost:3000` → `TenantHostKind.Institution`
+   - `hisraa.com` / `localhost:3000` → `TenantHostKind.Public`
+   - `admin.hisraa.com` / `admin.localhost:3000` → `TenantHostKind.Platform`
+   - `{slug}.hisraa.com` / `{slug}.localhost:3000` → `TenantHostKind.Institution`
    - Cualquier intento del cliente de enviar `X-Tenant-Id` o `?tenantId=` es rechazado con `400 Bad Request`.
 2. **Autorización por membresía o soporte aprobado (`ITenantAuthorizationService`)**:
    - El subdominio **identifica** el colegio solicitado, pero **nunca autoriza** al usuario.
@@ -16,7 +16,7 @@ KNOROOMS implementa aislamiento multi-tenant en **cuatro capas complementarias**
    - Todas las entidades `ITenantScopedEntity` tienen `HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId)`.
    - `SaveChangesAsync` verifica que ninguna entidad institucional añadida, modificada o eliminada tenga `TenantId` vacío o distinto al `TenantId` activo.
 4. **Row-Level Security (RLS) forzado en PostgreSQL (`PostgresRlsPolicySql` + `PostgresRlsInterceptor`)**:
-   - El rol de aplicación `knorooms_app` se crea con `NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`.
+   - El rol de aplicación `hisraa_app` se crea con `NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`.
    - Todas las tablas institucionales ejecutan `ENABLE ROW LEVEL SECURITY` y `FORCE ROW LEVEL SECURITY`.
    - **Sin bypass indiscriminado para administradores globales**: las 13 tablas académicas y de expedientes (`students`, `guardians`, `student_guardian_links`, `academic_years`, `grade_levels`, `school_sections`, `subjects`, `teacher_assignments`, `student_enrollments`, `attendance_records`, `evaluation_policy_versions`, `grade_entries`, `report_card_snapshots`) exigen estrictamente `app_execution_mode() = 'tenant' AND tenant_id = app_current_tenant_id()`. Ni siquiera `app_execution_mode() = 'platform'` devuelve filas en esas tablas.
 

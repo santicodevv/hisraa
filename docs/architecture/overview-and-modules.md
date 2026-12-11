@@ -1,33 +1,33 @@
-# Arquitectura General y Límites de Módulos de KNOROOMS
+# Arquitectura General y Límites de Módulos de Hisraa
 
 ## 1. Visión Arquitectónica
 
-**KNOROOMS** está construido como un **monolito modular** sobre **ASP.NET Core (.NET 10 LTS)**, **Entity Framework Core 10**, **PostgreSQL 17 (con Row-Level Security)** y **Next.js (App Router) como Backend for Frontend (BFF)**.
+**Hisraa** está construido como un **monolito modular** sobre **ASP.NET Core (.NET 10 LTS)**, **Entity Framework Core 10**, **PostgreSQL 17 (con Row-Level Security)** y **Next.js (App Router) como Backend for Frontend (BFF)**.
 
 - **Sin microservicios prematuros**: un único despliegue de API y un único `ApplicationDbContext` compartido reducen la complejidad operativa inicial sin sacrificar el aislamiento entre dominios.
-- **Pocos proyectos `.csproj`**: la solución `backend/Knorooms.slnx` mantiene únicamente 3 proyectos de código (`Knorooms.SharedKernel`, `Knorooms.Modules`, `Knorooms.Api`) y 2 proyectos de pruebas (`Knorooms.UnitTests`, `Knorooms.IntegrationTests`).
+- **Pocos proyectos `.csproj`**: la solución `backend/Hisraa.slnx` mantiene únicamente 3 proyectos de código (`Hisraa.SharedKernel`, `Hisraa.Modules`, `Hisraa.Api`) y 2 proyectos de pruebas (`Hisraa.UnitTests`, `Hisraa.IntegrationTests`).
 - **Encapsulamiento estricto verificable**: las clases de `Application` e `Infrastructure` de cada módulo son `internal` y se validan automáticamente con **NetArchTest** para impedir acoplamientos cruzados entre módulos.
 
 ```mermaid
 flowchart LR
     Browser["Navegador Web\n(Sin tokens en JS)"]
     BFF["Next.js App Router BFF\n(Cookie HttpOnly + Redis AES-256-GCM)"]
-    API["ASP.NET Core Web API\n(Knorooms.Api)"]
-    Modules["Monolito Modular\n(Knorooms.Modules - 14 módulos)"]
-    PG[("PostgreSQL 17\nShared Schema + RLS FORCED\nRol: knorooms_app (NOBYPASSRLS)")]
+    API["ASP.NET Core Web API\n(Hisraa.Api)"]
+    Modules["Monolito Modular\n(Hisraa.Modules - 14 módulos)"]
+    PG[("PostgreSQL 17\nShared Schema + RLS FORCED\nRol: hisraa_app (NOBYPASSRLS)")]
 
-    Browser <-->|"Cookie __Host-knorooms_session\n+ X-CSRF-Token"| BFF
+    Browser <-->|"Cookie __Host-hisraa_session\n+ X-CSRF-Token"| BFF
     BFF <-->|"POST /api/auth/login\nUsuario + Contraseña"| API
     BFF -->|"Bearer Access Token (JWT HS256)\n+ X-Forwarded-Host"| API
     API --> Modules
     Modules -->|"set_config(app.current_tenant_id, ..., is_local)"| PG
 ```
 
-Los JWT y refresh tokens son emitidos por el propio backend de KNOROOMS (no hay proveedor de identidad externo). Ver `docs/decisions/0004-local-credentials-and-backend-issued-jwt.md`.
+Los JWT y refresh tokens son emitidos por el propio backend de Hisraa (no hay proveedor de identidad externo). Ver `docs/decisions/0004-local-credentials-and-backend-issued-jwt.md`.
 
 ---
 
-## 2. Los 14 módulos actuales del Backend (`Knorooms.Modules`)
+## 2. Los 14 módulos actuales del Backend (`Hisraa.Modules`)
 
 | # | Módulo | Ámbito | Responsabilidad principal | Estado observado en código |
 |---|---|---|---|---|
@@ -50,14 +50,14 @@ Los JWT y refresh tokens son emitidos por el propio backend de KNOROOMS (no hay 
 
 ## 3. Reglas de Comunicación entre Módulos
 
-1. **Operaciones síncronas**: un módulo o controlador consume únicamente tipos públicos del espacio de nombres `Knorooms.Modules.Modules.<Modulo>.Contracts` (interfaces y DTOs).
+1. **Operaciones síncronas**: un módulo o controlador consume únicamente tipos públicos del espacio de nombres `Hisraa.Modules.Modules.<Modulo>.Contracts` (interfaces y DTOs).
 2. **Prohibido referenciar `Application` o `Infrastructure` ajenos**: validado en cada ejecución de `dotnet test` mediante `ModularMonolithArchitectureTests`.
 3. **Consecuencias desacopladas y entrega confiable**: las entidades registran eventos de dominio (`IDomainEvent`) que `ApplicationDbContext.SaveChangesAsync` convierte atómicamente en registros `OutboxMessage` dentro de la misma transacción PostgreSQL antes del `COMMIT`. `OutboxProcessorHostedService` los procesa posteriormente.
 
 ## 4. Evolución acordada: SaaS escolar y Moodle
 Los 14 módulos anteriores describen el código actual, no el alcance completo del producto ni un límite al número de módulos. La revisión documental no ejecutó pruebas funcionales. En evaluación y boletines existen hallazgos pendientes de corregir antes del piloto.
 
-`Subscriptions` y `Entitlements` ya forman parte de `Knorooms.Modules`. La integración con Moodle está prevista para el orden 4 dentro del mismo monolito. Platform coordina la ficha del colegio; Academic es responsable de la carga académica; Integrations importa mediante contratos sin publicar notas oficiales.
+`Subscriptions` y `Entitlements` ya forman parte de `Hisraa.Modules`. La integración con Moodle está prevista para el orden 4 dentro del mismo monolito. Platform coordina la ficha del colegio; Academic es responsable de la carga académica; Integrations importa mediante contratos sin publicar notas oficiales.
 
 - [Alcance escolar vigente](../product/scope.md).
 - [Responsabilidades y seguridad SaaS/Moodle](saas-administration-and-moodle.md).

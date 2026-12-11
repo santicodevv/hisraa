@@ -1,29 +1,31 @@
-name: knorooms-local
+# Entorno local de Hisraa: volúmenes, base y roles propios.
+name: hisraa-local
 
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: knorooms-postgres
+    container_name: hisraa-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-knorooms}
-      POSTGRES_USER: ${POSTGRES_SUPERUSER:-knorooms_migrator}
-      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-knorooms_local_dev_migrator}
+      POSTGRES_DB: ${POSTGRES_DB:-hisraa}
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-hisraa_migrator}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-hisraa_local_dev_migrator}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-hisraa_local_dev_app}
       TZ: UTC
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - knorooms_pgdata:/var/lib/postgresql/data
+      - hisraa_pgdata:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-knorooms_migrator} -d ${POSTGRES_DB:-knorooms}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-hisraa_migrator} -d ${POSTGRES_DB:-hisraa}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   redis:
     image: redis:7.4-alpine
-    container_name: knorooms-redis
+    container_name: hisraa-redis
     restart: unless-stopped
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports:
@@ -36,18 +38,18 @@ services:
 
   minio:
     image: docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z
-    container_name: knorooms-minio
+    container_name: hisraa-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-knorooms_minio}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-hisraa_minio}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-CHANGE_ME_LOCAL_MINIO_PASSWORD}
     ports:
       - "${MINIO_API_PORT:-9000}:9000"
       - "${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
-      - knorooms_minio_data:/data
+      - hisraa_minio_data:/data
 
 volumes:
-  knorooms_pgdata:
-  knorooms_minio_data:
+  hisraa_pgdata:
+  hisraa_minio_data:

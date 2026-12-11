@@ -1,4 +1,4 @@
-# Cómo contribuir a KNOROOMS
+# Cómo contribuir a Hisraa
 
 El proceso completo (roles, ceremonias, tablero, DoR/DoD) está en [docs/SCRUM.md](docs/SCRUM.md). Las reglas técnicas obligatorias están en [AGENTS.md](AGENTS.md).
 
@@ -61,6 +61,6 @@ seguimiento conserva la copia local con `git rm --cached`.
 
 ```bash
 docker compose -f infrastructure/docker/docker-compose.yml up -d
-cd backend && dotnet build Knorooms.slnx && dotnet test Knorooms.slnx
+cd backend && dotnet build Hisraa.slnx && dotnet test Hisraa.slnx
 cd apps/web && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```

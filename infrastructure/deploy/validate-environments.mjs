@@ -30,7 +30,7 @@ export function validatePair(staging, production) {
   const check = (valid, message) => { if (!valid) errors.push(message); };
   const resources = [];
   for (const [env, config] of [['staging', staging], ['production', production]]) {
-    const prefix = `knorooms-${env}`;
+    const prefix = `hisraa-${env}`;
     const domain = config.Deployment__BaseDomain;
     const required = ['Deployment__Environment','DEPLOYMENT_ENVIRONMENT','Deployment__ResourcePrefix','DEPLOYMENT_RESOURCE_PREFIX','Deployment__BaseDomain','Tenancy__BaseDomain','Invitations__BaseDomain','APP_BASE_DOMAIN','ASPNETCORE_ENVIRONMENT','ConnectionStrings__DefaultConnection','Authentication__Tokens__Issuer','Authentication__Tokens__Audience','Authentication__Tokens__SigningKey','SESSION_ENCRYPTION_KEY','SESSION_COOKIE_SECURE','API_BASE_URL','REDIS_URL','DEPLOYMENT_REDIS_HOST','FileStorage__ServiceUrl','FileStorage__BucketName','FileStorage__AccessKey','FileStorage__SecretKey','Invitations__Provider','Invitations__FromAddress','Invitations__ResendApiKey','Invitations__SigningKey','Invitations__Scheme','Database__AutoMigrateOnStartup','Database__SeedDevelopmentData','Authentication__Tokens__EnforceMfaForPrivilegedRoles','API_IMAGE','WEB_IMAGE','WEB_BIND_PORT'];
     for (const key of required) check(typeof config[key] === 'string' && Boolean(config[key].trim()), `${env}: falta ${key}.`);
@@ -92,7 +92,7 @@ export function validateHostedPair(stagingApi, stagingWeb, productionApi, produc
   const resources = [];
   const configs = [['staging', stagingApi, stagingWeb], ['production', productionApi, productionWeb]];
   for (const [env, api, web] of configs) {
-    const prefix = `knorooms-${env}`;
+    const prefix = `hisraa-${env}`;
     const dbPrefix = prefix.replaceAll('-', '_');
     const domain = api.Deployment__BaseDomain;
     const apiRequired = ['Deployment__Environment','DEPLOYMENT_ENVIRONMENT','Deployment__ResourcePrefix','DEPLOYMENT_RESOURCE_PREFIX','Deployment__BaseDomain','Deployment__InternalApiKey','Tenancy__BaseDomain','Invitations__BaseDomain','ASPNETCORE_ENVIRONMENT','ConnectionStrings__DefaultConnection','MIGRATOR_CONNECTION_STRING','Authentication__Tokens__Issuer','Authentication__Tokens__Audience','Authentication__Tokens__SigningKey','Authentication__Tokens__EnforceMfaForPrivilegedRoles','Database__AutoMigrateOnStartup','Database__SeedDevelopmentData','FileStorage__ServiceUrl','FileStorage__BucketName','FileStorage__AccessKey','FileStorage__SecretKey','Invitations__Provider','Invitations__FromAddress','Invitations__ResendApiKey','Invitations__SigningKey','Invitations__Scheme'];

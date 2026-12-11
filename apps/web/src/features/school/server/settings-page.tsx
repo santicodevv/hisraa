@@ -57,7 +57,7 @@ export async function SchoolSettingsPage({
                 <p>La conexión con Moodle todavía no está disponible en esta versión.</p>
                 <p>
                   Cuando esté habilitada, cada colegio tendrá su propia configuración. La gestión
-                  escolar actual continúa dentro de KNOROOMS.
+                  escolar actual continúa dentro de Hisraa.
                 </p>
                 <Badge variant="secondary">No disponible</Badge>
               </div>

@@ -15,7 +15,7 @@ export function validateDeploymentConfiguration(env: Environment = process.env):
       "DEPLOYMENT_ENVIRONMENT debe ser staging o production al iniciar la web desplegada.",
     );
   }
-  const prefix = `knorooms-${deployment}`;
+  const prefix = `hisraa-${deployment}`;
   if (env.DEPLOYMENT_RESOURCE_PREFIX !== prefix)
     errors.push("DEPLOYMENT_RESOURCE_PREFIX no coincide con el entorno.");
   const domain = env.APP_BASE_DOMAIN ?? "";
@@ -70,7 +70,7 @@ function parseUrl(raw: string | undefined): URL | null {
 
 /**
  * Reglas de API_BASE_URL:
- * - Forma privada (compose): `http(s)://knorooms-<env>-api[.*.internal]` sin DEPLOYMENT_API_HOST.
+ * - Forma privada (compose): `http(s)://hisraa-<env>-api[.*.internal]` sin DEPLOYMENT_API_HOST.
  * - Cualquier otro host (API pública, p. ej. Railway): https obligatorio y host == DEPLOYMENT_API_HOST,
  *   con etiqueta `staging` en staging y sin ella en producción.
  */
@@ -104,7 +104,6 @@ function isPrivateService(host: string, name: string): boolean {
 
 export function deploymentRedisKey(key: string, env: Environment = process.env): string {
   const deployment = env.DEPLOYMENT_ENVIRONMENT;
-  if (deployment === "staging" || deployment === "production")
-    return `knorooms-${deployment}:${key}`;
+  if (deployment === "staging" || deployment === "production") return `hisraa-${deployment}:${key}`;
   return key;
 }

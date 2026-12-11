@@ -1,6 +1,6 @@
 # Administración global: referencia y aplicación
 
-Fecha: 23/10/2026. El HTML adjunto del propietario guía estructura, proporciones, colores y comportamiento visual. Se conserva la tipografía del sistema de KNOROOMS. No cargar fuentes de Google, Tailwind CDN ni el JavaScript de demostración en producción.
+Fecha: 23/10/2026. El HTML adjunto del propietario guía estructura, proporciones, colores y comportamiento visual. Se conserva la tipografía del sistema de Hisraa. No cargar fuentes de Google, Tailwind CDN ni el JavaScript de demostración en producción.
 
 ## Organización
 - `/`: dashboard de administración global con datos reales.

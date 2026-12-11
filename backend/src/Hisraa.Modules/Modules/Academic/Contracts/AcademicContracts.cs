@@ -1,0 +1,226 @@
+using Hisraa.SharedKernel.Results;
+
+namespace Hisraa.Modules.Modules.Academic.Contracts;
+
+public sealed record AcademicYearDto(
+    Guid Id,
+    string Code,
+    string Name,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    bool IsClosed,
+    int SectionsCount,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record GradeLevelDto(
+    Guid Id,
+    string Stage,
+    int OfficialGradeNumber,
+    string Code,
+    string DisplayName,
+    int SectionsCount,
+    DateTimeOffset CreatedAtUtc,
+    string Cycle = "FirstCycle",
+    string Modality = "General");
+
+public sealed record SchoolSectionDto(
+    Guid Id,
+    Guid AcademicYearId,
+    string AcademicYearCode,
+    Guid GradeLevelId,
+    string GradeLevelCode,
+    string GradeLevelName,
+    string Code,
+    string Shift,
+    int Capacity,
+    int AssignedSubjectsCount,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record SubjectDto(
+    Guid Id,
+    string Code,
+    string Name,
+    int AssignedSectionsCount,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record TeacherAssignmentDto(
+    Guid Id,
+    Guid AcademicYearId,
+    string AcademicYearCode,
+    Guid SectionId,
+    string SectionCode,
+    string GradeLevelName,
+    Guid SubjectId,
+    string SubjectCode,
+    string SubjectName,
+    Guid TeacherMembershipId,
+    string TeacherDisplayName,
+    string TeacherEmail,
+    int WeeklyHours,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record AcademicStructureOverviewDto(
+    IReadOnlyList<AcademicYearDto> AcademicYears,
+    IReadOnlyList<GradeLevelDto> GradeLevels,
+    IReadOnlyList<SchoolSectionDto> Sections,
+    IReadOnlyList<SubjectDto> Subjects,
+    IReadOnlyList<TeacherAssignmentDto> TeacherAssignments);
+
+public sealed record CreateAcademicYearCommand(
+    string Code,
+    string Name,
+    DateOnly StartDate,
+    DateOnly EndDate);
+
+public sealed record CreateGradeLevelCommand(
+    string Stage,
+    int OfficialGradeNumber,
+    string Code,
+    string DisplayName,
+    string? Cycle = null,
+    string? Modality = null);
+
+public sealed record UpdateGradeLevelCommand(
+    string Stage,
+    int OfficialGradeNumber,
+    string Code,
+    string DisplayName,
+    string Cycle,
+    string Modality);
+
+public sealed record CreateSchoolSectionCommand(
+    Guid AcademicYearId,
+    Guid GradeLevelId,
+    string Code,
+    string Shift,
+    int Capacity);
+
+public sealed record UpdateSchoolSectionCommand(
+    string Code,
+    string Shift,
+    int Capacity);
+
+public sealed record CreateSubjectCommand(
+    string Code,
+    string Name);
+
+public sealed record UpdateSubjectCommand(
+    string Code,
+    string Name);
+
+public sealed record AssignTeacherCommand(
+    Guid SectionId,
+    Guid SubjectId,
+    Guid TeacherMembershipId,
+    int WeeklyHours);
+
+public interface IAcademicStructureService
+{
+    Task<Result<SectionTutorDto?>> GetSectionTutorAsync(Guid sectionId, CancellationToken cancellationToken = default);
+    Task<Result<SectionTutorDto>> AssignSectionTutorAsync(Guid actorUserId, Guid sectionId, Guid teacherMembershipId, CancellationToken cancellationToken = default);
+
+    Task<AcademicStructureOverviewDto> GetOverviewAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AcademicYearDto>> ListAcademicYearsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<Result<AcademicYearDto>> CreateAcademicYearAsync(
+        Guid actorUserId,
+        CreateAcademicYearCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> CloseAcademicYearAsync(
+        Guid actorUserId,
+        Guid academicYearId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> ReopenAcademicYearAsync(
+        Guid actorUserId,
+        Guid academicYearId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<IReadOnlyList<AcademicPeriodDto>>> ListAcademicPeriodsAsync(
+        Guid academicYearId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<IReadOnlyList<AcademicPeriodDto>>> UpsertAcademicPeriodsAsync(
+        Guid actorUserId,
+        Guid academicYearId,
+        IReadOnlyList<UpsertAcademicPeriodItem> periods,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<GradeLevelDto>> ListGradeLevelsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<Result<GradeLevelDto>> CreateGradeLevelAsync(
+        Guid actorUserId,
+        CreateGradeLevelCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<GradeLevelDto>> UpdateGradeLevelAsync(
+        Guid actorUserId,
+        Guid gradeLevelId,
+        UpdateGradeLevelCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SchoolSectionDto>> ListSectionsAsync(
+        Guid? academicYearId = null,
+        Guid? gradeLevelId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<SchoolSectionDto>> CreateSectionAsync(
+        Guid actorUserId,
+        CreateSchoolSectionCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<SchoolSectionDto>> UpdateSectionAsync(
+        Guid actorUserId,
+        Guid sectionId,
+        UpdateSchoolSectionCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SubjectDto>> ListSubjectsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<Result<SubjectDto>> CreateSubjectAsync(
+        Guid actorUserId,
+        CreateSubjectCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<SubjectDto>> UpdateSubjectAsync(
+        Guid actorUserId,
+        Guid subjectId,
+        UpdateSubjectCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<TeacherAssignmentDto>> ListTeacherAssignmentsAsync(
+        Guid? academicYearId = null,
+        Guid? sectionId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<TeacherAssignmentDto>> AssignTeacherAsync(
+        Guid actorUserId,
+        AssignTeacherCommand command,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed record AcademicPeriodDto(
+    Guid Id,
+    Guid AcademicYearId,
+    string Code,
+    string Name,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    int SequenceOrder,
+    bool IsClosed);
+
+public sealed record UpsertAcademicPeriodItem(
+    string Code,
+    string Name,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    int SequenceOrder,
+    bool IsClosed = false);
+
+public sealed record SectionTutorDto(Guid Id, Guid SectionId, Guid TutorMembershipId, string TutorDisplayName, string TutorEmail);

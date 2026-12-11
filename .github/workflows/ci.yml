@@ -1,4 +1,4 @@
-name: KNOROOMS CI
+name: HISRAA CI
 
 on:
   push:
@@ -37,21 +37,21 @@ jobs:
 
       - name: Restore dependencies
         working-directory: backend
-        run: dotnet restore Knorooms.slnx
+        run: dotnet restore Hisraa.slnx
 
       - name: Verify formatting (.editorconfig)
         working-directory: backend
-        run: dotnet format Knorooms.slnx --verify-no-changes --exclude src/Knorooms.Modules/Common/Persistence/Migrations
+        run: dotnet format Hisraa.slnx --verify-no-changes --exclude src/Hisraa.Modules/Common/Persistence/Migrations
 
       - name: Build solution
         working-directory: backend
-        run: dotnet build Knorooms.slnx --no-restore --configuration Release
+        run: dotnet build Hisraa.slnx --no-restore --configuration Release
 
       - name: Run Unit, Architecture & PostgreSQL Integration Tests
         id: tests
         working-directory: backend
         run: >-
-          dotnet test Knorooms.slnx --no-build --configuration Release
+          dotnet test Hisraa.slnx --no-build --configuration Release
           --logger trx
           --results-directory TestResults
           --collect "XPlat Code Coverage"

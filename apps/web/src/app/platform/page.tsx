@@ -10,7 +10,7 @@ export default async function PlatformDashboardPage() {
     return (
       <LoginFormCard
         title="Consola de Administración Global"
-        description="Inicia sesión para gestionar las instituciones de KNOROOMS."
+        description="Inicia sesión para gestionar las instituciones de Hisraa."
         returnTo="/"
       />
     );

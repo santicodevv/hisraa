@@ -29,7 +29,7 @@ export async function PlatformDetailShell({
   return (
     <AppShell
       sidebar={{
-        brandName: "KNOROOMS",
+        brandName: "Hisraa",
         brandSubtitle: "Administración Global",
         brandIcon: "layers",
         navItems: PLATFORM_NAV_ITEMS.map((item) => ({

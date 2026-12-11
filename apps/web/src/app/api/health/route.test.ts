@@ -20,7 +20,7 @@ describe("GET /api/health y exclusión en proxy", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { status: string; service: string };
     expect(body.status).toBe("ok");
-    expect(body.service).toBe("knorooms-web");
+    expect(body.service).toBe("hisraa-web");
   });
 
   it("verifica Redis cuando check=ready", async () => {
