@@ -13,6 +13,8 @@ Esta guía es la única que necesitas seguir. Se hace **dos veces en el mismo or
 | Archivos (Cloudflare R2) | bucket `hisraa-staging-private-files` | bucket `hisraa-production-private-files` |
 | Correo (Resend) | dominio `staging.hisraa.com` | dominio `hisraa.com` |
 
+> **Actualización 2026-12-11: nueva topología.** Todo corre en **Railway** (web, API, Redis y bucket) y la base sigue en **Neon**. Upstash, Cloudflare R2 y el hosting de Vercel ya no se usan; Vercel solo conserva el DNS de `hisraa.com`. Para staging, sigue la sección **11**. Las secciones 1–6 quedan como referencia histórica y se reescribirán al preparar producción.
+
 ---
 
 ## 0. Antes de empezar
@@ -216,3 +218,31 @@ Referencia técnica ampliada: [deploy-runbook-hisraa.md](deploy-runbook-hisraa.m
 - Railway staging: servicio renombrado a `hisraa-api`, endpoint privado `hisraa-api`, pre-deploy con `Hisraa.Api.dll`, variables `Deployment__ResourcePrefix`/`DEPLOYMENT_RESOURCE_PREFIX=hisraa-staging`, `FileStorage__BucketName=hisraa-staging-private-files`, `Authentication__Tokens__Audience=hisraa-staging-api`.
 - Archivos de secretos: nombres cambiados a `hisraa_staging`/`hisraa_production` (base y roles), Redis `hisraa-*`, bucket `hisraa-*-private-files`.
 - Pendiente: renombrar proyectos Vercel `knorooms-staging`/`knorooms-production` → `hisraa-*` (conector Vercel sin autorizar) . Repositorio GitHub ya renombrado a `santicodevv/hisraa` (remoto y docs actualizados).
+
+
+---
+
+## 11. Staging en Railway + Neon (topología vigente)
+
+| Pieza | Recurso | Estado |
+|---|---|---|
+| Base | Neon `hisraa-staging` → base `hisraa_staging`, roles `hisraa_staging_app` / `hisraa_staging_migrator` (sin SUPERUSER ni BYPASSRLS), endpoint directo `ep-jolly-sky-be79ph2s.c-9.us-east-2.aws.neon.tech` | ✅ creada (vacía) |
+| API | Railway `hisraa` / `staging` / `hisraa-api`, red privada `hisraa-staging-api.railway.internal:8080`, dominio `api.staging.hisraa.com` | ⚙️ configurada, sin fuente |
+| Web | Railway `hisraa-web`, raíz `/apps/web`, Dockerfile, healthcheck `/api/health`, puerto 3000 | ⚙️ configurada, sin fuente ni dominio |
+| Redis | Railway `Redis` (plantilla), red privada `hisraa-staging-redis.railway.internal` | ✅ |
+| Archivos | Railway Bucket `hisraa-staging-private-files` (iad), conectado a la API por referencias `${{hisraa-staging-private-files.*}}` | ✅ |
+| Correo | Resend, dominio `staging.hisraa.com` | ⏳ pendiente |
+
+Variables que se ponen como **referencias**, sin copiar valores: `INTERNAL_API_KEY` de la web apunta a `${{hisraa-api.Deployment__InternalApiKey}}`, `REDIS_URL` usa `${{Redis.REDISPASSWORD}}` y las credenciales del bucket usan `${{hisraa-staging-private-files.*}}`.
+
+### Lo que haces tú (secretos)
+1. **Resend:** sigue el paso 4. Luego, en `C:\Users\WelinCode\hisraa-secrets\staging\5-railway-hisraa-api-PEGAR.env`, reemplaza `TU_RESEND_API_KEY`. Staging envía a cualquier destinatario (`Invitations__RestrictRecipients=false`): no cargar correos de personas reales ajenas a las pruebas.
+2. **Railway → `hisraa-api` → Variables → Raw Editor:** pega `5-railway-hisraa-api-PEGAR.env`. Añade también las tres `BOOTSTRAP_ADMIN_*` del paso 5b.3.
+3. **Railway → `hisraa-web` → Variables → Raw Editor:** pega `6-railway-hisraa-web-PEGAR.env` (`SESSION_ENCRYPTION_KEY`).
+4. **Mergea** el PR del validador de Redis y bucket hacia `develop`.
+
+### Lo que sigue después (Claude)
+- Conectar `santicodevv/hisraa`, rama `develop`, a `hisraa-api` y `hisraa-web`. Se lanza el primer deploy y las migraciones en el pre-deploy.
+- Validar en Neon: migraciones EF aplicadas, `relforcerowsecurity` en todas las tablas institucionales, y propietario y permisos correctos.
+- Mover `staging.hisraa.com` y `*.staging.hisraa.com` del proyecto Vercel a `hisraa-web` (CNAME y TXT en el DNS de Vercel).
+- Prueba de humo (sección 7) y ensayo de respaldo: `pg_dump` de Neon → restaurar en una rama aislada de Neon → validar.

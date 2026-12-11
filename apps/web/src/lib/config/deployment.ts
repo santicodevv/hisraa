@@ -39,7 +39,7 @@ export function validateDeploymentConfiguration(env: Environment = process.env):
   const redis = parseUrl(env.REDIS_URL);
   if (
     !redis ||
-    redis.protocol !== "rediss:" ||
+    !isAllowedRedisProtocol(redis, prefix) ||
     !isRedisService(redis.hostname, prefix, env.DEPLOYMENT_REDIS_HOST) ||
     !redis.password ||
     /change_me|placeholder/i.test(redis.password) ||
@@ -90,6 +90,15 @@ function isValidApiBaseUrl(env: Environment, deployment: string, prefix: string)
     return false;
   const hasStagingLabel = api.hostname.split(".").includes("staging");
   return deployment === "staging" ? hasStagingLabel : !hasStagingLabel;
+}
+
+/**
+ * TLS obligatorio, salvo el Redis privado del mismo entorno en la red interna de Railway
+ * (`<prefix>-redis.railway.internal`), que ya va cifrada entre servicios y no ofrece TLS.
+ */
+function isAllowedRedisProtocol(redis: URL, prefix: string): boolean {
+  if (redis.protocol === "rediss:") return true;
+  return redis.protocol === "redis:" && redis.hostname === `${prefix}-redis.railway.internal`;
 }
 
 function isRedisService(host: string, prefix: string, expectedHost: string | undefined): boolean {

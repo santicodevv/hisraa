@@ -33,6 +33,30 @@ describe("aislamiento de despliegues web", () => {
       }),
     ).toThrow();
   });
+  it.each(["staging", "production"])(
+    "acepta Redis privado de Railway sin TLS solo en su propio entorno (%s)",
+    (environment) => {
+      const env = {
+        ...valid(environment),
+        API_BASE_URL: `http://hisraa-${environment}-api.railway.internal:8080`,
+        REDIS_URL: `redis://default:test-only-password@hisraa-${environment}-redis.railway.internal:6379`,
+      };
+      expect(() => validateDeploymentConfiguration(env)).not.toThrow();
+      const other = environment === "staging" ? "production" : "staging";
+      expect(() =>
+        validateDeploymentConfiguration({
+          ...env,
+          REDIS_URL: `redis://default:test-only-password@hisraa-${other}-redis.railway.internal:6379`,
+        }),
+      ).toThrow();
+      expect(() =>
+        validateDeploymentConfiguration({
+          ...env,
+          REDIS_URL: `redis://default:test-only-password@hisraa-${environment}-redis.evil.internal:6379`,
+        }),
+      ).toThrow();
+    },
+  );
   it.each(["staging", "production"])("acepta configuración coherente de %s", (environment) => {
     expect(() => validateDeploymentConfiguration(valid(environment))).not.toThrow();
   });

@@ -47,7 +47,7 @@ public static class DeploymentIsolationValidator
             errors.Add("FileStorage:ServiceUrl requiere un endpoint HTTPS real sin credenciales, consulta ni fragmento.");
         if (IsPlaceholder(config["FileStorage:AccessKey"]) || IsPlaceholder(config["FileStorage:SecretKey"]))
             errors.Add("Las credenciales de almacenamiento deben ser privadas y no valores de ejemplo.");
-        if (config["FileStorage:BucketName"] != prefix + "-private-files") errors.Add("El bucket no corresponde al entorno.");
+        if (!IsEnvironmentBucket(config["FileStorage:BucketName"], prefix)) errors.Add("El bucket no corresponde al entorno.");
         if (config["Authentication:Tokens:Issuer"] != "https://" + domain || config["Authentication:Tokens:Audience"] != prefix + "-api")
             errors.Add("Issuer y Audience deben identificar el entorno.");
         if (!config.GetValue<bool>("Authentication:Tokens:EnforceMfaForPrivilegedRoles")) errors.Add("MFA debe permanecer obligatorio.");
@@ -56,13 +56,26 @@ public static class DeploymentIsolationValidator
         if (name == "staging")
         {
             var mail = config.GetSection("Invitations").Get<InvitationOptions>() ?? new();
-            if (!mail.RestrictRecipients || mail.AllowedRecipients.Length == 0 || mail.AllowedRecipients.Any(x =>
-                x.IndexOfAny(['*', '?']) >= 0 || !MailAddress.TryCreate(x, out var address) || !string.Equals(address.Address, x, StringComparison.OrdinalIgnoreCase)))
-                errors.Add("Staging requiere una lista explícita de buzones permitidos y RestrictRecipients=true.");
+            // Staging puede abrir el envío a cualquier destinatario (pruebas con varias personas) solo con
+            // RestrictRecipients=false explícito; si se restringe, la lista debe ser de buzones exactos.
+            if (mail.RestrictRecipients && (mail.AllowedRecipients.Length == 0 || mail.AllowedRecipients.Any(x =>
+                x.IndexOfAny(['*', '?']) >= 0 || !MailAddress.TryCreate(x, out var address) || !string.Equals(address.Address, x, StringComparison.OrdinalIgnoreCase))))
+                errors.Add("Con RestrictRecipients=true, staging requiere una lista explícita de buzones permitidos.");
         }
         if (errors.Count > 0) throw new InvalidOperationException("Aislamiento de entorno inválido:\n- " + string.Join("\n- ", errors));
     }
     private static bool IsPlaceholder(string? value) => string.IsNullOrWhiteSpace(value) ||
         value.Contains("CHANGE_ME", StringComparison.OrdinalIgnoreCase) || value.Contains("REPLACE_WITH", StringComparison.OrdinalIgnoreCase);
 
+
+    // Railway Buckets añade un sufijo único al nombre visible (p. ej. hisraa-staging-private-files-x8k2m1):
+    // se acepta solo ese sufijo alfanumérico en minúsculas sobre el nombre exacto del entorno.
+    private static bool IsEnvironmentBucket(string? bucket, string prefix)
+    {
+        var expected = prefix + "-private-files";
+        if (string.Equals(bucket, expected, StringComparison.Ordinal)) return true;
+        if (bucket is null || !bucket.StartsWith(expected + "-", StringComparison.Ordinal)) return false;
+        var suffix = bucket[(expected.Length + 1)..];
+        return suffix.Length is >= 4 and <= 16 && suffix.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c));
+    }
 }
