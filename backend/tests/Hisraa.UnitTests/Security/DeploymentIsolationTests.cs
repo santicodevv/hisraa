@@ -32,7 +32,7 @@ public sealed class DeploymentIsolationTests
     [InlineData("Invitations:AllowedRecipients:0", "*@example.com")]
     [InlineData("Authentication:Tokens:Issuer", "https://example.com")]
     [InlineData("Authentication:Tokens:Audience", "hisraa-production-api")]
-    [InlineData("Authentication:Tokens:EnforceMfaForPrivilegedRoles", "false")]
+    [InlineData("Authentication:Tokens:EnforceMfaForPrivilegedRoles", "")]
     [InlineData("FileStorage:BucketName", "hisraa-production-private-files")]
     [InlineData("FileStorage:BucketName", "hisraa-production-private-files-x8k2m1")]
     [InlineData("FileStorage:BucketName", "hisraa-staging-private-files-X8K2")]
@@ -57,6 +57,24 @@ public sealed class DeploymentIsolationTests
         values[key] = value;
         var error = Assert.Throws<InvalidOperationException>(() => DeploymentIsolationValidator.Validate(Config(values), new Host("Staging"), false));
         Assert.DoesNotContain("Password=test;SSL Mode=VerifyFull", error.Message);
+    }
+
+    [Fact]
+    public void Staging_AllowsOptionalMfa()
+    {
+        var values = Valid("staging");
+        values["Authentication:Tokens:EnforceMfaForPrivilegedRoles"] = "false";
+        DeploymentIsolationValidator.Validate(Config(values), new Host("Staging"), false);
+    }
+
+    [Fact]
+    public void Production_RequiresMfa()
+    {
+        var values = Valid("production");
+        DeploymentIsolationValidator.Validate(Config(values), new Host("Production"), false);
+        values["Authentication:Tokens:EnforceMfaForPrivilegedRoles"] = "false";
+        var error = Assert.Throws<InvalidOperationException>(() => DeploymentIsolationValidator.Validate(Config(values), new Host("Production"), false));
+        Assert.Contains("MFA", error.Message);
     }
 
     [Fact]
