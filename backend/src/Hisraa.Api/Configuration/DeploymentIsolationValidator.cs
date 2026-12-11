@@ -50,7 +50,13 @@ public static class DeploymentIsolationValidator
         if (!IsEnvironmentBucket(config["FileStorage:BucketName"], prefix)) errors.Add("El bucket no corresponde al entorno.");
         if (config["Authentication:Tokens:Issuer"] != "https://" + domain || config["Authentication:Tokens:Audience"] != prefix + "-api")
             errors.Add("Issuer y Audience deben identificar el entorno.");
-        if (!config.GetValue<bool>("Authentication:Tokens:EnforceMfaForPrivilegedRoles")) errors.Add("MFA debe permanecer obligatorio.");
+        // Producción exige MFA para roles privilegiados. En staging es opcional (decisión del propietario),
+        // pero debe declararse de forma explícita para que no quede desactivado por omisión.
+        var enforceMfa = config["Authentication:Tokens:EnforceMfaForPrivilegedRoles"];
+        if (name == "production" && !config.GetValue<bool>("Authentication:Tokens:EnforceMfaForPrivilegedRoles"))
+            errors.Add("MFA debe permanecer obligatorio en producción.");
+        if (enforceMfa is not ("true" or "false" or "True" or "False"))
+            errors.Add("Authentication:Tokens:EnforceMfaForPrivilegedRoles debe declararse (true o false).");
         if (config.GetValue<bool>("Database:SeedDevelopmentData") || config.GetValue<bool>("Database:AutoMigrateOnStartup"))
             errors.Add("Las semillas de desarrollo y migraciones automáticas deben permanecer desactivadas.");
         if (name == "staging")

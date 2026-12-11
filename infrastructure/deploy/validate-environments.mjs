@@ -49,7 +49,8 @@ export function validatePair(staging, production) {
     check(config.Authentication__Tokens__Issuer === `https://${domain}` && config.Authentication__Tokens__Audience === `${prefix}-api`, `${env}: issuer/audience incompatible.`);
     check(config.FileStorage__BucketName === `${prefix}-private-files`, `${env}: bucket incompatible.`);
     check(config.Database__AutoMigrateOnStartup === 'false' && config.Database__SeedDevelopmentData === 'false', `${env}: migración/seed automático prohibido.`);
-    check(config.SESSION_COOKIE_SECURE === 'true' && config.Authentication__Tokens__EnforceMfaForPrivilegedRoles === 'true', `${env}: cookies o MFA inseguros.`);
+    check(config.SESSION_COOKIE_SECURE === 'true', `${env}: cookies inseguras.`);
+    check(['true','false'].includes(config.Authentication__Tokens__EnforceMfaForPrivilegedRoles) && (env !== 'production' || config.Authentication__Tokens__EnforceMfaForPrivilegedRoles === 'true'), `${env}: MFA obligatorio en producción y explícito en staging.`);
     check(config.Invitations__Scheme === 'https', `${env}: invitaciones deben usar HTTPS.`);
     let redis;
     try { redis = new URL(config.REDIS_URL); } catch { check(false, `${env}: REDIS_URL inválida.`); }
@@ -123,7 +124,8 @@ export function validateHostedPair(stagingApi, stagingWeb, productionApi, produc
     check(new RegExp(`^${prefix}-private-files(-[a-z0-9]{4,16})?$`).test(api.FileStorage__BucketName ?? ''), `${env}: bucket incompatible.`);
     check(/^https:\/\//.test(api.FileStorage__ServiceUrl ?? ''), `${env}: S3 debe usar HTTPS.`);
     check(api.Database__AutoMigrateOnStartup === 'false' && api.Database__SeedDevelopmentData === 'false', `${env}: migración/seed automático prohibido.`);
-    check(web.SESSION_COOKIE_SECURE === 'true' && api.Authentication__Tokens__EnforceMfaForPrivilegedRoles === 'true', `${env}: cookies o MFA inseguros.`);
+    check(web.SESSION_COOKIE_SECURE === 'true', `${env}: cookies inseguras.`);
+    check(['true','false'].includes(api.Authentication__Tokens__EnforceMfaForPrivilegedRoles) && (env !== 'production' || api.Authentication__Tokens__EnforceMfaForPrivilegedRoles === 'true'), `${env}: MFA obligatorio en producción y explícito en staging.`);
     check(api.Invitations__Scheme === 'https', `${env}: invitaciones deben usar HTTPS.`);
     if (env === 'staging') check(api.Invitations__RestrictRecipients === 'false' || (api.Invitations__RestrictRecipients === 'true' && Boolean(api.Invitations__AllowedRecipients__0)), 'staging: falta restricción de destinatarios (o RestrictRecipients=false explícito).');
     const internalKey = api.Deployment__InternalApiKey ?? '';
