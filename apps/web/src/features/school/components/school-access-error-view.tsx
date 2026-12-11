@@ -109,9 +109,17 @@ export function SchoolAccessErrorView({
                 {presentation.description ??
                   "Por políticas de seguridad institucional, debe iniciar sesión completando el segundo factor de autenticación."}
               </p>
+              <p>
+                Si aún no la tienes activa, configúrala ahora con tu app de autenticación. Después
+                cierra sesión y vuelve a entrar: se te pedirá el código de 6 dígitos.
+              </p>
             </CardContent>
-            <CardFooter>
-              <ButtonLink href={returnTo}>
+            <CardFooter className="flex flex-wrap gap-2">
+              <ButtonLink href="/mfa">
+                <ShieldAlert className="size-4" />
+                Configurar verificación en dos pasos
+              </ButtonLink>
+              <ButtonLink href={returnTo} variant="outline">
                 <KeyRound className="size-4" />
                 Volver a iniciar sesión
               </ButtonLink>
