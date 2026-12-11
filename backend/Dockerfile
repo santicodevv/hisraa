@@ -20,11 +20,14 @@ RUN dotnet restore src/Hisraa.Api/Hisraa.Api.csproj
 
 COPY src/ src/
 
+# El análisis de código y el estilo se validan en CI (con la .editorconfig de la raíz,
+# que no entra en este contexto de build): la imagen solo compila.
 RUN dotnet publish src/Hisraa.Api/Hisraa.Api.csproj \
     -c Release \
     -o /app/publish \
     --no-restore \
-    /p:UseAppHost=false
+    /p:UseAppHost=false \
+    /p:RunAnalyzers=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
