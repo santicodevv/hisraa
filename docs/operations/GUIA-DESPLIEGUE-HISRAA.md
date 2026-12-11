@@ -236,7 +236,7 @@ Referencia técnica ampliada: [deploy-runbook-hisraa.md](deploy-runbook-hisraa.m
 Variables que se ponen como **referencias**, sin copiar valores: `INTERNAL_API_KEY` de la web apunta a `${{hisraa-api.Deployment__InternalApiKey}}`, `REDIS_URL` usa `${{Redis.REDISPASSWORD}}` y las credenciales del bucket usan `${{hisraa-staging-private-files.*}}`.
 
 ### Lo que haces tú (secretos)
-1. **Resend:** sigue el paso 4. Luego, en `C:\Users\WelinCode\hisraa-secrets\staging\5-railway-hisraa-api-PEGAR.env`, reemplaza `TU_RESEND_API_KEY` y `TU_CORREO_DE_PRUEBA`.
+1. **Resend:** sigue el paso 4. Luego, en `C:\Users\WelinCode\hisraa-secrets\staging\5-railway-hisraa-api-PEGAR.env`, reemplaza `TU_RESEND_API_KEY`. Staging envía a cualquier destinatario (`Invitations__RestrictRecipients=false`): no cargar correos de personas reales ajenas a las pruebas.
 2. **Railway → `hisraa-api` → Variables → Raw Editor:** pega `5-railway-hisraa-api-PEGAR.env`. Añade también las tres `BOOTSTRAP_ADMIN_*` del paso 5b.3.
 3. **Railway → `hisraa-web` → Variables → Raw Editor:** pega `6-railway-hisraa-web-PEGAR.env` (`SESSION_ENCRYPTION_KEY`).
 4. **Mergea** el PR del validador de Redis y bucket hacia `develop`.
