@@ -65,7 +65,7 @@ export function PlatformLoginFormCard({
           <span className="flex size-11 items-center justify-center rounded-xl bg-blue-600">
             <GraduationCap className="size-6" />
           </span>
-          <span className="text-xl font-bold tracking-tight">KNOROOMS</span>
+          <span className="text-xl font-bold tracking-tight">Hisraa</span>
         </div>
         <div className="relative max-w-lg py-16">
           <p className="mb-5 text-xs font-semibold tracking-[0.2em] text-blue-300 uppercase">
@@ -101,7 +101,7 @@ export function PlatformLoginFormCard({
       <section className="flex flex-col justify-center px-6 py-12 sm:px-12">
         <div className="mx-auto w-full max-w-md" data-login-region>
           <div className="mb-12 flex items-center gap-2 text-lg font-bold text-slate-950 lg:hidden">
-            <GraduationCap className="size-7 text-blue-600" /> KNOROOMS
+            <GraduationCap className="size-7 text-blue-600" /> Hisraa
           </div>
           <span className="mb-6 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700">
             <ShieldCheck className="size-3.5" />

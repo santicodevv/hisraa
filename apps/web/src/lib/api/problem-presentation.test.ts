@@ -58,7 +58,7 @@ describe("presentación pública de errores", () => {
       getProblemPresentation({
         status: 403,
         title: "Forbidden",
-        type: "https://knorooms.com/problems/mfa-required",
+        type: "https://hisraa.example/problems/mfa-required",
       }).title,
     ).toBe("Verifica tu identidad");
     expect(getProblemPresentation({ status: 403, title: "Forbidden" }).title).toContain("permiso");

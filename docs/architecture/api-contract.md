@@ -9,7 +9,7 @@ Contrato de los endpoints fundacionales. La API es **interna**: solo la consume 
 - JSON en `camelCase`. Fechas ISO-8601 en UTC. Identificadores UUID.
 - Errores: `application/problem+json` (RFC 9457) con `title`, `status`, `detail`, `traceId` y,
   en validaciones, `errors: { campo: [mensajes] }`.
-- Autenticación: `Authorization: Bearer <access_token>` (JWT HS256 emitido por el backend de KNOROOMS).
+- Autenticación: `Authorization: Bearer <access_token>` (JWT HS256 emitido por el backend de Hisraa).
 - Resolución de tenant: el BFF reenvía el host original en `X-Forwarded-Host`
   (p. ej. `colegio-a.localhost:3000`). La API extrae el *slug* del subdominio. El host **no autoriza**:
   la API exige además una membresía activa (o un acceso de soporte aprobado).

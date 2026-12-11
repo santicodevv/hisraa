@@ -10,7 +10,7 @@ KNO-
 
 ## Cómo se probó
 
-- [ ] `dotnet build Knorooms.slnx` y `dotnet test Knorooms.slnx` (si toca `backend/`)
+- [ ] `dotnet build Hisraa.slnx` y `dotnet test Hisraa.slnx` (si toca `backend/`)
 - [ ] `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build` (si toca `apps/web/`)
 - [ ] Prueba manual (describir):
 

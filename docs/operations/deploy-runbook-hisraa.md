@@ -1,19 +1,19 @@
 # Runbook de despliegue — hisraa.com (Vercel + Railway + Neon)
 
-Guía paso a paso para el propietario. Ejecutar **staging primero**, validar, y solo después producción. Los identificadores técnicos siguen siendo `knorooms_*` / `knorooms-<env>`; solo cambia el dominio.
+Guía paso a paso para el propietario. Ejecutar **staging primero**, validar, y solo después producción. Los despliegues nuevos usan identificadores Hisraa. Si ya existen recursos con el nombre anterior, aplica la transición de datos antes de cambiar conexiones.
 
 ## 0. Topología
 
 | Pieza | Producción | Staging |
 | --- | --- | --- |
-| Web Next.js 16 | Vercel (proyecto `knorooms-production`, root `apps/web`) | Vercel (proyecto `knorooms-staging`) |
+| Web Next.js 16 | Vercel (proyecto `hisraa-production`, root `apps/web`) | Vercel (proyecto `hisraa-staging`) |
 | Dominios web | `hisraa.com`, `www.hisraa.com` (→ apex), `*.hisraa.com` | `staging.hisraa.com`, `*.staging.hisraa.com` |
 | Consola plataforma | `admin.hisraa.com` | `admin.staging.hisraa.com` |
 | Colegios | `<slug>.hisraa.com` | `<slug>.staging.hisraa.com` |
 | API .NET 10 | Railway, entorno `production`, `https://api.hisraa.com` | Railway, entorno `staging`, `https://api.staging.hisraa.com` |
-| PostgreSQL 17 | Neon, base `knorooms_production`, endpoint directo | Neon (proyecto o rama aparte), base `knorooms_staging` |
+| PostgreSQL 17 | Neon, base `hisraa_production`, endpoint directo | Neon (proyecto o rama aparte), base `hisraa_staging` |
 | Redis | Upstash (TLS, `rediss://`) | Upstash, base separada |
-| Archivos | Cloudflare R2 `knorooms-production-private-files` | R2 `knorooms-staging-private-files` |
+| Archivos | Cloudflare R2 `hisraa-production-private-files` | R2 `hisraa-staging-private-files` |
 | Correo | Resend | Resend con lista de destinatarios permitidos |
 
 La API es pública pero exige la cabecera `X-Internal-Api-Key` en todas las rutas salvo `/health/live`; solo el BFF de Vercel conoce la clave (`INTERNAL_API_KEY` = `Deployment__InternalApiKey`, ≥32 caracteres, distinta por entorno).
@@ -56,30 +56,30 @@ Guardar todo en un gestor de contraseñas. **Advertencia:** `Authentication__Tok
 
 ## 3. Neon (PostgreSQL 17)
 
-1. Crear proyecto `knorooms-production` (PostgreSQL 17, región cercana a Railway, p. ej. `aws-us-east-1`). Para staging, crear proyecto `knorooms-staging` (recomendado) o una rama separada; nunca ramificar desde datos reales de producción.
+1. Crear proyecto `hisraa-production` (PostgreSQL 17, región cercana a Railway, p. ej. `aws-us-east-1`). Para staging, crear proyecto `hisraa-staging` (recomendado) o una rama separada; nunca ramificar desde datos reales de producción.
 2. En cada proyecto copiar la cadena de `neondb_owner` con **Connection pooling desactivado** (host `ep-xxx.REGION.aws.neon.tech`, sin `-pooler`). El contexto RLS por tenant depende de fijar la sesión; PgBouncer en modo transacción lo rompe.
 3. Ejecutar como `neondb_owner`:
    ```powershell
    psql "postgresql://neondb_owner:<pwd>@ep-xxx.REGION.aws.neon.tech/neondb?sslmode=verify-full" -v deployment=staging -f infrastructure/deploy/prepare-roles.sql
    ```
-   No crear los roles `knorooms_*` desde la consola de Neon (les asigna `neon_superuser`, que tiene BYPASSRLS). La salida final debe mostrar `rolsuper=f`, `rolbypassrls=f`, `in_neon_superuser=f`.
+   No crear los roles `hisraa_*` desde la consola de Neon (les asigna `neon_superuser`, que tiene BYPASSRLS). La salida final debe mostrar `rolsuper=f`, `rolbypassrls=f`, `in_neon_superuser=f`.
 4. Asignar contraseñas y habilitar login (psql interactivo):
    ```sql
-   ALTER ROLE knorooms_staging_app LOGIN; \password knorooms_staging_app
-   ALTER ROLE knorooms_staging_migrator LOGIN; \password knorooms_staging_migrator
+   ALTER ROLE hisraa_staging_app LOGIN; \password hisraa_staging_app
+   ALTER ROLE hisraa_staging_migrator LOGIN; \password hisraa_staging_migrator
    ```
 5. Cadenas (formato Npgsql, endpoint directo):
-   `Host=ep-xxx.REGION.aws.neon.tech;Database=knorooms_staging;Username=knorooms_staging_app;Password=...;SSL Mode=VerifyFull`
+   `Host=ep-xxx.REGION.aws.neon.tech;Database=hisraa_staging;Username=hisraa_staging_app;Password=...;SSL Mode=VerifyFull`
    y la equivalente con `_migrator` para `MIGRATOR_CONNECTION_STRING`.
 6. No hace falta allowlist de IP (Railway no tiene IP fija en Hobby). Repetir con `deployment=production` en el proyecto de producción.
 
 ## 4. Upstash Redis
 
-Crear dos bases (`knorooms-staging`, `knorooms-production`), TLS activado, región cercana a Vercel (`iad1` ⇒ us-east-1). Copiar la URL `rediss://default:<token>@<host>.upstash.io:6379` a `REDIS_URL` y el host a `DEPLOYMENT_REDIS_HOST`.
+Crear dos bases (`hisraa-staging`, `hisraa-production`), TLS activado, región cercana a Vercel (`iad1` ⇒ us-east-1). Copiar la URL `rediss://default:<token>@<host>.upstash.io:6379` a `REDIS_URL` y el host a `DEPLOYMENT_REDIS_HOST`.
 
 ## 5. Cloudflare R2
 
-1. R2 → crear buckets `knorooms-staging-private-files` y `knorooms-production-private-files` (privados, sin dominio público).
+1. R2 → crear buckets `hisraa-staging-private-files` y `hisraa-production-private-files` (privados, sin dominio público).
 2. R2 → *Manage API tokens* → un token **por bucket**, permiso *Object Read & Write*, restringido a ese bucket. Copiar Access Key ID / Secret.
 3. `FileStorage__ServiceUrl=https://<accountid>.r2.cloudflarestorage.com`, `FileStorage__Region=auto`, `FileStorage__ForcePathStyle=true`.
 4. CORS no es necesario: las subidas y descargas pasan por el servidor.
@@ -111,25 +111,25 @@ Los CNAME explícitos `api` y `api.staging` tienen prioridad sobre el wildcard. 
 
 ## 8. Railway (API)
 
-1. Nuevo proyecto → *Deploy from GitHub repo* → este repositorio. Servicio `knorooms-api`, **Root Directory `backend`**. Configurar en *Settings* (Railway ya no admite `railway.json` en servicios nuevos): Builder **Dockerfile** (`Dockerfile`), Watch Paths `backend/**`, Healthcheck Path `/health/live` (timeout 120 s), Restart Policy *On Failure* (5 reintentos), 1 réplica.
+1. Nuevo proyecto → *Deploy from GitHub repo* → este repositorio. Servicio `hisraa-api`, **Root Directory `backend`**. Configurar en *Settings* (Railway ya no admite `railway.json` en servicios nuevos): Builder **Dockerfile** (`Dockerfile`), Watch Paths `backend/**`, Healthcheck Path `/health/live` (timeout 120 s), Restart Policy *On Failure* (5 reintentos), 1 réplica.
 2. Crear entornos `staging` y `production` (Settings → Environments). Rama: staging puede seguir `main`; producción con despliegue manual o rama `release`.
 3. Variables por entorno: pegar el contenido del `*.api.env` validado (Raw Editor). Añadir `PORT=8080` (el contenedor escucha en 8080). `MIGRATOR_CONNECTION_STRING` vive como variable del servicio porque el preDeploy la necesita; queda visible para el proceso en ejecución, por lo que conviene limitar quién accede al proyecto Railway.
 4. *Settings → Deploy → Pre-deploy Command* (se ejecuta antes de cada despliegue; si falla, el despliegue no se activa):
    ```sh
-   sh -c 'test -n "$MIGRATOR_CONNECTION_STRING" || exit 1; ConnectionStrings__DefaultConnection="$MIGRATOR_CONNECTION_STRING" exec dotnet /app/Knorooms.Api.dll --migrate-and-seed'
+   sh -c 'test -n "$MIGRATOR_CONNECTION_STRING" || exit 1; ConnectionStrings__DefaultConnection="$MIGRATOR_CONNECTION_STRING" exec dotnet /app/Hisraa.Api.dll --migrate-and-seed'
    ```
 5. Settings → Networking → *Custom Domain*: `api.staging.hisraa.com` (staging) y `api.hisraa.com` (producción), puerto 8080. Crear en Vercel DNS el CNAME y el TXT que muestra Railway.
 6. Bootstrap del primer administrador (una sola vez por entorno, instalación vacía): añadir temporalmente `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_NAME` y ejecutar un one-off con la conexión del migrador:
    ```powershell
    railway link   # seleccionar proyecto y entorno
-   railway ssh -- sh -c 'ConnectionStrings__DefaultConnection="$MIGRATOR_CONNECTION_STRING" dotnet /app/Knorooms.Api.dll --bootstrap-platform-admin'
+   railway ssh -- sh -c 'ConnectionStrings__DefaultConnection="$MIGRATOR_CONNECTION_STRING" dotnet /app/Hisraa.Api.dll --bootstrap-platform-admin'
    ```
    Después eliminar las variables `BOOTSTRAP_ADMIN_*`.
 7. Comprobar `curl https://api.staging.hisraa.com/health/live` (200) y que cualquier otra ruta sin cabecera devuelve 401/403.
 
 ## 9. Vercel (web)
 
-1. Proyecto `knorooms-staging`: Import repo, **Root Directory `apps/web`**, framework Next.js, Node 22+. Repetir para `knorooms-production`.
+1. Proyecto `hisraa-staging`: Import repo, **Root Directory `apps/web`**, framework Next.js, Node 22+. Repetir para `hisraa-production`.
 2. Environment Variables → entorno *Production* de cada proyecto: contenido del `*.web.env` correspondiente (`INTERNAL_API_KEY`, `API_BASE_URL`, `DEPLOYMENT_API_HOST`, `REDIS_URL`, `DEPLOYMENT_REDIS_HOST`, `SESSION_ENCRYPTION_KEY`, etc.). Marcar secretos como *Sensitive*.
 3. Domains: producción → `hisraa.com`, `www.hisraa.com` (redirect al apex), `*.hisraa.com`. Staging → `staging.hisraa.com`, `*.staging.hisraa.com`.
 4. Preview deployments: desactivarlos (Settings → Git → *Ignored Build Step* `exit 0` para ramas que no sean la de producción) o asumir que responden 404/error: no tienen variables ni dominio de tenant válidos. No cargar secretos en el entorno *Preview*.
@@ -172,3 +172,11 @@ Repetir secciones 3–9 con valores de producción (Neon de pago con backups, cl
 ## Rotación de la clave interna
 
 `INTERNAL_API_KEY` / `Deployment__InternalApiKey` es la única barrera entre Internet y la API: si se filtra, un atacante podría llamar a la API directamente y falsificar `X-Forwarded-For`/`X-Forwarded-Host`. Generarla con `openssl rand -base64 48`, distinta por entorno. Para rotarla: actualizar la variable en Railway y en Vercel del mismo entorno y redesplegar ambos casi a la vez (habrá unos segundos de 401 entre el BFF y la API). Tras el primer despliegue de staging, verificar con una petición que lleve un `X-Forwarded-For` inventado que la API solo honra los dos saltos más a la derecha.
+
+## Transición de una instalación existente
+
+- Inventariar la base, roles, bucket, conexiones y secretos activos. Restaurar un respaldo en un destino aislado antes de cambiar el tráfico. Preservar historial de migraciones, identificadores y claves de objetos.
+- Si se restauran objetos de PostgreSQL, revisar la propiedad y los privilegios para que el migrador mantenga el esquema y la aplicación opere con su propio rol sin BYPASSRLS. Verificar acceso entre dos colegios con el rol de aplicación.
+- Conservar la clave que protege los enrolamientos MFA durante el cambio. El cambio de nombre de cookie y prefijos Redis exige volver a iniciar sesión. Verificar invitaciones y restablecimientos emitidos con el dominio anterior y reemitir los enlaces que no sean válidos.
+- El Compose anterior sigue abriendo los volúmenes locales existentes. Para una instalación nueva, usar la guía [Hisraa local y datos existentes](../../infrastructure/docker/local-data-compatibility.md).
+- Después de aceptar staging, coordinar una ventana de corte, respaldar la base y el bucket y comprobar un recorrido autenticado. Conservar el origen y registrar las escrituras posteriores a la migración antes de considerar una reversión.

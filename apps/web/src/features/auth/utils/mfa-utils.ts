@@ -18,7 +18,7 @@ export function splitOtpDigits(value: string, length = MFA_OTP_LENGTH): string[]
 
 export function buildRecoveryCodesText(codes: string[]): string {
   const header = [
-    "KNOROOMS — Códigos de recuperación (Autenticación en dos pasos)",
+    "Hisraa — Códigos de recuperación (Autenticación en dos pasos)",
     "================================================================",
     "Guarda este archivo en un lugar seguro. Cada código es de un solo uso.",
     "",
@@ -33,7 +33,7 @@ export function downloadRecoveryCodesFile(codes: string[]): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = "knorooms-codigos-recuperacion.txt";
+  anchor.download = "hisraa-codigos-recuperacion.txt";
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
@@ -52,5 +52,5 @@ export function isMfaPromptSuppressedPath(pathname: string | null): boolean {
 }
 
 export function getMfaPromptDismissKey(userId: string): string {
-  return `knorooms:mfa-prompt-dismissed:${userId}`;
+  return `hisraa:mfa-prompt-dismissed:${userId}`;
 }

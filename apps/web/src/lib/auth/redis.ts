@@ -3,12 +3,12 @@ import Redis from "ioredis";
 import { SESSION_COMMAND_TIMEOUT_MS } from "@/lib/auth/auth-timeouts";
 
 const globalForRedis = globalThis as unknown as {
-  knoroomsRedis?: Redis;
+  hisraaRedis?: Redis;
 };
 
 export function getRedisClient(): Redis {
-  if (globalForRedis.knoroomsRedis) {
-    return globalForRedis.knoroomsRedis;
+  if (globalForRedis.hisraaRedis) {
+    return globalForRedis.hisraaRedis;
   }
 
   const redisUrl = (process.env.REDIS_URL ?? "redis://localhost:6379").trim();
@@ -29,7 +29,7 @@ export function getRedisClient(): Redis {
   });
 
   // Cachear siempre el singleton (también en producción) para evitar fugas de conexiones TCP a Redis.
-  globalForRedis.knoroomsRedis = client;
+  globalForRedis.hisraaRedis = client;
 
   return client;
 }

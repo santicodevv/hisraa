@@ -1,11 +1,11 @@
-# Correo de KNOROOMS: prueba local con Resend
+# Correo de Hisraa: prueba local con Resend
 
 Estado al 23 de octubre de 2026: conexión validada mediante entrega simulada a `delivered@resend.dev`, confirmada como `delivered` en Resend. Esto no prueba la recepción en una bandeja personal ni la aceptación completa de una invitación.
 
 ## Configuración activa
 
 - Backend en Development, puerto 5080.
-- Archivo privado: `backend/src/Knorooms.Api/appsettings.Local.json`, excluido de Git.
+- Archivo privado: `backend/src/Hisraa.Api/appsettings.Local.json`, excluido de Git.
 - Sección `Invitations`: proveedor Resend, remitente `onboarding@resend.dev`, clave con permiso de envío.
 - Enlaces locales: `http://<colegio>.localhost:3000/accept-invitation`.
 - Sin dominio verificado, el destinatario personal debe ser el correo asociado a la cuenta de Resend.
@@ -18,7 +18,7 @@ Estado al 23 de octubre de 2026: conexión validada mediante entrega simulada a 
 3. Abrir la acción contextual Invitar administrador de su fila.
 4. Escribir el correo asociado a la cuenta de Resend y enviar la invitación.
 5. Comprobar que el estado pasa de pendiente de envío a enviado. Si el envío falla, revisar la ficha antes de reintentar.
-6. Abrir el correo «Active su acceso a KNOROOMS», revisar spam si hace falta y abrir el enlace en este mismo equipo.
+6. Abrir el correo «Active su acceso a Hisraa», revisar spam si hace falta y abrir el enlace en este mismo equipo.
 7. Completar la activación y definir la contraseña. Si la cuenta ya existe, confirmar la contraseña actual.
 8. Entrar al portal del colegio y comprobar los módulos habilitados y el administrador activo.
 9. Volver al listado global y comprobar su estado. El enlace consumido no debe poder usarse otra vez.
@@ -27,7 +27,7 @@ Los enlaces localhost requieren que API, web y servicios locales estén encendid
 
 ## Dominio futuro
 
-`knorooms.com` está añadido en Resend, pero NO está comprado/verificado por este procedimiento. La clave restringida a ese dominio quedó guardada en la sección privada `ResendDomainSetup`; esta sección es una reserva y no la consume el envío activo.
+`hisraa.com` está añadido en Resend, pero NO está comprado/verificado por este procedimiento. La clave restringida a ese dominio quedó guardada en la sección privada `ResendDomainSetup`; esta sección es una reserva y no la consume el envío activo.
 
 Cuando el propietario disponga del dominio y acceso DNS, agregar estos registros y verificarlo en Resend:
 
@@ -77,7 +77,7 @@ Se añadieron registros por etapa de entrega, sin correos, credenciales ni enlac
 
 ## Seguimiento de rechazo del proveedor (14 de noviembre de 2026)
 
-La prueba más reciente registrada en KNO-28 creó una invitación en la base local aislada con remitente `invitaciones@knorooms.com`, pero Resend la dejó en estado `Failed`. Este resultado prevalece para el estado actual sobre la prueba de entrega y aceptación descrita en la sección histórica del 23 de octubre; no se considera validado el envío real vigente.
+La prueba más reciente registrada en KNO-28 creó una invitación en la base local aislada con remitente `invitaciones@hisraa.com`, pero Resend la dejó en estado `Failed`. Este resultado prevalece para el estado actual sobre la prueba de entrega y aceptación descrita en la sección histórica del 23 de octubre; no se considera validado el envío real vigente.
 
 El adaptador ahora conserva en la excepción únicamente el estado HTTP y, si Resend lo devuelve, un identificador de error de formato seguro (`name` o `code`). No conserva ni registra el cuerpo completo de la respuesta, el correo, la clave API ni el enlace de aceptación. La prueba automatizada cubre el rechazo y comprueba que el mensaje sensible del proveedor no se expone.
 

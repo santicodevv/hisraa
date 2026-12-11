@@ -2,8 +2,8 @@
 
 Actualizado: 10 de diciembre de 2026. Estado: correcciones locales verificadas; prueba manual y staging pendientes.
 
-Documento vigente: [Diagnóstico y continuación, revisión 2](KNOROOMS_Diagnostico_y_Plan_de_Continuacion_2026-12-10.pdf).
-El PDF `KNOROOMS_Diagnostico_MVP_y_Primer_Despliegue.pdf` del 9/12 se conserva como antecedente; sus cifras y su afirmación de «solo falta nube» no describen el cierre actual.
+Documento vigente: [Diagnóstico y continuación, revisión 2](Hisraa_Diagnostico_y_Plan_de_Continuacion_2026-12-10.pdf).
+El PDF `Hisraa_Diagnostico_MVP_y_Primer_Despliegue.pdf` del 9/12 se conserva como antecedente; sus cifras y su afirmación de «solo falta nube» no describen el cierre actual.
 
 ## Estado por identificador
 
@@ -28,7 +28,7 @@ El PDF `KNOROOMS_Diagnostico_MVP_y_Primer_Despliegue.pdf` del 9/12 se conserva c
 
 ## Verificación del cierre
 
-- `dotnet test backend/Knorooms.slnx --no-restore --logger "console;verbosity=minimal"`: **125 unitarias y 90 integraciones aprobadas**, cero fallos y una omisión histórica justificada.
+- `dotnet test backend/Hisraa.slnx --no-restore --logger "console;verbosity=minimal"`: **125 unitarias y 90 integraciones aprobadas**, cero fallos y una omisión histórica justificada.
 - La prueba omitida de asistencia institucional depende de una regla pendiente y de un circuito legacy ya deshabilitado. No se añadió una omisión nueva para ocultar errores. El circuito PDF actual verifica que no agrega clases como días.
 - `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`: aprobados; **629 pruebas en 92 archivos**.
 - `dotnet format` aplicado solo a los archivos implicados; comprobación de whitespace posterior con `--verify-no-changes`: aprobada. No certifica el formato de todo el árbol previo.
@@ -60,7 +60,7 @@ Estado: preparación del proyecto completada y probada localmente; entornos remo
 
 ### Verificación de esta etapa
 
-- Backend: **164 unitarias aprobadas** con `dotnet test backend/tests/Knorooms.UnitTests/Knorooms.UnitTests.csproj -c IsolationCheck --no-restore`; salida 0. Incluye la corrección de comodines en correo y siete regresiones HTTPS/credenciales S3. Formato whitespace dirigido y comprobación posterior aprobados.
+- Backend: **164 unitarias aprobadas** con `dotnet test backend/tests/Hisraa.UnitTests/Hisraa.UnitTests.csproj -c IsolationCheck --no-restore`; salida 0. Incluye la corrección de comodines en correo y siete regresiones HTTPS/credenciales S3. Formato whitespace dirigido y comprobación posterior aprobados.
 - Integración: **90 aprobadas y una omisión histórica** en Release, PostgreSQL y S3 aislados. La pasada inicial detectó el comodín permitido; esa regresión quedó corregida y se verificó en las unitarias finales. No se oculta el fallo inicial ni se afirma que ese comando combinado inicial terminó en 0.
 - Frontend: formato, lint, tipos, **649 pruebas en 94 archivos** y build aprobados. Tras endurecer la terminación del proceso: 20 pruebas dirigidas, lint/tipos y rebuild aprobados. Smoke standalone sin identidad terminó con salida 1 en 1,75 s, servidor temporal retirado.
 - Infraestructura: `node --test infrastructure/deploy/validate-environments.test.mjs`: **20 aprobadas**. Compose `config --quiet` aprobado para ambas plantillas sin arrancar instalaciones.

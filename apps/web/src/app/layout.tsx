@@ -5,7 +5,7 @@ import "./globals.css";
 import { AppToaster } from "@/components/shared/app-toaster";
 
 export const metadata: Metadata = {
-  title: "KNOROOMS — Gestión Académica Multi-Tenant para Colegios de RD",
+  title: "Hisraa — Gestión Académica Multi-Tenant para Colegios de RD",
   description:
     "Plataforma SaaS multi-tenant de gestión académica e institucional para centros educativos de la República Dominicana.",
 };

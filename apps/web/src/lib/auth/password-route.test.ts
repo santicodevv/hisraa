@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/redis", () => ({
 const mocks = vi.hoisted(() => ({ backend: vi.fn(), session: vi.fn(), revoke: vi.fn() }));
 vi.mock("@/lib/auth/password-backend", () => ({ submitBackendPassword: mocks.backend }));
 vi.mock("@/lib/auth/session-store", () => ({
-  getSessionCookieName: () => "knorooms_session",
+  getSessionCookieName: () => "hisraa_session",
   getValidSessionById: mocks.session,
   revokeAllUserSessions: mocks.revoke,
   buildSessionCookieOptions: (maxAge: number) => ({
@@ -31,7 +31,7 @@ function request(action: PasswordAction, body: unknown, extra: Record<string, st
       host: "colegio-a.localhost:3000",
       origin: "http://colegio-a.localhost:3000",
       "Content-Type": "application/json",
-      cookie: "knorooms_session=private-session",
+      cookie: "hisraa_session=private-session",
       ...extra,
     },
     body: JSON.stringify(body),

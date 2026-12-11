@@ -1,6 +1,6 @@
 import { AcceptInvitationCard } from "@/features/auth/components/accept-invitation-card";
 export const metadata = {
-  title: "Aceptar invitación · KNOROOMS",
+  title: "Aceptar invitación · Hisraa",
   robots: { index: false, follow: false },
   referrer: "no-referrer" as const,
 };

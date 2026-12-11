@@ -1,8 +1,8 @@
-# Alcance de producto — KNOROOMS para colegios
+# Alcance de producto — Hisraa para colegios
 Fecha: 2026-10-19 · Versión: 1.0 · Alcance acordado; implementación parcial.
 
 ## 1. Objetivo y prioridad
-KNOROOMS es un SaaS para administrar colegios y escuelas de República Dominicana. El equipo de KNOROOMS crea y acompaña a cada colegio, asigna su suscripción y habilita los módulos contratados. Cada centro conserva sus usuarios, datos y configuración; puede conectar su propia instancia de Moodle.
+Hisraa es un SaaS para administrar colegios y escuelas de República Dominicana. El equipo de Hisraa crea y acompaña a cada colegio, asigna su suscripción y habilita los módulos contratados. Cada centro conserva sus usuarios, datos y configuración; puede conectar su propia instancia de Moodle.
 
 La prioridad comercial inicial son colegios que puedan participar en un piloto. La incorporación de escuelas públicas requerirá validar sus condiciones operativas y de contratación; no se presume integración estatal. Universidades y educación superior quedan fuera del alcance inicial. No se debe desarrollar funcionalidad universitaria por anticipación.
 
@@ -24,7 +24,7 @@ Ejemplo ilustrativo: Colegio Ejemplo → 2026–2027 → Secundaria / 1.º A →
 ## 3. Usuarios y superficies
 | Superficie | Usuario | Responsabilidad |
 |---|---|---|
-| Consola global | Operador autorizado de KNOROOMS | Colegios, administradores iniciales, planes, suscripciones, módulos y seguimiento de implementación. |
+| Consola global | Operador autorizado de Hisraa | Colegios, administradores iniciales, planes, suscripciones, módulos y seguimiento de implementación. |
 | Administración del colegio | Dirección y personal autorizado | Estructura académica, personal, estudiantes, responsables, matrículas, configuración y revisión de resultados. |
 | Espacio docente | Docente | Secciones y materias asignadas, asistencia y evaluación según permisos. |
 | Portal familiar | Responsable autorizado | Información de sus estudiantes según vínculo y permisos, boletas publicadas y comunicaciones. |
@@ -45,7 +45,7 @@ La próxima entrega debe convertir el alta básica en una ficha usable:
 Las secciones todavía no implementadas deben indicarse como pendientes; no mostrar datos ficticios ni botones que simulen resultados. Credenciales y notas no deben exponerse en listados globales.
 
 ## 5. Suscripciones y módulos
-La suscripción del colegio a KNOROOMS es distinta de los pagos de las familias al colegio. La segunda función queda para una fase posterior.
+La suscripción del colegio a Hisraa es distinta de los pagos de las familias al colegio. La segunda función queda para una fase posterior.
 
 La primera versión comercial debe permitir administración manual de suscripciones y vigencias, sin depender de una pasarela de cobro. Precios, moneda comercial, períodos de gracia y límites concretos siguen pendientes de validación comercial.
 
@@ -63,10 +63,10 @@ Primera entrega: conexión y diagnóstico, correspondencias, vista previa e impo
 
 | Dato | Autoridad propuesta para el piloto |
 |---|---|
-| Estructura escolar y carga académica | KNOROOMS; propuestas importadas requieren revisión antes de adoptarse. |
-| Personas y matrículas | KNOROOMS tras conciliación de la importación inicial; no sobrescribir cambios locales automáticamente. |
+| Estructura escolar y carga académica | Hisraa; propuestas importadas requieren revisión antes de adoptarse. |
+| Personas y matrículas | Hisraa tras conciliación de la importación inicial; no sobrescribir cambios locales automáticamente. |
 | Actividades y calificaciones de actividades | Moodle; conservar procedencia y escala. |
-| Calificación oficial y boleta | KNOROOMS, bajo política de evaluación y revisión autorizada. |
+| Calificación oficial y boleta | Hisraa, bajo política de evaluación y revisión autorizada. |
 | Identificadores externos | Integración; separados del identificador interno y del colegio. |
 
 La matriz anterior es el valor inicial propuesto y se confirma con el colegio piloto antes de importar datos.

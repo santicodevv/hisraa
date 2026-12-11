@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import type { AppSidebarNavItem } from "@/components/shell/app-sidebar";
 import { getActiveSchoolNavigationItem } from "../navigation/school-navigation";
 
-export const INSTITUTION_LOGO_UPDATED_EVENT = "knorooms:institution-logo-updated";
+export const INSTITUTION_LOGO_UPDATED_EVENT = "hisraa:institution-logo-updated";
 
 export interface InstitutionLogoUpdatedDetail {
   hasLogo: boolean;

@@ -1,0 +1,6 @@
+@Hisraa.Api_HostAddress = http://localhost:5186
+
+GET {{Hisraa.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

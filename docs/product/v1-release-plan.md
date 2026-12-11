@@ -1,4 +1,4 @@
-# Plan de la versión v1.0 de KNOROOMS
+# Plan de la versión v1.0 de Hisraa
 Fecha: 2026-10-30. Backlog en Jira con la etiqueta `v1` (filtro: `project = KNO AND labels = v1 ORDER BY priority DESC`).
 
 ## Objetivo

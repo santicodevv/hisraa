@@ -6,11 +6,11 @@ function valid(deployment = "staging"): Record<string, string> {
   return {
     NODE_ENV: "production",
     DEPLOYMENT_ENVIRONMENT: deployment,
-    DEPLOYMENT_RESOURCE_PREFIX: `knorooms-${deployment}`,
+    DEPLOYMENT_RESOURCE_PREFIX: `hisraa-${deployment}`,
     APP_BASE_DOMAIN: deployment === "staging" ? "staging.example.com" : "example.com",
-    API_BASE_URL: `http://knorooms-${deployment}-api:8080`,
+    API_BASE_URL: `http://hisraa-${deployment}-api:8080`,
     INTERNAL_API_KEY: "k".repeat(16) + "m".repeat(16),
-    REDIS_URL: `rediss://:test-only-password@knorooms-${deployment}-redis.internal:6379/0`,
+    REDIS_URL: `rediss://:test-only-password@hisraa-${deployment}-redis.internal:6379/0`,
     SESSION_COOKIE_SECURE: "true",
     SESSION_ENCRYPTION_KEY: Buffer.from(Array.from({ length: 32 }, (_, i) => i + 1)).toString(
       "base64",
@@ -47,14 +47,14 @@ describe("aislamiento de despliegues web", () => {
   });
   it.each([
     ["DEPLOYMENT_ENVIRONMENT", ""],
-    ["DEPLOYMENT_RESOURCE_PREFIX", "knorooms-production"],
+    ["DEPLOYMENT_RESOURCE_PREFIX", "hisraa-production"],
     ["APP_BASE_DOMAIN", "example.com"],
-    ["API_BASE_URL", "http://knorooms-production-api:8080"],
-    ["API_BASE_URL", "https://knorooms-staging-api.evil.com"],
-    ["REDIS_URL", "rediss://:secret@knorooms-production-redis.internal/0"],
-    ["REDIS_URL", "redis://:secret@knorooms-staging-redis/0"],
-    ["REDIS_URL", "rediss://knorooms-staging-redis/0"],
-    ["REDIS_URL", "rediss://:secret@knorooms-staging-redis/1"],
+    ["API_BASE_URL", "http://hisraa-production-api:8080"],
+    ["API_BASE_URL", "https://hisraa-staging-api.evil.com"],
+    ["REDIS_URL", "rediss://:secret@hisraa-production-redis.internal/0"],
+    ["REDIS_URL", "redis://:secret@hisraa-staging-redis/0"],
+    ["REDIS_URL", "rediss://hisraa-staging-redis/0"],
+    ["REDIS_URL", "rediss://:secret@hisraa-staging-redis/1"],
     ["SESSION_COOKIE_SECURE", "false"],
     ["SESSION_ENCRYPTION_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="],
   ])("rechaza %s cruzado/inseguro sin exponer valores", (key, value) => {
@@ -124,7 +124,7 @@ describe("aislamiento de despliegues web", () => {
     });
   });
   it("separa sesiones, índices y límites por entorno", () => {
-    for (const key of ["session:123", "user-sessions:user", "knorooms:rl:login:host:ip"]) {
+    for (const key of ["session:123", "user-sessions:user", "hisraa:rl:login:host:ip"]) {
       expect(deploymentRedisKey(key, valid())).not.toBe(
         deploymentRedisKey(key, valid("production")),
       );

@@ -4,15 +4,15 @@ Preparación del repositorio: 10/12/2026. Topología hisraa.com definida; aprovi
 
 ## Topología adoptada (hisraa.com)
 
-Dominio comercial `hisraa.com` (DNS en Vercel). Los identificadores técnicos siguen siendo `knorooms_*` / `knorooms-<env>`. Procedimiento paso a paso: [`docs/operations/deploy-runbook-hisraa.md`](../operations/deploy-runbook-hisraa.md).
+Dominio comercial `hisraa.com` (DNS en Vercel). Los despliegues nuevos usan identificadores Hisraa. Procedimiento paso a paso: [`docs/operations/deploy-runbook-hisraa.md`](../operations/deploy-runbook-hisraa.md).
 
 | Pieza | Producción | Staging |
 | --- | --- | --- |
 | Web Next.js 16 (Vercel, root `apps/web`) | `hisraa.com`, `www` → apex, `*.hisraa.com` | `staging.hisraa.com`, `*.staging.hisraa.com` |
 | API .NET 10 (Railway, configurado desde el panel) | `https://api.hisraa.com` | `https://api.staging.hisraa.com` |
-| PostgreSQL 17 (Neon, endpoint directo, nunca `-pooler`) | `knorooms_production` | `knorooms_staging` |
+| PostgreSQL 17 (Neon, endpoint directo, nunca `-pooler`) | `hisraa_production` | `hisraa_staging` |
 | Redis (Upstash, `rediss://`) | base propia | base propia |
-| Archivos (Cloudflare R2) | `knorooms-production-private-files` | `knorooms-staging-private-files` |
+| Archivos (Cloudflare R2) | `hisraa-production-private-files` | `hisraa-staging-private-files` |
 | Correo (Resend) | dominio verificado | allowlist de destinatarios |
 
 La API es pública pero exige `X-Internal-Api-Key` en todas las rutas salvo `/health/live` (`Deployment__InternalApiKey` en la API, `INTERNAL_API_KEY` en la web; mismo valor por entorno, ≥32 caracteres, distinto entre entornos). La web declara `DEPLOYMENT_API_HOST` y `API_BASE_URL=https://<ese host>`. Plantillas: `infrastructure/deploy/{staging,production}.{api,web}.env.example`. Railway ejecuta las migraciones en el *Pre-deploy Command* con `MIGRATOR_CONNECTION_STRING` (rol `_migrator`); el runtime usa `_app`. Las plantillas `staging.env.example`/`production.env.example` y `compose.yml` quedan como alternativa autoalojada.
@@ -37,11 +37,11 @@ Plantillas autoalojadas (Compose): `infrastructure/deploy/staging.env.example` y
 
 | Recurso | Staging | Producción |
 | --- | --- | --- |
-| Prefijo | knorooms-staging | knorooms-production |
-| Base PostgreSQL | knorooms_staging | knorooms_production |
-| Runtime | knorooms_staging_app | knorooms_production_app |
-| Migrador | knorooms_staging_migrator | knorooms_production_migrator |
-| Bucket | knorooms-staging-private-files | knorooms-production-private-files |
+| Prefijo | hisraa-staging | hisraa-production |
+| Base PostgreSQL | hisraa_staging | hisraa_production |
+| Runtime | hisraa_staging_app | hisraa_production_app |
+| Migrador | hisraa_staging_migrator | hisraa_production_migrator |
+| Bucket | hisraa-staging-private-files | hisraa-production-private-files |
 | Dominio base | staging.hisraa.com | hisraa.com |
 | Administración | admin.staging.hisraa.com | admin.hisraa.com |
 | Colegio | colegio-a.staging.hisraa.com | colegio-a.hisraa.com |
@@ -72,12 +72,12 @@ El Compose de despliegue consume PostgreSQL, Redis TLS y S3 externos. Crea una r
 
 ```powershell
 $env:DEPLOY_ENV_FILE='C:/private/staging.env'
-docker compose --project-name knorooms-staging --env-file $env:DEPLOY_ENV_FILE -f infrastructure/deploy/compose.yml config --quiet
+docker compose --project-name hisraa-staging --env-file $env:DEPLOY_ENV_FILE -f infrastructure/deploy/compose.yml config --quiet
 # Solo después de validar ambas configuraciones y aprovisionar recursos:
-docker compose --project-name knorooms-staging --env-file $env:DEPLOY_ENV_FILE -f infrastructure/deploy/compose.yml up -d
+docker compose --project-name hisraa-staging --env-file $env:DEPLOY_ENV_FILE -f infrastructure/deploy/compose.yml up -d
 ```
 
-Producción usa archivo privado, puerto y `--project-name knorooms-production` propios. No ejecutar `up` como parte de una mera validación. No usar tags `latest`: `API_IMAGE` y `WEB_IMAGE` deben ser imágenes inmutables `registry/...@sha256:...`. Promover a producción exactamente las imágenes probadas en staging; su configuración se inyecta en runtime.
+Producción usa archivo privado, puerto y `--project-name hisraa-production` propios. No ejecutar `up` como parte de una mera validación. No usar tags `latest`: `API_IMAGE` y `WEB_IMAGE` deben ser imágenes inmutables `registry/...@sha256:...`. Promover a producción exactamente las imágenes probadas en staging; su configuración se inyecta en runtime.
 
 ## Release, migraciones y aceptación
 

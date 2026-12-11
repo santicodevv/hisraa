@@ -1,8 +1,8 @@
-# KNOROOMS — Plataforma SaaS Multi-Tenant de Gestión Académica
+# Hisraa — Plataforma SaaS Multi-Tenant de Gestión Académica
 
-[![KNOROOMS CI](https://github.com/santicodevv/knorooms.com/actions/workflows/ci.yml/badge.svg)](https://github.com/santicodevv/knorooms.com/actions/workflows/ci.yml)
+[![Hisraa CI](https://github.com/santicodevv/hisraa/actions/workflows/ci.yml/badge.svg)](https://github.com/santicodevv/hisraa/actions/workflows/ci.yml)
 
-**KNOROOMS** es una plataforma SaaS multi-tenant para **colegios y escuelas de República Dominicana**. El alcance incluye administración global de colegios, suscripciones, habilitación de módulos e integración opcional con Moodle por colegio. La implementación es parcial; educación superior queda fuera de la primera versión y no se presume integración oficial con SIGERD ni cumplimiento normativo sin validación.
+**Hisraa** es una plataforma SaaS multi-tenant para **colegios y escuelas de República Dominicana**. El alcance incluye administración global de colegios, suscripciones, habilitación de módulos e integración opcional con Moodle por colegio. La implementación es parcial; educación superior queda fuera de la primera versión y no se presume integración oficial con SIGERD ni cumplimiento normativo sin validación.
 
 ---
 
@@ -26,19 +26,19 @@ Lee [CONTINUIDAD.md](CONTINUIDAD.md) para conocer el estado implementado, pendie
 El orden 1 actualiza documentación. El orden 2 incorpora la ficha del colegio, invitaciones al administrador por SMTP y seguimiento de implementación inicial; ver [guía de operación](docs/architecture/institution-setup-and-invitations.md). El orden 3 incorpora [planes, suscripciones y derechos por módulo](docs/architecture/subscriptions-and-entitlements.md). Moodle sigue pendiente de la etapa 4. Los documentos Word de la raíz se conservan como antecedentes.
 ## 1. Resumen de Arquitectura
 
-KNOROOMS implementa un **Monolito Modular** con defensa en profundidad para el aislamiento multi-tenant:
+Hisraa implementa un **Monolito Modular** con defensa en profundidad para el aislamiento multi-tenant:
 
 | Capa | Tecnología | Responsabilidad |
 | :--- | :--- | :--- |
 | **Frontend + BFF** | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS v4, componentes propios con Tailwind CSS | Enrutamiento por subdominio (`src/proxy.ts`), Backend for Frontend (BFF), formulario de login propio, sesiones cifradas (AES-256-GCM) en Redis, cookies `HttpOnly` host-only, protección CSRF y arquitectura Feature-Sliced (`schemas/`, `api/`, `hooks/`, `components/`). |
 | **Backend API** | ASP.NET Core Web API (.NET 10 LTS), C#, FluentValidation, OpenAPI | Controladores REST delgados, credenciales locales (PBKDF2-HMAC-SHA256) y emisión/validación de JWT propios (HS256), resolución de tenant e identidad, autorización RBAC + ABAC con denegación por defecto y respuestas `ProblemDetails` (RFC 9457). |
-| **Módulos de Dominio** | `Knorooms.Modules` + `Knorooms.SharedKernel` | 14 módulos lógicos (`Tenants`, `Identity`, `Authorization`, `SupportAccess`, `Audit`, `Platform`, `Students`, `Academic`, `Enrollments`, `Attendance`, `Grading`, `ReportCards`, `Subscriptions`, `Entitlements`), contratos síncronos y **Transactional Outbox** (`outbox_messages`). |
-| **Persistencia y Aislamiento** | PostgreSQL 17 + Entity Framework Core 10 (`Npgsql`) | Base de datos y esquema (`public`) compartidos, `TenantId` (`UUID`), **Row-Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`)**, rol de aplicación `knorooms_app` con `NOBYPASSRLS`, filtros globales de EF Core y claves foráneas compuestas `(tenant_id, <fk>_id)`. |
+| **Módulos de Dominio** | `Hisraa.Modules` + `Hisraa.SharedKernel` | 14 módulos lógicos (`Tenants`, `Identity`, `Authorization`, `SupportAccess`, `Audit`, `Platform`, `Students`, `Academic`, `Enrollments`, `Attendance`, `Grading`, `ReportCards`, `Subscriptions`, `Entitlements`), contratos síncronos y **Transactional Outbox** (`outbox_messages`). |
+| **Persistencia y Aislamiento** | PostgreSQL 17 + Entity Framework Core 10 (`Npgsql`) | Base de datos y esquema (`public`) compartidos, `TenantId` (`UUID`), **Row-Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`)**, rol de aplicación `hisraa_app` con `NOBYPASSRLS`, filtros globales de EF Core y claves foráneas compuestas `(tenant_id, <fk>_id)`. |
 
 ### Identificación por Subdominio
-- `knorooms.com` (`localhost:3000`) → Sitio público.
-- `admin.knorooms.com` (`admin.localhost:3000`) → Consola de administración global de plataforma.
-- `<colegio>.knorooms.com` (`colegio-a.localhost:3000`) → Portal institucional del colegio.
+- `hisraa.com` (`localhost:3000`) → Sitio público.
+- `admin.hisraa.com` (`admin.localhost:3000`) → Consola de administración global de plataforma.
+- `<colegio>.hisraa.com` (`colegio-a.localhost:3000`) → Portal institucional del colegio.
 
 > **Invariante crítica de seguridad:** El subdominio únicamente identifica el tenant solicitado; **nunca autoriza al usuario**. Todo acceso institucional exige membresía activa en el colegio o una solicitud de soporte temporal (`SupportAccessRequest`) aprobada por la institución, vigente y auditada.
 
@@ -47,10 +47,10 @@ KNOROOMS implementa un **Monolito Modular** con defensa en profundidad para el a
 ## 2. Estructura del Repositorio
 
 ```text
-knorooms.com/
+hisraa/
 ├── AGENTS.md                           # Guía operativa maestra para agentes de IA (raíz)
 ├── .agents/
-│   └── skills/                         # 10 Skills especializadas del proyecto KNOROOMS
+│   └── skills/                         # 10 Skills especializadas del proyecto Hisraa
 ├── .github/
 │   └── workflows/
 │       └── ci.yml                      # Pipeline CI (Backend .NET 10 + PostgreSQL 17 + Frontend Next.js 16)
@@ -67,21 +67,21 @@ knorooms.com/
 ├── backend/
 │   ├── AGENTS.md                       # Instrucciones de agentes para Backend .NET y PostgreSQL RLS
 │   ├── Directory.Build.props           # Configuración común (.NET 10, Nullable, analizadores)
-│   ├── Knorooms.slnx                   # Solución .NET 10
+│   ├── Hisraa.slnx                   # Solución .NET 10
 │   ├── src/
-│   │   ├── Knorooms.SharedKernel/      # Primitivas compartidas (Entity, TenantEntity, Result, Permisos)
-│   │   ├── Knorooms.Modules/           # 14 módulos, ApplicationDbContext, PostgresRlsInterceptor y Migraciones
-│   │   └── Knorooms.Api/               # Host ASP.NET Core, Controllers, Middlewares y Validaciones
+│   │   ├── Hisraa.SharedKernel/      # Primitivas compartidas (Entity, TenantEntity, Result, Permisos)
+│   │   ├── Hisraa.Modules/           # 14 módulos, ApplicationDbContext, PostgresRlsInterceptor y Migraciones
+│   │   └── Hisraa.Api/               # Host ASP.NET Core, Controllers, Middlewares y Validaciones
 │   └── tests/
-│       ├── Knorooms.UnitTests/         # Pruebas unitarias y de arquitectura modular (NetArchTest)
-│       └── Knorooms.IntegrationTests/  # Pruebas reales con PostgreSQL 17 (Testcontainers) de RLS y API
+│       ├── Hisraa.UnitTests/         # Pruebas unitarias y de arquitectura modular (NetArchTest)
+│       └── Hisraa.IntegrationTests/  # Pruebas reales con PostgreSQL 17 (Testcontainers) de RLS y API
 ├── docs/
 │   ├── architecture/                   # Documentación de arquitectura, multi-tenancy RLS, seguridad y API
 │   └── decisions/                      # Architecture Decision Records (ADRs 0001, 0002, 0003, 0004)
 ├── infrastructure/
 │   └── docker/
 │       ├── docker-compose.yml          # PostgreSQL 17 y Redis 7.4
-│       ├── postgres/init/              # Inicialización de roles knorooms_migrator y knorooms_app (NOBYPASSRLS)
+│       ├── postgres/init/       # Inicialización de roles hisraa_migrator y hisraa_app (NOBYPASSRLS)
 ├── .editorconfig
 ├── .env.example
 ├── .gitattributes
@@ -102,6 +102,7 @@ knorooms.com/
 ## 4. Configuración Local Paso a Paso
 
 ### 4.1. Variables de entorno
+Los pasos siguientes corresponden a una instalación local nueva. Si ya existe una base con datos, consulta la guía de transición en `infrastructure/docker/local-data-compatibility.md` antes de cambiar la conexión.
 Copia los archivos de ejemplo (no contienen secretos reales de producción):
 
 ```powershell
@@ -111,19 +112,19 @@ Copy-Item apps/web/.env.example apps/web/.env.local
 
 ### 4.2. Levantar infraestructura local (PostgreSQL 17 y Redis 7)
 ```powershell
-docker compose -f infrastructure/docker/docker-compose.yml up -d postgres redis
+docker compose -f infrastructure/docker/docker-compose.yml up -d postgres redis minio
 ```
-> El contenedor de PostgreSQL ejecuta automáticamente [`01-init-roles.sql`](./infrastructure/docker/postgres/init/01-init-roles.sql), creando el rol de migraciones (`knorooms_migrator`) y el rol de ejecución de la aplicación (`knorooms_app` con `NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`).
+> El contenedor de PostgreSQL ejecuta automáticamente [`01-init-roles.sql`](./infrastructure/docker/postgres/init/01-init-roles.sql), creando el rol de migraciones (`hisraa_migrator`) y el rol de ejecución de la aplicación (`hisraa_app` con `NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`).
 
 ### 4.3. Aplicar migraciones de base de datos y políticas RLS
 Desde la raíz del repositorio:
 ```powershell
-dotnet ef database update --project backend/src/Knorooms.Modules/Knorooms.Modules.csproj --startup-project backend/src/Knorooms.Api/Knorooms.Api.csproj --connection "Host=localhost;Port=5432;Database=knorooms;Username=knorooms_migrator;Password=knorooms_local_dev_migrator"
+dotnet ef database update --project backend/src/Hisraa.Modules/Hisraa.Modules.csproj --startup-project backend/src/Hisraa.Api/Hisraa.Api.csproj --connection "Host=localhost;Port=5432;Database=hisraa;Username=hisraa_migrator;Password=hisraa_local_dev_migrator"
 ```
 
-### 4.4. Ejecutar el Backend (`Knorooms.Api`)
+### 4.4. Ejecutar el Backend (`Hisraa.Api`)
 ```powershell
-dotnet run --project backend/src/Knorooms.Api/Knorooms.Api.csproj
+dotnet run --project backend/src/Hisraa.Api/Hisraa.Api.csproj
 ```
 - API escuchando en `http://localhost:5080`.
 - Health checks: `http://localhost:5080/health/live` y `http://localhost:5080/health/ready`.
@@ -145,16 +146,16 @@ pnpm --dir apps/web dev
 ### Backend (.NET 10)
 ```powershell
 # Verificar formato y estilo de código C#
-dotnet format backend/Knorooms.slnx --verify-no-changes
+dotnet format backend/Hisraa.slnx --verify-no-changes
 
 # Compilar toda la solución
-dotnet build backend/Knorooms.slnx -c Release
+dotnet build backend/Hisraa.slnx -c Release
 
 # Ejecutar pruebas unitarias y de arquitectura modular (NetArchTest)
-dotnet test backend/tests/Knorooms.UnitTests/Knorooms.UnitTests.csproj
+dotnet test backend/tests/Hisraa.UnitTests/Hisraa.UnitTests.csproj
 
 # Ejecutar pruebas de integración contra PostgreSQL 17 real (Testcontainers)
-dotnet test backend/tests/Knorooms.IntegrationTests/Knorooms.IntegrationTests.csproj
+dotnet test backend/tests/Hisraa.IntegrationTests/Hisraa.IntegrationTests.csproj
 ```
 
 ### Frontend y BFF (Next.js 16)
@@ -187,16 +188,16 @@ Todo cambio parte de un ticket de Jira del proyecto **KNO**. El proceso completo
   - [`backend/AGENTS.md`](./backend/AGENTS.md)
   - [`apps/web/AGENTS.md`](./apps/web/AGENTS.md)
 - **Skills Especializadas (`.agents/skills/`)**:
-  - [`knorooms-architecture`](./.agents/skills/knorooms-architecture/SKILL.md)
-  - [`knorooms-backend-dotnet`](./.agents/skills/knorooms-backend-dotnet/SKILL.md)
-  - [`knorooms-efcore-postgresql`](./.agents/skills/knorooms-efcore-postgresql/SKILL.md)
-  - [`knorooms-multi-tenancy`](./.agents/skills/knorooms-multi-tenancy/SKILL.md)
-  - [`knorooms-security-auth`](./.agents/skills/knorooms-security-auth/SKILL.md)
-  - [`knorooms-frontend-nextjs`](./.agents/skills/knorooms-frontend-nextjs/SKILL.md)
-  - [`knorooms-module-development`](./.agents/skills/knorooms-module-development/SKILL.md)
-  - [`knorooms-testing`](./.agents/skills/knorooms-testing/SKILL.md)
-  - [`knorooms-database-migrations`](./.agents/skills/knorooms-database-migrations/SKILL.md)
-  - [`knorooms-code-review`](./.agents/skills/knorooms-code-review/SKILL.md)
+  - [`hisraa-architecture`](./.agents/skills/hisraa-architecture/SKILL.md)
+  - [`hisraa-backend-dotnet`](./.agents/skills/hisraa-backend-dotnet/SKILL.md)
+  - [`hisraa-efcore-postgresql`](./.agents/skills/hisraa-efcore-postgresql/SKILL.md)
+  - [`hisraa-multi-tenancy`](./.agents/skills/hisraa-multi-tenancy/SKILL.md)
+  - [`hisraa-security-auth`](./.agents/skills/hisraa-security-auth/SKILL.md)
+  - [`hisraa-frontend-nextjs`](./.agents/skills/hisraa-frontend-nextjs/SKILL.md)
+  - [`hisraa-module-development`](./.agents/skills/hisraa-module-development/SKILL.md)
+  - [`hisraa-testing`](./.agents/skills/hisraa-testing/SKILL.md)
+  - [`hisraa-database-migrations`](./.agents/skills/hisraa-database-migrations/SKILL.md)
+  - [`hisraa-code-review`](./.agents/skills/hisraa-code-review/SKILL.md)
 - **Documentación Arquitectónica y ADRs**:
   - [Visión General y Módulos](./docs/architecture/overview-and-modules.md)
   - [Multi-Tenancy y PostgreSQL RLS](./docs/architecture/multi-tenancy-and-rls.md)
@@ -212,6 +213,6 @@ Todo cambio parte de un ticket de Jira del proyecto **KNO**. El proceso completo
 ## 8. Configuraciones Externas Pendientes para Producción
 
 1. **Clave de Firma de JWT de Producción**: generar una clave simétrica real (Base64, ≥ 32 bytes) para `Authentication__Tokens__SigningKey` y rotarla periódicamente desde un gestor de secretos.
-2. **DNS Wildcard y Certificados TLS**: configurar los registros DNS (`A`/`CNAME`) para `knorooms.com`, `admin.knorooms.com` y `*.knorooms.com` junto con certificados TLS comodín (`*.knorooms.com`).
-3. **Gestor de Secretos y Claves**: inyectar en el entorno de despliegue una clave criptográfica real de 32 bytes para `SESSION_ENCRYPTION_KEY` y las contraseñas diferenciadas de `knorooms_migrator` y `knorooms_app` desde un gestor de secretos (AWS Secrets Manager, Azure Key Vault o GitHub Secrets).
+2. **DNS Wildcard y Certificados TLS**: configurar los registros DNS (`A`/`CNAME`) para `hisraa.com`, `admin.hisraa.com` y `*.hisraa.com` junto con certificados TLS comodín (`*.hisraa.com`).
+3. **Gestor de Secretos y Claves**: inyectar en el entorno de despliegue una clave criptográfica real de 32 bytes para `SESSION_ENCRYPTION_KEY` y las contraseñas diferenciadas de `hisraa_migrator` y `hisraa_app` desde un gestor de secretos (AWS Secrets Manager, Azure Key Vault o GitHub Secrets).
 4. **Almacenamiento S3-Compatible**: aprovisionar el bucket privado (AWS S3 / Cloudflare R2) para adjuntos de expedientes y boletines PDF firmados.

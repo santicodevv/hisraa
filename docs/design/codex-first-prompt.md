@@ -3,10 +3,10 @@
 Pegar el bloque siguiente en Codex CLI, abierto en la raíz del repositorio. Antes, abrir Codex y confirmar que ve las skills (`/skills`: `impeccable`, `frontend-design`, `emil-design-eng`) y el MCP de Figma (`/mcp`).
 
 ```text
-Vas a implementar en código el diseño de Figma del portal de colegios de KNOROOMS. Trabaja por fases y no avances a la siguiente sin mi aprobación.
+Vas a implementar en código el diseño de Figma del portal de colegios de Hisraa. Trabaja por fases y no avances a la siguiente sin mi aprobación.
 
-1. Lee primero, en este orden: AGENTS.md, apps/web/AGENTS.md, docs/design/figma-implementation.md (fuente de verdad), docs/design/school-portal.md (solo reglas funcionales; su dirección visual la sustituye el Figma) y las skills knorooms-frontend-nextjs, impeccable, frontend-design y emil-design-eng.
-2. Obtén el diseño con el MCP de Figma (archivo 2giF5teP0UvaVwfOuNuSEt, página «Knorooms»). Empieza con get_metadata de la página, y por cada pantalla usa get_design_context y get_screenshot. Lee también las variables del archivo con get_variable_defs.
+1. Lee primero, en este orden: AGENTS.md, apps/web/AGENTS.md, docs/design/figma-implementation.md (fuente de verdad), docs/design/school-portal.md (solo reglas funcionales; su dirección visual la sustituye el Figma) y las skills hisraa-frontend-nextjs, impeccable, frontend-design y emil-design-eng.
+2. Obtén el diseño con el MCP de Figma (archivo 2giF5teP0UvaVwfOuNuSEt, página «Hisraa»). Empieza con get_metadata de la página, y por cada pantalla usa get_design_context y get_screenshot. Lee también las variables del archivo con get_variable_defs.
 3. Antes de escribir código, entrégame un plan corto para la FASE 0 y la FASE 1 del documento:
    - FASE 0: tokens de color, tipografía IBM Plex Sans con next/font, radios y espaciado en Tailwind v4; primitivas de src/components/ui (Button, Input, Select, Badge, Card, Table, Segmented/Tabs, Dialog, SidePanel, EmptyState, Alert, Skeleton, Checkbox, Switch).
    - FASE 1: Login con sus estados (secciones «1 · Login» y «1 · Login · Estados»), el shell del portal con el sidebar agrupado y el Inicio (sección «2 · Inicio»: vacío, con aviso de suscripción y con datos).

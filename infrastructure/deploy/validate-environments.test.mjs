@@ -8,7 +8,7 @@ import { parseEnv, validatePair, validateHostedPair } from './validate-environme
 
 function config(env) {
 
-  const prefix = `knorooms-${env}`;
+  const prefix = `hisraa-${env}`;
 
   const domain = env === 'staging' ? 'staging.school.test' : 'school.test';
 
@@ -108,7 +108,7 @@ test('rechaza todos los campos obligatorios omitidos',()=>{
  for(const key of ['FileStorage__AccessKey','FileStorage__SecretKey','Invitations__ResendApiKey','Invitations__Provider','Invitations__FromAddress']) { const a=config('staging'); delete a[key]; assert.ok(validatePair(a,config('production')).some(x=>x.includes(`falta ${key}`))); }
 });
 test('rechaza API pública parecida y expansiones Compose',()=>{
- const a=config('staging'); a.API_BASE_URL='https://knorooms-staging-api.evil.test'; assert.ok(validatePair(a,config('production')).length);
+ const a=config('staging'); a.API_BASE_URL='https://hisraa-staging-api.evil.test'; assert.ok(validatePair(a,config('production')).length);
  assert.throws(()=>parseEnv('KEY=literal$dollar'),/expansiones/);
 });
 
@@ -119,12 +119,12 @@ test('exige digest de imagen y puertos distintos',()=>{
 
 test('normaliza claves efectivas y rechaza cadenas PostgreSQL ambiguas',()=>{
  const a=config('staging'), b=config('production'); a.SESSION_ENCRYPTION_KEY=` ${b.SESSION_ENCRYPTION_KEY} `; assert.ok(validatePair(a,b).some(x=>x.includes('reutilizar')));
- for(const value of ['Host=a;Host=b;Database=knorooms_staging;Username=knorooms_staging_app;Password=abc;SSL Mode=VerifyFull', 'Host=a;Database=knorooms_staging;Username=knorooms_staging_app;Password="abc;def";SSL Mode=VerifyFull']){const c=config('staging');c.ConnectionStrings__DefaultConnection=value;assert.ok(validatePair(c,b).length);}
+ for(const value of ['Host=a;Host=b;Database=hisraa_staging;Username=hisraa_staging_app;Password=abc;SSL Mode=VerifyFull', 'Host=a;Database=hisraa_staging;Username=hisraa_staging_app;Password="abc;def";SSL Mode=VerifyFull']){const c=config('staging');c.ConnectionStrings__DefaultConnection=value;assert.ok(validatePair(c,b).length);}
 });
 
 // --- Topología alojada: Railway (API) + Vercel (web) ---
 function hosted(env) {
-  const prefix = `knorooms-${env}`;
+  const prefix = `hisraa-${env}`;
   const domain = env === 'staging' ? 'staging.hisraa.test' : 'hisraa.test';
   const db = prefix.replaceAll('-', '_');
   const n = env === 'staging' ? 1 : 50;

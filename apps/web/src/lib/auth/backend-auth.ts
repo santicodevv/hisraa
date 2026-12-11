@@ -61,7 +61,7 @@ export type LoginBackendResult =
   | { ok: false; problem: AuthProblem };
 
 /**
- * Autentica contra el backend propio de KNOROOMS con usuario y contraseña.
+ * Autentica contra el backend propio de Hisraa con usuario y contraseña.
  * Devuelve tokens definitivos o un desafío MFA si la cuenta tiene TOTP activo.
  */
 export async function loginWithPassword(params: {

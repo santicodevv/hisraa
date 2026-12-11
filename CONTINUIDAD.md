@@ -1,4 +1,4 @@
-# KNOROOMS — Guía de continuidad para el propietario y la próxima IA
+# Hisraa — Guía de continuidad para el propietario y la próxima IA
 
 **Estado de Git revisado el 13 de noviembre de 2026.**
 **Proyecto:** las rutas de esta guía son relativas a la raíz del repositorio.
@@ -10,7 +10,7 @@
 
 **Actualización prioritaria 9/12/2026 — Identity Parte 2 (MFA TOTP + Rate Limit IP) y Bloque A (Producción):** se completó MFA/TOTP (RFC 6238, secreto cifrado AES-256-GCM, 8 códigos de recuperación SHA-256, anti-replay, `amr: ["pwd","totp"]` propagado en `RefreshToken`, migración `20261209143844_AddMfaTotpSupport` con RLS aplicada en PostgreSQL local), modal post-login estilo Vercel con QR 100 % local y descarte por sesión (`csrfToken`), menú de cuenta en el sidebar (`AccountMenu`), y rate limiting por IP real (`ForwardedHeaders` en API + Redis distribuido en BFF, corrigiendo la fuga singleton en `redis.ts`). En el Bloque A de producción se añadieron: modos CLI `--migrate-and-seed` y `--bootstrap-platform-admin`, `ProductionConfigurationValidator`, `appsettings.Production.json`, `ResendInvitationEmailSender` singleton, log de errores en `OutboxProcessorHostedService`, `/api/health` (excluido en `proxy.ts`), cabeceras de seguridad HTTP + `output: "standalone"` en `next.config.ts`, `backend/Dockerfile`, `apps/web/Dockerfile`, `infrastructure/docker/postgres/production-roles-template.sql` y actualización de `.env.example`. Sin commits.
 
-**Actualización prioritaria 9/12/2026 — Identity MVP:** por indicación del propietario, se atendió primero recuperación y cambio de contraseña del diagnóstico `docs/product/KNOROOMS_Diagnostico_MVP_y_Primer_Despliegue.pdf`. TOTP queda para la siguiente parte por confirmación expresa. Se añadieron API, BFF y formularios `/forgot-password`, `/reset-password` y `/change-password`; enlaces de un solo uso de 30 minutos, correo mediante Outbox y transportes existentes, revocación de JWT/refresh y sesiones, y protección contra login/renovación con entidades desactualizadas durante un cambio concurrente. Migración: `20261209135538_AddPasswordResetTokens`, con RLS global exclusiva Platform. Ver [contrato](docs/architecture/api-contract.md#recuperación-y-cambio-de-contraseña) y [operación](docs/architecture/security-auth-and-operations.md#recuperación-y-cambio-de-contraseña-9122026). El propietario indicó no hacer commits. Se conservaron los numerosos cambios previos del workspace. La migración se valida en PostgreSQL temporal; no se aplicó a la base habitual ni se comprobó recepción externa de correo. El límite por IP real en el borde sigue pendiente para producción.
+**Actualización prioritaria 9/12/2026 — Identity MVP:** por indicación del propietario, se atendió primero recuperación y cambio de contraseña del diagnóstico `docs/product/Hisraa_Diagnostico_MVP_y_Primer_Despliegue.pdf`. TOTP queda para la siguiente parte por confirmación expresa. Se añadieron API, BFF y formularios `/forgot-password`, `/reset-password` y `/change-password`; enlaces de un solo uso de 30 minutos, correo mediante Outbox y transportes existentes, revocación de JWT/refresh y sesiones, y protección contra login/renovación con entidades desactualizadas durante un cambio concurrente. Migración: `20261209135538_AddPasswordResetTokens`, con RLS global exclusiva Platform. Ver [contrato](docs/architecture/api-contract.md#recuperación-y-cambio-de-contraseña) y [operación](docs/architecture/security-auth-and-operations.md#recuperación-y-cambio-de-contraseña-9122026). El propietario indicó no hacer commits. Se conservaron los numerosos cambios previos del workspace. La migración se valida en PostgreSQL temporal; no se aplicó a la base habitual ni se comprobó recepción externa de correo. El límite por IP real en el borde sigue pendiente para producción.
 
 **Verificación de Identity (9/12/2026):** build backend con 0 errores y 0 advertencias; 78 pruebas unitarias y 77 de integración aprobadas, con una omisión previa en `ReportCards_AttendanceSnapshotExcludesDaysOutsidePeriod`. La suite incluye ocho pruebas HTTP nuevas, aislamiento RLS y transportes de recuperación SMTP local y Resend interceptado. Frontend: 600 pruebas, formato, lint, tipos y build aprobados; vista de recuperación revisada a 1280×900 y 390×844. Revisiones de seguridad y multi-tenancy sin veto pendiente. El formato de los archivos del alcance y `git diff --check` pasan; `dotnet format` global detecta incidencias previas de formato, finales de línea y codificación en otros archivos, que no se modificaron por esta tarea. Las verificaciones backend utilizaron artefactos temporales para preservar la API local que estaba ejecutándose.
 
@@ -26,7 +26,7 @@ Este archivo permite retomar el trabajo sin depender del historial del chat. Es 
 
 ## 1. Lo primero que debes saber
 
-1. KNOROOMS es un SaaS para **colegios y escuelas de República Dominicana**, no para universidades en esta primera versión.
+1. Hisraa es un SaaS para **colegios y escuelas de República Dominicana**, no para universidades en esta primera versión.
 2. El equipo propietario administra colegios, suscripciones, módulos y acompañamiento desde una consola global. Cada colegio conserva sus datos, usuarios y permisos.
 3. Moodle es opcional para cada colegio, pero es parte central del producto pendiente de construir. No debe desaparecer del plan mientras se agregan pantallas académicas.
 4. Las etapas 2 y 3 están integradas en `main`. Revisa el historial y el estado del checkout antes de retomar el trabajo.
@@ -39,7 +39,7 @@ Este archivo permite retomar el trabajo sin depender del historial del chat. Es 
 
 El proyecto nace de la experiencia con dos sistemas universitarios anteriores, EFB y SEBTI, donde se trabajó con Moodle, jerarquías, sincronización, récord de notas y proyección académica. Esos sistemas son referencias de problemas y experiencia, **no la especificación escolar que debe copiarse literalmente**.
 
-Los repositorios históricos de EFB y SEBTI sirven como referencia. Sus bases, credenciales, reglas de aprobación y despliegues son independientes. No asumir que la base Neon de EFB/SEBTI corresponde a KNOROOMS. En KNOROOMS se verificó PostgreSQL local con Docker; no se verificó un destino remoto de producción.
+Los repositorios históricos de EFB y SEBTI sirven como referencia. Sus bases, credenciales, reglas de aprobación y despliegues son independientes. No asumir que la base Neon de EFB/SEBTI corresponde a Hisraa. En Hisraa se verificó PostgreSQL local con Docker; no se verificó un destino remoto de producción.
 
 La decisión posterior fue enfocarse primero en colegios/escuelas. La estructura conceptual es:
 
@@ -95,9 +95,9 @@ El backend tiene **14 módulos**, incluidos `Subscriptions` y `Entitlements`, y 
 Monolito modular: ASP.NET Core/.NET 10 + EF Core/Npgsql + PostgreSQL 17; frontend Next.js 16, React, TypeScript, Tailwind y componentes propios con Tailwind CSS; Redis para sesiones; Mailpit para correo local. Mantener el gestor de paquetes pnpm y el lockfile existente.
 
 ```text
-backend/src/Knorooms.SharedKernel/   Entidades base, Result, permisos, contexto de colegio
-backend/src/Knorooms.Modules/        Módulos y persistencia compartida
-backend/src/Knorooms.Api/            Controllers, seguridad, validación y host
+backend/src/Hisraa.SharedKernel/   Entidades base, Result, permisos, contexto de colegio
+backend/src/Hisraa.Modules/        Módulos y persistencia compartida
+backend/src/Hisraa.Api/            Controllers, seguridad, validación y host
 backend/tests/                      Unitarias, arquitectura e integración PostgreSQL real
 apps/web/src/app/                   Rutas Next y BFF
 apps/web/src/features/              Funcionalidades separadas en schemas/api/hooks/components
@@ -114,19 +114,19 @@ Archivos especialmente importantes:
 
 | Responsabilidad | Ubicación |
 |---|---|
-| Contexto y modos de ejecución | `backend/src/Knorooms.SharedKernel/Tenancy/TenantContext.cs` |
-| Permisos y roles | `backend/src/Knorooms.SharedKernel/Authorization/PermissionCatalog.cs` |
-| Resolución y autorización HTTP | `backend/src/Knorooms.Api/Security/` |
-| DbContext, RLS y migraciones | `backend/src/Knorooms.Modules/Common/Persistence/` |
-| Control comercial al persistir | `backend/src/Knorooms.Modules/Common/Persistence/CommercialWriteGuard.cs` |
-| Configuración y registro de módulos | `backend/src/Knorooms.Modules/ModulesDependencyInjection.cs` |
-| Planes, asignaciones y derechos | `backend/src/Knorooms.Modules/Modules/Subscriptions/` y `Entitlements/` |
-| Invitaciones | `Modules/Identity/Application/AdministratorInvitationService.cs` dentro de Knorooms.Modules |
-| Ficha y coordinación inicial | `Modules/Platform/Application/InstitutionSetupService.cs` dentro de Knorooms.Modules |
+| Contexto y modos de ejecución | `backend/src/Hisraa.SharedKernel/Tenancy/TenantContext.cs` |
+| Permisos y roles | `backend/src/Hisraa.SharedKernel/Authorization/PermissionCatalog.cs` |
+| Resolución y autorización HTTP | `backend/src/Hisraa.Api/Security/` |
+| DbContext, RLS y migraciones | `backend/src/Hisraa.Modules/Common/Persistence/` |
+| Control comercial al persistir | `backend/src/Hisraa.Modules/Common/Persistence/CommercialWriteGuard.cs` |
+| Configuración y registro de módulos | `backend/src/Hisraa.Modules/ModulesDependencyInjection.cs` |
+| Planes, asignaciones y derechos | `backend/src/Hisraa.Modules/Modules/Subscriptions/` y `Entitlements/` |
+| Invitaciones | `Modules/Identity/Application/AdministratorInvitationService.cs` dentro de Hisraa.Modules |
+| Ficha y coordinación inicial | `Modules/Platform/Application/InstitutionSetupService.cs` dentro de Hisraa.Modules |
 | Pantallas comerciales | `apps/web/src/features/subscriptions/` |
 | Ficha y administradores | `apps/web/src/features/platform/` |
 | Shell y navegación | `apps/web/src/components/shell/`, navegación en features/platform y features/school |
-| Procesamiento de correo | `Modules/Platform/Infrastructure/OutboxProcessorHostedService.cs` dentro de Knorooms.Modules |
+| Procesamiento de correo | `Modules/Platform/Infrastructure/OutboxProcessorHostedService.cs` dentro de Hisraa.Modules |
 
 ## 6. Reglas técnicas que no deben romperse
 
@@ -138,7 +138,7 @@ Archivos especialmente importantes:
 - Leer las skills locales pertinentes antes de modificar áreas especializadas. Next.js instalado incluye documentación local; `apps/web/AGENTS.md` pide consultarla antes de asumir APIs de otras versiones.
 - JWT y refresh tokens no llegan al JavaScript del navegador. La sesión está cifrada en Redis, con cookie HttpOnly host-only y CSRF en mutaciones del BFF.
 - No aceptar `TenantId` del cliente para seleccionar el colegio en rutas institucionales. Los IDs objetivo de rutas globales solo sirven dentro de operaciones administrativas autorizadas.
-- Runtime PostgreSQL: `knorooms_app` sin SUPERUSER/BYPASSRLS. Migraciones: rol migrador separado. No cambiar esto para «hacer que funcione».
+- Runtime PostgreSQL: `hisraa_app` sin SUPERUSER/BYPASSRLS. Migraciones: rol migrador separado. No cambiar esto para «hacer que funcione».
 - Nuevas tablas institucionales requieren ENABLE/FORCE RLS, filtros y claves foráneas compuestas cuando referencien entidades de otro registro del mismo colegio.
 - `PlatformCommercial` es un modo acotado a datos comerciales del colegio objetivo, no un acceso a notas/expedientes. El soporte académico necesita concesión vigente.
 - Mantener los efectos externos después del commit con Outbox. No enviar correo ni llamar a Moodle dentro de una transacción larga de base de datos.
@@ -211,7 +211,7 @@ Esta guía no autoriza por sí sola comenzar otra etapa. Al recibir la indicaci�
 
 Primera integración: importación manual y revisable. Fuera de esta entrega: programación automática, sincronización bidireccional y creación/reorganización remota de categorías.
 
-Autoridad propuesta: KNOROOMS gobierna estructura y calificación oficial; Moodle aporta actividades y notas fuente. Confirmar la matriz con el piloto. No mantener una transacción de base abierta durante llamadas de red.
+Autoridad propuesta: Hisraa gobierna estructura y calificación oficial; Moodle aporta actividades y notas fuente. Confirmar la matriz con el piloto. No mantener una transacción de base abierta durante llamadas de red.
 
 ## 9. Hallazgos académicos pendientes y criterio de solución
 
@@ -225,7 +225,7 @@ Estos hallazgos se registraron antes del piloto y no se resolvieron al implement
 | Promedio simple/umbral de respaldo | Validar reglas por nivel/año con el piloto; no inventar normas MINERD. |
 | Asistencia acumulada sin delimitar período de boleta | Filtrar por fechas correctas del período. |
 
-Puntos de entrada: `Modules/Grading/Application/GradingService.cs` y `Modules/ReportCards/Application/ReportCardsService.cs` dentro de Knorooms.Modules.
+Puntos de entrada: `Modules/Grading/Application/GradingService.cs` y `Modules/ReportCards/Application/ReportCardsService.cs` dentro de Hisraa.Modules.
 
 El orden 5 consolida estas áreas. La parte indispensable para una importación íntegra **se adelanta dentro del orden 4**, antes de guardar datos importados. Después, orden 6: recorrido completo del piloto desde alta del colegio hasta publicación revisada de boleta.
 
@@ -256,7 +256,7 @@ docker compose -f infrastructure/docker/docker-compose.yml up -d
 docker compose -f infrastructure/docker/docker-compose.mail.yml up -d
 ```
 
-En una máquina nueva, restaurar dependencias con `dotnet restore backend/Knorooms.slnx` y `pnpm --dir apps/web install --frozen-lockfile`. Conservar archivos de configuración existentes; copiar ejemplos solo cuando falten, nunca sobrescribir `.env.local` ni claves ya configuradas.
+En una máquina nueva, restaurar dependencias con `dotnet restore backend/Hisraa.slnx` y `pnpm --dir apps/web install --frozen-lockfile`. Conservar archivos de configuración existentes; copiar ejemplos solo cuando falten, nunca sobrescribir `.env.local` ni claves ya configuradas.
 
 ### Configuración que se debe conocer
 
@@ -270,7 +270,7 @@ En una máquina nueva, restaurar dependencias con `dotnet restore backend/Knoroo
 | Invitaciones | Invitations__SigningKey, BaseDomain, Scheme y opciones SMTP |
 | Workers/arranque | Database__EnableOutboxWorker, Database__AutoMigrateOnStartup, Database__SeedDevelopmentData |
 
-`backend/src/Knorooms.Api/appsettings.Local.json` está ignorado por Git y se carga en Development. No se reproducen claves ni contraseñas en esta guía. Generar valores propios para un entorno nuevo; conservar los existentes si se desea mantener sesiones e invitaciones válidas.
+`backend/src/Hisraa.Api/appsettings.Local.json` está ignorado por Git y se carga en Development. No se reproducen claves ni contraseñas en esta guía. Generar valores propios para un entorno nuevo; conservar los existentes si se desea mantener sesiones e invitaciones válidas.
 
 Configurar correo local cuando sea necesario:
 
@@ -290,7 +290,7 @@ Migraciones nuevas aplicadas durante este trabajo a la base local:
 Para otra copia/base, usar el rol migrador del entorno y revisar el destino. Ejemplo con variable previamente configurada de forma segura:
 
 ```powershell
-dotnet ef database update --project backend/src/Knorooms.Modules --startup-project backend/src/Knorooms.Api --configuration Release --connection $env:KNOROOMS_MIGRATOR_CONNECTION
+dotnet ef database update --project backend/src/Hisraa.Modules --startup-project backend/src/Hisraa.Api --configuration Release --connection $env:Hisraa_MIGRATOR_CONNECTION
 ```
 
 No ejecutar ese ejemplo con variable vacía ni con conexión de producción por accidente. No usar `EnsureCreated`, no borrar volúmenes y no ejecutar la API con el rol migrador.
@@ -300,7 +300,7 @@ En una terminal para backend, después de aplicar migraciones:
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:Database__AutoMigrateOnStartup = 'false'
-dotnet run --project backend/src/Knorooms.Api -c Release --no-launch-profile --urls http://localhost:5080
+dotnet run --project backend/src/Hisraa.Api -c Release --no-launch-profile --urls http://localhost:5080
 ```
 
 En otra terminal:
@@ -345,8 +345,8 @@ La semilla está en `DatabaseSeedAndInitializer.cs`. No asumir que sus credencia
 Para repetir tras cambios:
 
 ```powershell
-dotnet build backend/Knorooms.slnx -c Release
-dotnet test backend/Knorooms.slnx -c Release
+dotnet build backend/Hisraa.slnx -c Release
+dotnet test backend/Hisraa.slnx -c Release
 pnpm --dir apps/web format:check
 pnpm --dir apps/web lint
 pnpm --dir apps/web typecheck
@@ -384,7 +384,7 @@ Antes de cualquier despliegue, confirmar destino, configuración, credenciales p
 
 ## 15. Texto listo para entregar a otra IA
 
-> Trabaja desde la raíz del repositorio de KNOROOMS. Primero lee CONTINUIDAD.md, AGENTS.md y las reglas de backend/frontend, luego revisa git status incluyendo archivos sin seguimiento. Preserva los cambios locales. Las etapas 1–3 ya están integradas en main. KNOROOMS es un SaaS escolar para República Dominicana, con .NET 10, Next.js BFF, PostgreSQL RLS y Redis. Ya existen ficha de colegio, invitaciones SMTP y planes/suscripciones/derechos. La próxima etapa funcional es Moodle para un piloto (orden 4), no universidades. Conserva consulta histórica al vencer una suscripción, bloquea cambios y mantén permisos separados de contratación. Moodle todavía no está implementado y no debe activarse ficticiamente. Antes de importar notas, resuelve carga académica y validación materia-sección. No copies credenciales de los sistemas anteriores ni alteres producción/Moodle remoto sin autorización. Dime qué tarea vas a abordar y desarrolla únicamente el alcance que te indique, preservando arquitectura, pruebas y documentación.
+> Trabaja desde la raíz del repositorio de Hisraa. Primero lee CONTINUIDAD.md, AGENTS.md y las reglas de backend/frontend, luego revisa git status incluyendo archivos sin seguimiento. Preserva los cambios locales. Las etapas 1–3 ya están integradas en main. Hisraa es un SaaS escolar para República Dominicana, con .NET 10, Next.js BFF, PostgreSQL RLS y Redis. Ya existen ficha de colegio, invitaciones SMTP y planes/suscripciones/derechos. La próxima etapa funcional es Moodle para un piloto (orden 4), no universidades. Conserva consulta histórica al vencer una suscripción, bloquea cambios y mantén permisos separados de contratación. Moodle todavía no está implementado y no debe activarse ficticiamente. Antes de importar notas, resuelve carga académica y validación materia-sección. No copies credenciales de los sistemas anteriores ni alteres producción/Moodle remoto sin autorización. Dime qué tarea vas a abordar y desarrolla únicamente el alcance que te indique, preservando arquitectura, pruebas y documentación.
 
 ## 16. Mantenimiento de esta guía
 
@@ -400,7 +400,7 @@ Flujo vigente en ADR-0006 y docs/architecture/institution-management.md. Se veri
 ADR-0007 sustituye shadcn. Componentes React nativos en components/ui, sin Radix ni CVA; cambios de diseño preservan hooks/API y contratos. Resend MCP quedó registrado y autorizado en la sesión anterior; la clave y el remitente del backend todavía requieren validación. No afirmar que el envío real esté listo.
 
 ## Prioridad vigente: interfaz del HTML adjunto (23/10/2026)
-El propietario entregó KNOROOMS-Administracion-Global (1).html y pidió seguir su interfaz conservando la fuente del sistema. Referencia copiada en docs/design/administration-global-reference.html; explicación en docs/design/administration-global.md. La entrada `/` es ahora Dashboard y el directorio `/institutions`. Se mantienen creación de tres pasos, módulos directos sin planes, Moodle Próximamente e invitación contextual. Dashboard, búsqueda y avisos consumen datos reales. No importar el script/datos demo ni las fuentes del HTML. Componentes pequeños separados de schemas/api/hooks; no reintroducir shadcn. El nuevo endpoint es GET /api/platform/institution-management/dashboard con permiso PlatformInstitutionsRead. Sin migraciones ni cambios RLS para esta ampliación.
+El propietario entregó Hisraa-Administracion-Global (1).html y pidió seguir su interfaz conservando la fuente del sistema. Referencia copiada en docs/design/administration-global-reference.html; explicación en docs/design/administration-global.md. La entrada `/` es ahora Dashboard y el directorio `/institutions`. Se mantienen creación de tres pasos, módulos directos sin planes, Moodle Próximamente e invitación contextual. Dashboard, búsqueda y avisos consumen datos reales. No importar el script/datos demo ni las fuentes del HTML. Componentes pequeños separados de schemas/api/hooks; no reintroducir shadcn. El nuevo endpoint es GET /api/platform/institution-management/dashboard con permiso PlatformInstitutionsRead. Sin migraciones ni cambios RLS para esta ampliación.
 
 
 ## Calificaciones privadas y cierre anual por tutor — 3 de diciembre de 2026
@@ -411,7 +411,7 @@ Autorización del propietario: captura/publicación docente de P1–P4 y revisi�
 - La designación del tutor se realiza desde Grados y secciones. Sus permisos efectivos proceden del vínculo vigente; ser administrador no concede lectura general de notas.
 - Boletas separa avance sin puntajes, revisión de toda la sección cuando se completan sus cuatro períodos, aprobación y publicación manual. Las versiones emitidas permanecen como historial autorizado durante las correcciones.
 - La política nueva exige elegir explícitamente el promedio de cuatro notas consolidadas. El indicador histórico de validación con el piloto no se activa automáticamente ni certifica cumplimiento normativo.
-- Migración local aplicada: `20261203161052_AddPrivateGradingPublicationWorkflow`. No modificarla ni alterar retroactivamente sus políticas: cualquier cambio posterior necesita una migración incremental. Respaldo anterior fuera del repositorio en `%LOCALAPPDATA%/Knorooms/backups/`.
+- Migración local aplicada: `20261203161052_AddPrivateGradingPublicationWorkflow`. No modificarla ni alterar retroactivamente sus políticas: cualquier cambio posterior necesita una migración incremental. Respaldo anterior fuera del repositorio en `%LOCALAPPDATA%/Hisraa/backups/`.
 - Backend y frontend compilados; 66 unitarias, 52 integraciones y 510 pruebas frontend aprobadas. Los dos escenarios finales de PostgreSQL se repitieron tras las últimas guardas. Además aprobó una integración de FINAL legacy v1 hacia v2 aprobada, sin sobrescribir su contenido ni heredar una aprobación inválida. Queda una omisión preexistente sobre asistencia de boletas por período y la revisión visual por navegador no disponible.
 - Se preservaron estudiantes, matrículas, cargas y asistencias locales; no se publicaron calificaciones reales ni se fabricaron notas para demostrar resultados. Para usar el flujo se debe configurar la política institucional y designar el tutor mediante los formularios reales.
 - API y web locales siguen en `localhost:5080` y `localhost:3000`. API reiniciada con `Database:AutoMigrateOnStartup=false`. Se conservaron Asistencia, su bloqueo individual tras guardar y los calendarios personalizados.
@@ -441,7 +441,7 @@ Autorización del propietario: captura/publicación docente de P1–P4 y revisi�
 
 Autorización del propietario: corregir los pendientes del diagnóstico siguiendo su orden y actualizarlo. La decisión expresa sobre parciales es conservar la privacidad anual vigente; no liberar notas ajenas por período anticipadamente.
 
-- Registro actual: [seguimiento de correcciones](docs/product/mvp-correction-progress.md) y [PDF actualizado](docs/product/KNOROOMS_Diagnostico_y_Plan_de_Continuacion_2026-12-10.pdf). El diagnóstico anterior del 9/12 se conserva como antecedente.
+- Registro actual: [seguimiento de correcciones](docs/product/mvp-correction-progress.md) y [PDF actualizado](docs/product/Hisraa_Diagnostico_y_Plan_de_Continuacion_2026-12-10.pdf). El diagnóstico anterior del 9/12 se conserva como antecedente.
 - Reparadas las pruebas BFF dependientes de Redis y la nulabilidad de las integraciones. Lector PDF alineado con snapshots anuales/históricos compatibles, política real sin asumir 70, precisión y paginación completa.
 - CSV y alta individual serializan validación de códigos/cupos/año antes de escribir. Calendario parcial se valida con períodos existentes y bloquea año cerrado. Documentos validan estudiante y pertenencia de matrícula antes de subir o revisar.
 - PDF parcial conserva la puerta anual, exige matrícula incluida y materias completas. La interfaz explica la condición. No se agregan clases como días de asistencia institucional.
@@ -453,7 +453,7 @@ Autorización del propietario: corregir los pendientes del diagnóstico siguiend
 
 - Toast de invitación fallida ahora es descriptivo (p. ej. "correo ya tiene una invitación pendiente") vía `describeInviteFailure` en `use-members-workspace.ts`; el resultado por correo sigue en el panel.
 - Log de `InstitutionStaffInvitationService.DeliverAsync` incluye `Reason` (HTTP/código de Resend, sin enlace ni token).
-- **Pendiente:** en local `FromAddress=onboarding@resend.dev` (modo prueba de Resend) solo entrega al correo dueño de la cuenta Resend; por eso las invitaciones a otros Gmail quedan `Failed`. Verificar el dominio `knorooms.com` en Resend y usar un remitente de ese dominio.
+- **Pendiente:** en local `FromAddress=onboarding@resend.dev` (modo prueba de Resend) solo entrega al correo dueño de la cuenta Resend; por eso las invitaciones a otros Gmail quedan `Failed`. Verificar el dominio `hisraa.com` en Resend y usar un remitente de ese dominio.
 
 ## Preparación de entornos aislados - 10/12/2026
 
@@ -461,6 +461,6 @@ El propietario autorizó preparar staging/producción y actualizar el informe. S
 
 Evidencia final: 164 unitarias backend, 90 integraciones (una omisión histórica de asistencia institucional), 649 pruebas frontend y 20 del comparador aprobadas. Build y controles frontend, formato backend dirigido y smoke de terminación por configuración inválida aprobados. SQL probado en PostgreSQL efímero, sin tocar base local. El fallo inicial de comodín en correo fue corregido y revalidado.
 
-Ver [seguimiento del MVP](docs/product/mvp-correction-progress.md) y [guía de staging/producción](docs/architecture/deployment-environments.md). El PDF vigente es revisión 3 (8 páginas). Los nombres técnicos KNOROOMS se mantienen porque el nombre comercial nuevo no está elegido.
+Ver [seguimiento del MVP](docs/product/mvp-correction-progress.md) y [guía de staging/producción](docs/architecture/deployment-environments.md). El PDF vigente es revisión 3 (8 páginas). Los nombres técnicos Hisraa se mantienen porque el nombre comercial nuevo no está elegido.
 
 No se aprovisionó nube ni se configuraron secretos reales, IAM, DNS/TLS, protección remota de promoción, backups o alertas. Próximo paso: elegir proveedor/dominio y completar ambos entornos con datos ficticios en staging; comparar archivos antes de jobs o despliegues y verificar aislamiento real con credenciales mínimas. No confundir preparación local con entornos desplegados. API local no detenida; reiniciar los procesos pertinentes para cargar futuros cambios cuando corresponda.

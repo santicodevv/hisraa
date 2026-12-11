@@ -1,26 +1,26 @@
 # =============================================================================
-# KNOROOMS Backend (.NET 10 ASP.NET Core Web API) — Multi-stage Production Build
+# Hisraa Backend (.NET 10 ASP.NET Core Web API) — Multi-stage Production Build
 # Uso como API:
-#   docker run -p 8080:8080 --env-file .env.prod knorooms-api
-# Uso como pre-deploy (con ConnectionStrings__DefaultConnection = knorooms_migrator):
-#   docker run --rm --env-file .env.migrator knorooms-api --migrate-and-seed
-#   docker run --rm --env-file .env.bootstrap knorooms-api --bootstrap-platform-admin
+#   Usar infrastructure/deploy/compose.yml: API privada sin puertos publicados.
+# Uso como pre-deploy (rol hisraa_staging_migrator o hisraa_production_migrator):
+#   docker run --rm --env-file .env.migrator hisraa-api --migrate-and-seed
+#   docker run --rm --env-file .env.bootstrap hisraa-api --bootstrap-platform-admin
 # =============================================================================
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 COPY Directory.Build.props ./
-COPY Knorooms.slnx ./
-COPY src/Knorooms.SharedKernel/Knorooms.SharedKernel.csproj src/Knorooms.SharedKernel/
-COPY src/Knorooms.Modules/Knorooms.Modules.csproj src/Knorooms.Modules/
-COPY src/Knorooms.Api/Knorooms.Api.csproj src/Knorooms.Api/
+COPY Hisraa.slnx ./
+COPY src/Hisraa.SharedKernel/Hisraa.SharedKernel.csproj src/Hisraa.SharedKernel/
+COPY src/Hisraa.Modules/Hisraa.Modules.csproj src/Hisraa.Modules/
+COPY src/Hisraa.Api/Hisraa.Api.csproj src/Hisraa.Api/
 
-RUN dotnet restore src/Knorooms.Api/Knorooms.Api.csproj
+RUN dotnet restore src/Hisraa.Api/Hisraa.Api.csproj
 
 COPY src/ src/
 
-RUN dotnet publish src/Knorooms.Api/Knorooms.Api.csproj \
+RUN dotnet publish src/Hisraa.Api/Hisraa.Api.csproj \
     -c Release \
     -o /app/publish \
     --no-restore \
@@ -38,4 +38,4 @@ COPY --from=build /app/publish ./
 USER app
 EXPOSE 8080
 
-ENTRYPOINT ["dotnet", "Knorooms.Api.dll"]
+ENTRYPOINT ["dotnet", "Hisraa.Api.dll"]

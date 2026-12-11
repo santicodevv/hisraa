@@ -1,4 +1,4 @@
-# Secuencia de implementación de KNOROOMS
+# Secuencia de implementación de Hisraa
 Fecha: 2026-10-19. Fuente de prioridad para las próximas entregas.
 La presencia de código no acredita funcionamiento end-to-end ni cumplimiento normativo.
 
@@ -36,7 +36,7 @@ Los detalles de envío de invitaciones se resuelven antes de depender de correo 
 | Promedio simple y umbral de respaldo no representan todas las reglas | Política validada por nivel/año, sin presumir norma | Casos acordados con piloto, incluidas recuperación y ausencia de notas. |
 | Asistencia de boleta consulta toda la matrícula | Delimitar fechas del período | Registros fuera del período no alteran su asistencia. |
 
-Referencias de revisión: GradingService.cs y ReportCardsService.cs bajo backend/src/Knorooms.Modules/Modules/. Estos hallazgos no están corregidos por este documento.
+Referencias de revisión: GradingService.cs y ReportCardsService.cs bajo backend/src/Hisraa.Modules/Modules/. Estos hallazgos no están corregidos por este documento.
 
 ## Entregas posteriores
 Experiencia docente, portal familiar, comunicaciones, exportaciones operativas y cobros escolares se priorizan con el piloto. No sustituyen el trabajo pendiente en administración SaaS y Moodle. Pasarela comercial y sincronización programada se incorporan cuando el flujo manual esté validado.

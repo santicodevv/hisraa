@@ -9,7 +9,7 @@
 --          -v deployment=staging -f infrastructure/deploy/prepare-roles.sql
 --   * Roles creados por la consola/API de Neon reciben membresía en neon_superuser (que
 --     tiene BYPASSRLS). Por eso los roles se crean AQUÍ por SQL y el script revoca
---     cualquier membresía en neon_superuser. No crear knorooms_*_app desde la consola.
+--     cualquier membresía en neon_superuser. No crear hisraa_*_app desde la consola.
 --   * neondb_owner no es superusuario: puede crear roles/bases porque tiene CREATEROLE/CREATEDB.
 --     Puede crear la base y luego transferir su propiedad al migrador (hereda el rol).
 --   * Contraseñas: ALTER ROLE ... LOGIN PASSWORD en psql interactivo (\password), o
@@ -22,9 +22,9 @@ SELECT :'deployment' IN ('staging', 'production') AS valid_environment \gset
   \echo 'Entorno inválido; usar staging o production.'
   \quit 3
 \endif
-SELECT 'knorooms_' || :'deployment' AS db_name,
-       'knorooms_' || :'deployment' || '_app' AS app_role,
-       'knorooms_' || :'deployment' || '_migrator' AS migrator_role \gset
+SELECT 'hisraa_' || :'deployment' AS db_name,
+       'hisraa_' || :'deployment' || '_app' AS app_role,
+       'hisraa_' || :'deployment' || '_migrator' AS migrator_role \gset
 SELECT format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION', role_name)
 FROM (VALUES (:'app_role'), (:'migrator_role')) roles(role_name)
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) \gexec
@@ -43,9 +43,9 @@ SELECT format('CREATE DATABASE %I OWNER %I', :'db_name', :'migrator_role')
 WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'db_name') \gexec
 SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', :'db_name') \gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I, %I', :'db_name', :'app_role', :'migrator_role') \gexec
-SELECT format('REVOKE CONNECT ON DATABASE %I FROM %I', :'db_name', 'knorooms_' || CASE WHEN :'deployment' = 'staging' THEN 'production' ELSE 'staging' END || suffix)
+SELECT format('REVOKE CONNECT ON DATABASE %I FROM %I', :'db_name', 'hisraa_' || CASE WHEN :'deployment' = 'staging' THEN 'production' ELSE 'staging' END || suffix)
 FROM (VALUES ('_app'), ('_migrator')) roles(suffix)
-WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'knorooms_' || CASE WHEN :'deployment' = 'staging' THEN 'production' ELSE 'staging' END || suffix) \gexec
+WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hisraa_' || CASE WHEN :'deployment' = 'staging' THEN 'production' ELSE 'staging' END || suffix) \gexec
 \connect :db_name
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 SELECT format('REVOKE CREATE ON SCHEMA public FROM %I', :'app_role') \gexec

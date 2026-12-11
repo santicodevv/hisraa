@@ -112,7 +112,7 @@ export function PlatformToolbar({
             </span>
             <span className="hidden sm:block">
               <span className="block max-w-36 truncate text-xs font-semibold">{name}</span>
-              <span className="text-muted mt-1 block text-[11px]">KNOROOMS</span>
+              <span className="text-muted mt-1 block text-[11px]">Hisraa</span>
             </span>
             <ChevronDown className="text-muted hidden size-3 sm:block" />
           </button>

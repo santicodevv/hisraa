@@ -22,7 +22,7 @@ export function PlatformDashboard({
     <>
       <PlatformPageHeading
         title="Dashboard"
-        description="Una visión general de las instituciones y la actividad administrativa de KNOROOMS."
+        description="Una visión general de las instituciones y la actividad administrativa de Hisraa."
         action={
           <Button variant="outline" disabled={s.busy} onClick={s.refresh}>
             <RefreshCw className={s.busy ? "animate-spin" : ""} />

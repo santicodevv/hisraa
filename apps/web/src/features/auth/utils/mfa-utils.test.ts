@@ -23,7 +23,7 @@ describe("Utilidades de MFA", () => {
 
   it("genera el contenido de texto plano para descargar códigos de recuperación", () => {
     const content = buildRecoveryCodesText(["AAAA-1111", "BBBB-2222"]);
-    expect(content).toContain("KNOROOMS");
+    expect(content).toContain("Hisraa");
     expect(content).toContain("1. AAAA-1111");
     expect(content).toContain("2. BBBB-2222");
   });
@@ -39,6 +39,6 @@ describe("Utilidades de MFA", () => {
   });
 
   it("construye la clave de descarte por usuario", () => {
-    expect(getMfaPromptDismissKey("user-123")).toBe("knorooms:mfa-prompt-dismissed:user-123");
+    expect(getMfaPromptDismissKey("user-123")).toBe("hisraa:mfa-prompt-dismissed:user-123");
   });
 });

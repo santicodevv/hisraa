@@ -28,7 +28,7 @@ export async function MfaPage() {
           >
             <ShieldCheck className="size-4" />
           </span>
-          <p className="text-sm font-semibold tracking-tight text-neutral-950">KNOROOMS</p>
+          <p className="text-sm font-semibold tracking-tight text-neutral-950">Hisraa</p>
         </div>
 
         {!authenticated || !session ? (

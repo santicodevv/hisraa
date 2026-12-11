@@ -13,7 +13,7 @@ vi.mock("@/lib/auth/backend-auth", () => ({
 }));
 vi.mock("@/lib/auth/session-store", () => ({
   createSession: mocks.session,
-  getSessionCookieName: () => "knorooms_session",
+  getSessionCookieName: () => "hisraa_session",
   buildSessionCookieOptions: () => ({ httpOnly: true, sameSite: "lax", path: "/" }),
 }));
 import { resetMemoryRateLimiterForTests } from "@/lib/auth/rate-limit";

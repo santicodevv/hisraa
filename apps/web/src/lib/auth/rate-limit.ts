@@ -106,7 +106,7 @@ export async function checkIpRateLimit(options: RateLimitOptions): Promise<RateL
       .toLowerCase()
       .replace(/[^a-z0-9.:-]/g, "") || "default";
   const key = deploymentRedisKey(
-    `knorooms:rl:${options.bucket}:${normalizedHost}:${options.clientIp}`,
+    `hisraa:rl:${options.bucket}:${normalizedHost}:${options.clientIp}`,
   );
 
   try {
@@ -142,7 +142,7 @@ export function buildRateLimitProblemResponse(result: RateLimitResult): NextResp
       title: "Demasiados intentos",
       status: 429,
       detail: `Has superado el límite de solicitudes desde esta dirección IP. Espera ${result.retryAfterSeconds} segundos e inténtalo nuevamente.`,
-      type: "https://knorooms.com/problems/rate-limit",
+      type: "https://hisraa.com/problems/rate-limit",
     },
     {
       status: 429,

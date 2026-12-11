@@ -26,7 +26,7 @@ export default async function PublicHomePage() {
               K
             </div>
             <div>
-              <span className="text-base font-bold tracking-tight text-slate-900">KNOROOMS</span>
+              <span className="text-base font-bold tracking-tight text-slate-900">Hisraa</span>
               <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                 República Dominicana
               </span>
@@ -47,9 +47,9 @@ export default async function PublicHomePage() {
             Infraestructura de Gestión Académica e Institucional para Centros Educativos
           </h1>
           <p className="max-w-3xl text-base leading-relaxed text-slate-600">
-            KNOROOMS provee entornos institucionales dedicados por subdominio con aislamiento
-            estricto de sesiones, control de acceso basado en roles y auditoría de soporte temporal
-            mediante Backend-for-Frontend (BFF) con sesiones cifradas en el servidor.
+            Hisraa provee entornos institucionales dedicados por subdominio con aislamiento estricto
+            de sesiones, control de acceso basado en roles y auditoría de soporte temporal mediante
+            Backend-for-Frontend (BFF) con sesiones cifradas en el servidor.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <ButtonLink href={adminUrl}>Acceder a Administración Global</ButtonLink>
@@ -159,7 +159,7 @@ export default async function PublicHomePage() {
       </main>
 
       <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
-        KNOROOMS · Plataforma SaaS Multi-Tenant de Gestión Académica · República Dominicana
+        Hisraa · Plataforma SaaS Multi-Tenant de Gestión Académica · República Dominicana
       </footer>
     </div>
   );

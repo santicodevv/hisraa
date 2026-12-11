@@ -108,7 +108,7 @@ export function SettingsOverview({
               <p>
                 {canEditProfile
                   ? "Actualiza el nombre y la información de contacto de tu colegio."
-                  : "Esta es la información con la que tu colegio está registrado en KNOROOMS."}
+                  : "Esta es la información con la que tu colegio está registrado en Hisraa."}
               </p>
             </div>
 
@@ -256,8 +256,8 @@ export function SettingsOverview({
             <p className={styles.help}>
               <CircleHelp aria-hidden="true" />
               <span>
-                La habilitación de herramientas se gestiona desde KNOROOMS. La integración con
-                Moodle todavía no está disponible.
+                La habilitación de herramientas se gestiona desde Hisraa. La integración con Moodle
+                todavía no está disponible.
               </span>
             </p>
           </>

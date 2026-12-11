@@ -1,10 +1,10 @@
-# Proceso Scrum de KNOROOMS
+# Proceso Scrum de Hisraa
 
-Este documento define cómo trabaja el equipo de KNOROOMS: roles, ceremonias, tablero, estimación y la integración entre Jira y GitHub. Aplica a todo cambio que llegue a `main`.
+Este documento define cómo trabaja el equipo de Hisraa: roles, ceremonias, tablero, estimación y la integración entre Jira y GitHub. Aplica a todo cambio que llegue a `main`.
 
 - **Jira**: <https://welin1924-1793141597420.atlassian.net/jira/software/projects/KNO/boards/1>
 - **Clave del proyecto**: `KNO` (tickets `KNO-<n>`)
-- **Repositorio**: <https://github.com/santicodevv/knorooms.com>
+- **Repositorio**: <https://github.com/santicodevv/hisraa>
 - **Sprint**: 2 semanas, de lunes a viernes de la semana siguiente.
 - **Equipo**: 4-5 personas.
 
@@ -103,7 +103,7 @@ Un ticket está terminado cuando:
 - [ ] Hay pruebas nuevas o actualizadas (unitarias, de arquitectura o integración con PostgreSQL real según corresponda).
 - [ ] No se debilitaron políticas RLS, no se acepta `TenantId` del cliente y no se registran secretos en logs ni auditoría.
 - [ ] La documentación afectada (`docs/`, ADR, `AGENTS.md`) está actualizada en español.
-- [ ] Las migraciones EF Core nuevas se revisaron con la Skill `knorooms-database-migrations`.
+- [ ] Las migraciones EF Core nuevas se revisaron con la Skill `hisraa-database-migrations`.
 - [ ] Se cumplen los criterios de aceptación y el PO lo aceptó en la review.
 
 ## 9. Integración Jira ↔ GitHub
@@ -137,10 +137,10 @@ Nunca pegues tokens en chats, tickets ni commits. Para probar y guardar el token
 ```fish
 read -s -P "Token: " JT
 curl -s -o /dev/null -w '%{http_code}\n' -u "tu-email@ejemplo.com:$JT" https://welin1924-1793141597420.atlassian.net/rest/api/3/myself   # debe imprimir 200
-printf '%s' $JT | gh secret set JIRA_API_TOKEN --repo santicodevv/knorooms.com
-printf '%s' tu-email@ejemplo.com | gh secret set JIRA_USER_EMAIL --repo santicodevv/knorooms.com
+printf '%s' $JT | gh secret set JIRA_API_TOKEN --repo santicodevv/hisraa
+printf '%s' tu-email@ejemplo.com | gh secret set JIRA_USER_EMAIL --repo santicodevv/hisraa
 set -e JT
-gh secret list --repo santicodevv/knorooms.com
+gh secret list --repo santicodevv/hisraa
 ```
 
 ### 9.3 Protección de `main`
@@ -238,7 +238,7 @@ Reglas del día a día:
 | El ticket no pasó a **En revisión** | La clave no coincide con un ticket existente, o el ticket ya estaba en otro estado. | Revisa el log del job *Mover tickets en Jira* en la pestaña **Actions** del PR; ahí aparece `KNO-<n>: "X" -> "Y"` o el motivo. Muévelo a mano si hace falta. |
 | El log dice `Autenticación ... -> HTTP 401` | El token de Jira caducó o fue revocado. | Avisa al administrador para que regenere `JIRA_API_TOKEN` (§9.2). |
 | Cambié el workflow y no se nota | Un *re-run* usa la versión anterior del workflow. | Cierra y reabre el PR. |
-| **Backend** en rojo en el paso *Verify formatting* | Código sin formatear. | `cd backend && dotnet format Knorooms.slnx --exclude src/Knorooms.Modules/Common/Persistence/Migrations` y sube el commit. |
+| **Backend** en rojo en el paso *Verify formatting* | Código sin formatear. | `cd backend && dotnet format Hisraa.slnx --exclude src/Hisraa.Modules/Common/Persistence/Migrations` y sube el commit. |
 | **Frontend** en rojo en *Prettier* o *ESLint* | Formato o reglas de lint. | `cd apps/web && pnpm format && pnpm lint` y sube el commit. |
 | GitHub dice *This branch is out-of-date* | `main` avanzó y el ruleset exige la rama al día. | Botón **Update branch**, o `git pull origin main` en tu rama y `git push`. |
 | Me equivoqué de clave en la rama | La rama no se puede renombrar en un PR abierto sin cerrarlo. | Pon la clave correcta en el título del PR; basta con uno de los dos. |

@@ -80,7 +80,7 @@ Los contratos HTTP detallados se documentan en [api-contract.md](api-contract.md
 
 ## Verificación de esta entrega — 3 de diciembre de 2026
 
-- Migración `20261203161052_AddPrivateGradingPublicationWorkflow` aplicada localmente tras respaldo y revisión de aislamiento. Nuevas tablas con RLS habilitado y forzado; rol `knorooms_app` sin privilegios de superusuario ni `BYPASSRLS`.
+- Migración `20261203161052_AddPrivateGradingPublicationWorkflow` aplicada localmente tras respaldo y revisión de aislamiento. Nuevas tablas con RLS habilitado y forzado; rol `hisraa_app` sin privilegios de superusuario ni `BYPASSRLS`.
 - Se conservaron los conteos de los datos locales: 5 instituciones, 14 usuarios, 81 estudiantes, 81 matrículas, 28 asignaciones docentes y 2 registros de asistencia. No se sembraron políticas, notas ni boletas inventadas.
 - Backend: compilación sin errores ni advertencias; suite completa con 66 pruebas unitarias y 52 pruebas de integración aprobadas, con una omisión preexistente de delimitación de asistencia de boletas por período. Las guardas finales se volvieron a verificar con las 66 unitarias y dos escenarios completos PostgreSQL. Una integración adicional confirmó la conversión de una boleta FINAL anterior sin revisión a una nueva versión aprobada, conservando intactos su contenido y su vínculo histórico; las operaciones y su verificación usaron el rol sin `BYPASSRLS`.
 - Las pruebas de aislamiento incluyen SQL directo, savepoints de EF, privacidad entre docentes y colegios, tutor antes/después de la liberación, documentos históricos y prohibición de agregar puntajes a una publicación ya confirmada.

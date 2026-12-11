@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const script = fileURLToPath(new URL("./check-repository-files.mjs", import.meta.url));
 
 test("bloquea archivos privados forzados al índice y permite su retirada", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "knorooms-git-policy-"));
+  const cwd = mkdtempSync(join(tmpdir(), "hisraa-git-policy-"));
   const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" });
   const check = (...args) => spawnSync(process.execPath, [script, ...args], { cwd, encoding: "utf8" });
   git("init", "-q");

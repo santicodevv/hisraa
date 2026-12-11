@@ -17,12 +17,12 @@ describe("ruta original del portal en el proxy", () => {
       const request = new NextRequest(`http://${slug}.localhost:3000/students?search=Ana`, {
         headers: {
           host: `${slug}.localhost:3000`,
-          "x-knorooms-pathname": "https://otro-dominio.example/",
+          "x-hisraa-pathname": "https://otro-dominio.example/",
         },
       });
       const response = proxy(request);
 
-      expect(response.headers.get("x-middleware-request-x-knorooms-pathname")).toBe("/students");
+      expect(response.headers.get("x-middleware-request-x-hisraa-pathname")).toBe("/students");
       expect(response.headers.get("x-middleware-request-x-tenant-slug")).toBe(slug);
       expect(new URL(response.headers.get("x-middleware-rewrite")!).pathname).toBe(
         "/school/students",

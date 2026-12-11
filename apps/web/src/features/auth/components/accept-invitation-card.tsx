@@ -10,7 +10,7 @@ export function AcceptInvitationCard() {
   const { form, validLink, done, problem, submit } = useAcceptInvitation();
   return (
     <SectionCard
-      title={done ? "Su acceso está listo" : "Bienvenido a KNOROOMS"}
+      title={done ? "Su acceso está listo" : "Bienvenido a Hisraa"}
       description={
         done
           ? "La cuenta tiene acceso de administrador al colegio."

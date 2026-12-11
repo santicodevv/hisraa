@@ -2,7 +2,7 @@
 
 Fuente de verdad visual del portal del colegio en escritorio. Última revisión del diseño: 24/11/2026.
 
-- Archivo: <https://www.figma.com/design/2giF5teP0UvaVwfOuNuSEt/Knorooms> (clave `2giF5teP0UvaVwfOuNuSEt`, una sola página llamada `Knorooms`).
+- Archivo: <https://www.figma.com/design/2giF5teP0UvaVwfOuNuSEt/Hisraa> (clave `2giF5teP0UvaVwfOuNuSEt`, una sola página llamada `Hisraa`).
 - El archivo se lee con el MCP de Figma, que ya está configurado en Codex con el nombre `figma` (OAuth). Si pide autenticación: `codex mcp login figma`. Si faltara: `codex mcp add figma --url https://mcp.figma.com/mcp`.
 - Todo el contenido está en una sola página, de arriba abajo: cada flujo es una sección numerada y cada pantalla un frame con nombre `N.M_Nombre`.
 
@@ -140,7 +140,7 @@ Por solicitud del propietario, Configuración separa las opciones administrables
 
 - La navegación identifica las entradas como «Configuración» y «Reglas de calificación», sin cambiar sus rutas.
 - Configuración usa un espacio de trabajo con navegación de categorías y una sola superficie de contenido visible. En escritorio la navegación está a la izquierda y en móvil aparece arriba. Colegio, acceso personal y herramientas se consultan por separado, sin una pila de paneles. Las reglas y los usuarios conservan sus accesos según los permisos de la cuenta.
-- Se explica que los datos institucionales y la habilitación de funciones se gestionan desde la administración de KNOROOMS. No se muestran controles ficticios de edición.
+- Se explica que los datos institucionales y la habilitación de funciones se gestionan desde la administración de Hisraa. No se muestran controles ficticios de edición.
 - El editor de permisos ya existente conserva su autorización y se presenta únicamente al abrir su categoría avanzada. La ayuda explica que un cambio afecta a todas las personas con ese rol. El servidor no consulta el catálogo de permisos en las otras categorías.
 - Las reglas de calificación distinguen la versión vigente del historial y explican el mínimo aprobatorio y el cálculo compatible. La versión vigente procede del servidor; una configuración histórica incompatible no se presenta como un promedio de cuatro períodos.
 - Crear reglas sigue siendo una acción explícita. Esta reorganización no cambia notas, políticas existentes, usuarios, roles, publicación ni promoción escolar.
