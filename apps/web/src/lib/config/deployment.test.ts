@@ -9,6 +9,7 @@ function valid(deployment = "staging"): Record<string, string> {
     DEPLOYMENT_RESOURCE_PREFIX: `knorooms-${deployment}`,
     APP_BASE_DOMAIN: deployment === "staging" ? "staging.example.com" : "example.com",
     API_BASE_URL: `http://knorooms-${deployment}-api:8080`,
+    INTERNAL_API_KEY: "k".repeat(16) + "m".repeat(16),
     REDIS_URL: `rediss://:test-only-password@knorooms-${deployment}-redis.internal:6379/0`,
     SESSION_COOKIE_SECURE: "true",
     SESSION_ENCRYPTION_KEY: Buffer.from(Array.from({ length: 32 }, (_, i) => i + 1)).toString(
@@ -64,6 +65,63 @@ describe("aislamiento de despliegues web", () => {
     } catch (error) {
       if (value.includes("secret")) expect(String(error)).not.toContain(value);
     }
+  });
+  describe("API pública y clave interna", () => {
+    const publicEnv = (deployment: string) => ({
+      ...valid(deployment),
+      API_BASE_URL:
+        deployment === "staging" ? "https://api.staging.hisraa.com" : "https://api.hisraa.com",
+      DEPLOYMENT_API_HOST: deployment === "staging" ? "api.staging.hisraa.com" : "api.hisraa.com",
+    });
+    it.each(["staging", "production"])("acepta API pública https en %s", (d) => {
+      expect(() => validateDeploymentConfiguration(publicEnv(d))).not.toThrow();
+    });
+    it.each([
+      ["API_BASE_URL", "http://api.hisraa.com"],
+      ["API_BASE_URL", "https://api.hisraa.com/api"],
+      ["API_BASE_URL", "https://user:pw@api.hisraa.com"],
+      ["API_BASE_URL", "https://api.hisraa.com?x=1"],
+      ["API_BASE_URL", "https://api.evil.com"],
+      ["DEPLOYMENT_API_HOST", ""],
+    ])("rechaza producción con %s=%s", (key, value) => {
+      expect(() =>
+        validateDeploymentConfiguration({ ...publicEnv("production"), [key]: value }),
+      ).toThrow();
+    });
+    it("exige etiqueta staging en staging y la prohíbe en producción", () => {
+      expect(() =>
+        validateDeploymentConfiguration({
+          ...publicEnv("staging"),
+          API_BASE_URL: "https://api.hisraa.com",
+          DEPLOYMENT_API_HOST: "api.hisraa.com",
+        }),
+      ).toThrow();
+      expect(() =>
+        validateDeploymentConfiguration({
+          ...publicEnv("production"),
+          API_BASE_URL: "https://api.staging.hisraa.com",
+          DEPLOYMENT_API_HOST: "api.staging.hisraa.com",
+        }),
+      ).toThrow();
+    });
+    it.each([
+      ["", "falta"],
+      ["short-key", "corta"],
+      ["CHANGE_ME" + "x".repeat(30), "marcador CHANGE_ME"],
+      ["REPLACE_WITH_" + "x".repeat(30), "marcador REPLACE_WITH"],
+    ])("rechaza INTERNAL_API_KEY inválida (%s)", (value) => {
+      const env = { ...publicEnv("production"), INTERNAL_API_KEY: value };
+      expect(() => validateDeploymentConfiguration(env)).toThrow(/INTERNAL_API_KEY/);
+    });
+    it("acepta Redis Upstash con DEPLOYMENT_REDIS_HOST", () => {
+      expect(() =>
+        validateDeploymentConfiguration({
+          ...publicEnv("production"),
+          DEPLOYMENT_REDIS_HOST: "gentle-owl-1234.upstash.io",
+          REDIS_URL: "rediss://default:test-only-password@gentle-owl-1234.upstash.io:6379",
+        }),
+      ).not.toThrow();
+    });
   });
   it("separa sesiones, índices y límites por entorno", () => {
     for (const key of ["session:123", "user-sessions:user", "knorooms:rl:login:host:ip"]) {

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getApiBaseUrl, internalApiHeaders } from "@/lib/api/internal-api";
 import { validateOriginMatchesHost } from "@/lib/auth/csrf";
 import {
   buildRateLimitProblemResponse,
@@ -44,11 +45,12 @@ export async function POST(request: NextRequest) {
       { status: 400, headers },
     );
   try {
-    const api = (process.env.API_BASE_URL ?? "http://localhost:5080").replace(/\/$/, "");
+    const api = getApiBaseUrl();
     const response = await fetch(`${api}/api/invitations/accept`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...internalApiHeaders(),
         "X-Forwarded-Host": host,
         ...(clientIp !== "unknown" ? { "X-Forwarded-For": clientIp } : {}),
       },

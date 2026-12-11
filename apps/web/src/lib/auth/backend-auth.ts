@@ -1,4 +1,5 @@
 import "server-only";
+import { getApiBaseUrl, internalApiHeaders } from "@/lib/api/internal-api";
 import { AUTH_API_TIMEOUT_MS } from "@/lib/auth/auth-timeouts";
 
 export interface IssuedTokens {
@@ -23,10 +24,6 @@ export interface AuthProblem {
   title: string;
   status: number;
   detail?: string;
-}
-
-function getApiBaseUrl(): string {
-  return (process.env.API_BASE_URL ?? "http://localhost:5080").trim().replace(/\/$/, "");
 }
 
 function toSessionUser(tokens: IssuedTokens): SessionUser {
@@ -81,6 +78,7 @@ export async function loginWithPassword(params: {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json, application/problem+json",
+        ...internalApiHeaders(),
         "X-Forwarded-Host": params.forwardedHost,
         "X-Forwarded-Proto": params.forwardedProto,
         ...(params.clientIp && params.clientIp !== "unknown"
@@ -136,6 +134,7 @@ export async function verifyMfaLoginChallenge(params: {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json, application/problem+json",
+        ...internalApiHeaders(),
         "X-Forwarded-Host": params.forwardedHost,
         "X-Forwarded-Proto": params.forwardedProto,
         ...(params.clientIp && params.clientIp !== "unknown"
@@ -175,6 +174,7 @@ export async function refreshBackendTokens(refreshToken: string): Promise<Issued
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json, application/problem+json",
+        ...internalApiHeaders(),
       },
       body: JSON.stringify({ refreshToken }),
       cache: "no-store",
@@ -201,6 +201,7 @@ export async function revokeBackendRefreshToken(refreshToken: string): Promise<v
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json, application/problem+json",
+        ...internalApiHeaders(),
       },
       body: JSON.stringify({ refreshToken }),
       cache: "no-store",

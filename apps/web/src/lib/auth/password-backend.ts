@@ -1,4 +1,5 @@
 import "server-only";
+import { getApiBaseUrl, internalApiHeaders } from "@/lib/api/internal-api";
 import { AUTH_API_TIMEOUT_MS } from "@/lib/auth/auth-timeouts";
 import type { PasswordAction } from "@/features/auth/schemas/password-schemas";
 import type { ProblemDetails } from "@/lib/api/types";
@@ -12,23 +13,21 @@ export async function submitBackendPassword(
   clientIp?: string,
 ): Promise<{ ok: true } | { ok: false; problem: ProblemDetails }> {
   try {
-    const response = await fetch(
-      `${(process.env.API_BASE_URL ?? "http://localhost:5080").trim().replace(/\/$/, "")}/api/auth/password/${action}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json, application/problem+json",
-          "X-Forwarded-Host": host,
-          "X-Forwarded-Proto": proto,
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-          ...(clientIp && clientIp !== "unknown" ? { "X-Forwarded-For": clientIp } : {}),
-        },
-        body: JSON.stringify(body),
-        cache: "no-store",
-        signal: AbortSignal.timeout(AUTH_API_TIMEOUT_MS),
+    const response = await fetch(`${getApiBaseUrl()}/api/auth/password/${action}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, application/problem+json",
+        ...internalApiHeaders(),
+        "X-Forwarded-Host": host,
+        "X-Forwarded-Proto": proto,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...(clientIp && clientIp !== "unknown" ? { "X-Forwarded-For": clientIp } : {}),
       },
-    );
+      body: JSON.stringify(body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(AUTH_API_TIMEOUT_MS),
+    });
     if (response.ok) return { ok: true };
     let problem: ProblemDetails = {
       title: "No se pudo actualizar la contraseña",

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 
 import assert from 'node:assert/strict';
 
-import { parseEnv, validatePair } from './validate-environments.mjs';
+import { parseEnv, validatePair, validateHostedPair } from './validate-environments.mjs';
 
 
 
@@ -120,4 +120,84 @@ test('exige digest de imagen y puertos distintos',()=>{
 test('normaliza claves efectivas y rechaza cadenas PostgreSQL ambiguas',()=>{
  const a=config('staging'), b=config('production'); a.SESSION_ENCRYPTION_KEY=` ${b.SESSION_ENCRYPTION_KEY} `; assert.ok(validatePair(a,b).some(x=>x.includes('reutilizar')));
  for(const value of ['Host=a;Host=b;Database=knorooms_staging;Username=knorooms_staging_app;Password=abc;SSL Mode=VerifyFull', 'Host=a;Database=knorooms_staging;Username=knorooms_staging_app;Password="abc;def";SSL Mode=VerifyFull']){const c=config('staging');c.ConnectionStrings__DefaultConnection=value;assert.ok(validatePair(c,b).length);}
+});
+
+// --- Topología alojada: Railway (API) + Vercel (web) ---
+function hosted(env) {
+  const prefix = `knorooms-${env}`;
+  const domain = env === 'staging' ? 'staging.hisraa.test' : 'hisraa.test';
+  const db = prefix.replaceAll('-', '_');
+  const n = env === 'staging' ? 1 : 50;
+  const key = value => Buffer.from(Array.from({length:32},(_,i)=>i+value)).toString('base64');
+  const host = `ep-${env}-123.us-east-2.aws.neon.tech`;
+  const internal = `${env}-internal-api-key-with-at-least-32-chars`;
+  const api = {
+    DEPLOYMENT_ENVIRONMENT: env, DEPLOYMENT_RESOURCE_PREFIX: prefix, Deployment__Environment: env, Deployment__ResourcePrefix: prefix,
+    Deployment__BaseDomain: domain, Deployment__InternalApiKey: internal, Tenancy__BaseDomain: domain, Invitations__BaseDomain: domain,
+    ASPNETCORE_ENVIRONMENT: env === 'staging' ? 'Staging' : 'Production',
+    ConnectionStrings__DefaultConnection: `Host=${host};Database=${db};Username=${db}_app;Password=app-${env};SSL Mode=VerifyFull`,
+    MIGRATOR_CONNECTION_STRING: `Host=${host};Database=${db};Username=${db}_migrator;Password=mig-${env};SSL Mode=VerifyFull`,
+    Authentication__Tokens__Issuer: `https://${domain}`, Authentication__Tokens__Audience: `${prefix}-api`, Authentication__Tokens__SigningKey: key(n+1),
+    Authentication__Tokens__EnforceMfaForPrivilegedRoles: 'true', Database__AutoMigrateOnStartup: 'false', Database__SeedDevelopmentData: 'false',
+    FileStorage__ServiceUrl: 'https://acct.r2.cloudflarestorage.test', FileStorage__BucketName: `${prefix}-private-files`,
+    FileStorage__AccessKey: `${env}-access`, FileStorage__SecretKey: `${env}-secret`,
+    Invitations__Provider: 'Resend', Invitations__FromAddress: `no-reply@${domain}`, Invitations__ResendApiKey: `${env}-email`,
+    Invitations__SigningKey: `${env}-invitation-secret-at-least-thirty-two-chars`, Invitations__Scheme: 'https',
+    Invitations__RestrictRecipients: 'true', Invitations__AllowedRecipients__0: 'qa@hisraa.test'
+  };
+  const web = {
+    DEPLOYMENT_ENVIRONMENT: env, DEPLOYMENT_RESOURCE_PREFIX: prefix, APP_BASE_DOMAIN: domain,
+    API_BASE_URL: `https://api.${domain}`, DEPLOYMENT_API_HOST: `api.${domain}`, INTERNAL_API_KEY: internal,
+    REDIS_URL: `rediss://default:redis-${env}@${env}-x.upstash.test:6379`, DEPLOYMENT_REDIS_HOST: `${env}-x.upstash.test`,
+    SESSION_ENCRYPTION_KEY: key(n), SESSION_COOKIE_SECURE: 'true'
+  };
+  return { api, web };
+}
+const runHosted = (s, p) => validateHostedPair(s.api, s.web, p.api, p.web);
+
+test('alojado: acepta Railway + Vercel aislados', () => assert.deepEqual(runHosted(hosted('staging'), hosted('production')), []));
+
+test('alojado: rechaza endpoint -pooler de Neon', () => {
+  const s = hosted('staging');
+  for (const key of ['ConnectionStrings__DefaultConnection', 'MIGRATOR_CONNECTION_STRING']) s.api[key] = s.api[key].replace('ep-staging-123.', 'ep-staging-123-pooler.');
+  assert.ok(runHosted(s, hosted('production')).some(x => x.includes('pooler')));
+});
+
+test('alojado: exige clave interna presente, larga, igual entre API y web y distinta entre entornos', () => {
+  let s = hosted('staging'); delete s.web.INTERNAL_API_KEY; assert.ok(runHosted(s, hosted('production')).some(x => x.includes('INTERNAL_API_KEY')));
+  s = hosted('staging'); s.api.Deployment__InternalApiKey = s.web.INTERNAL_API_KEY = 'short'; assert.ok(runHosted(s, hosted('production')).some(x => x.includes('insuficiente')));
+  s = hosted('staging'); s.web.INTERNAL_API_KEY = 'other-internal-api-key-with-at-least-32-chars'; assert.ok(runHosted(s, hosted('production')).some(x => x.includes('coincidir')));
+  s = hosted('staging'); const p = hosted('production'); s.api.Deployment__InternalApiKey = s.web.INTERNAL_API_KEY = p.api.Deployment__InternalApiKey;
+  assert.ok(runHosted(s, p).some(x => x.includes('reutilizar')));
+});
+
+test('alojado: API_BASE_URL debe coincidir con DEPLOYMENT_API_HOST y usar HTTPS', () => {
+  for (const url of ['https://api.evil.test', 'http://api.staging.hisraa.test', 'https://api.staging.hisraa.test/v1']) {
+    const s = hosted('staging'); s.web.API_BASE_URL = url; assert.ok(runHosted(s, hosted('production')).length, url);
+  }
+});
+
+test('alojado: rechaza host, base, bucket, Redis o secretos compartidos', () => {
+  const cases = [
+    (s, p) => { for (const k of ['ConnectionStrings__DefaultConnection','MIGRATOR_CONNECTION_STRING']) s.api[k] = s.api[k].replace('ep-staging-123', 'ep-production-123'); },
+    (s, p) => { s.api.FileStorage__BucketName = p.api.FileStorage__BucketName; },
+    (s, p) => { s.web.REDIS_URL = p.web.REDIS_URL; s.web.DEPLOYMENT_REDIS_HOST = p.web.DEPLOYMENT_REDIS_HOST; },
+    (s, p) => { s.web.SESSION_ENCRYPTION_KEY = p.web.SESSION_ENCRYPTION_KEY; },
+    (s, p) => { s.api.FileStorage__SecretKey = p.api.Invitations__ResendApiKey; },
+    (s, p) => { s.api.ConnectionStrings__DefaultConnection = s.api.ConnectionStrings__DefaultConnection.replace('app-staging', 'app-production'); }
+  ];
+  for (const mutate of cases) { const s = hosted('staging'), p = hosted('production'); mutate(s, p); assert.ok(runHosted(s, p).length); }
+});
+
+test('alojado: rechaza migrador ausente o con rol incorrecto y plantillas sin completar', () => {
+  let s = hosted('staging'); s.api.MIGRATOR_CONNECTION_STRING = s.api.ConnectionStrings__DefaultConnection; assert.ok(runHosted(s, hosted('production')).some(x => x.includes('migrador')));
+  s = hosted('staging'); s.web.SESSION_ENCRYPTION_KEY = 'CHANGE_ME'; assert.ok(runHosted(s, hosted('production')).some(x => x.includes('completar')));
+});
+
+test('alojado: las plantillas del repositorio se parsean y solo fallan por placeholders', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = name => parseEnv(readFileSync(new URL(name, import.meta.url), 'utf8'));
+  const errors = validateHostedPair(read('./staging.api.env.example'), read('./staging.web.env.example'), read('./production.api.env.example'), read('./production.web.env.example'));
+  assert.ok(errors.length);
+  assert.ok(errors.every(x => /completar|clave inválida|TLS|base o rol|migrador|Redis|reutilizar|insuficiente|INTERNAL|pooler|restricción/.test(x)), errors.join('\n'));
 });

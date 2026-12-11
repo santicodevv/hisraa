@@ -1,5 +1,6 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
+import { getApiBaseUrl, internalApiHeaders } from "@/lib/api/internal-api";
 import { AUTH_API_TIMEOUT_MS } from "@/lib/auth/auth-timeouts";
 import { toSessionUser, type IssuedTokens } from "@/lib/auth/backend-auth";
 import { verifyCsrfProtection } from "@/lib/auth/csrf";
@@ -20,10 +21,6 @@ import {
 
 export type AuthenticatedMfaAction =
   "status" | "setup" | "enable" | "disable" | "recovery-codes/regenerate";
-
-function getApiBaseUrl(): string {
-  return (process.env.API_BASE_URL ?? "http://localhost:5080").trim().replace(/\/$/, "");
-}
 
 function problemResponse(status: number, title: string, detail?: string): NextResponse {
   return NextResponse.json(
@@ -88,6 +85,7 @@ export async function handleAuthenticatedMfaRequest(
       method: action === "status" ? "GET" : "POST",
       headers: {
         Accept: "application/json, application/problem+json",
+        ...internalApiHeaders(),
         ...(body ? { "Content-Type": "application/json" } : {}),
         Authorization: `Bearer ${session.tokens.accessToken}`,
         "X-Forwarded-Host": host,

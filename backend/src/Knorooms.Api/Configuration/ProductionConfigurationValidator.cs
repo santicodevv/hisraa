@@ -1,3 +1,4 @@
+using Knorooms.Api.Security;
 using Knorooms.Modules.Modules.Files.Contracts;
 using Knorooms.Modules.Modules.Identity.Contracts;
 
@@ -25,6 +26,34 @@ public static class ProductionConfigurationValidator
             connectionString.Contains("CHANGE_ME_LOCAL_DEV_ONLY", StringComparison.OrdinalIgnoreCase))
         {
             errors.Add("ConnectionStrings:DefaultConnection debe configurarse con las credenciales reales de knorooms_app.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(connectionString))
+        {
+            try
+            {
+                var host = new Npgsql.NpgsqlConnectionStringBuilder(connectionString).Host ?? string.Empty;
+                if (host.Contains("-pooler", StringComparison.OrdinalIgnoreCase))
+                {
+                    errors.Add("ConnectionStrings:DefaultConnection apunta a un pooler (host con '-pooler'): use el endpoint directo de Neon; el contexto de tenant requiere session pinning.");
+                }
+            }
+            catch (ArgumentException)
+            {
+                // La validez de la cadena se reporta en DeploymentIsolationValidator.
+            }
+        }
+
+        // Los jobs de release (--migrate-and-seed, --bootstrap-platform-admin) no sirven tráfico HTTP.
+        if (!releaseJob)
+        {
+            var internalKey = configuration[InternalApiKeyMiddleware.ConfigurationKey];
+            if (string.IsNullOrWhiteSpace(internalKey) || internalKey.Trim().Length < 32 ||
+                internalKey.Contains("CHANGE_ME", StringComparison.OrdinalIgnoreCase) ||
+                internalKey.Contains("REPLACE_WITH", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add("Deployment:InternalApiKey debe configurarse con al menos 32 caracteres y no ser un valor de ejemplo.");
+            }
         }
 
         var tokenOptions = configuration.GetSection(TokenSigningOptions.SectionName).Get<TokenSigningOptions>()

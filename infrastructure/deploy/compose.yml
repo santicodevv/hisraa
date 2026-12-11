@@ -15,6 +15,7 @@ services:
       Authentication__Tokens__Audience: ${Authentication__Tokens__Audience:?Definir Authentication__Tokens__Audience}
       Authentication__Tokens__SigningKey: ${Authentication__Tokens__SigningKey:?Definir Authentication__Tokens__SigningKey}
       Authentication__Tokens__EnforceMfaForPrivilegedRoles: ${Authentication__Tokens__EnforceMfaForPrivilegedRoles:?Definir Authentication__Tokens__EnforceMfaForPrivilegedRoles}
+      Deployment__InternalApiKey: ${INTERNAL_API_KEY:?Definir clave interna}
       Database__AutoMigrateOnStartup: ${Database__AutoMigrateOnStartup:?Definir Database__AutoMigrateOnStartup}
       Database__SeedDevelopmentData: ${Database__SeedDevelopmentData:?Definir Database__SeedDevelopmentData}
       Database__EnableOutboxWorker: ${Database__EnableOutboxWorker:?Definir Database__EnableOutboxWorker}
@@ -51,6 +52,7 @@ services:
       API_BASE_URL: ${API_BASE_URL:?Definir API privada}
       REDIS_URL: ${REDIS_URL:?Definir Redis TLS}
       SESSION_ENCRYPTION_KEY: ${SESSION_ENCRYPTION_KEY:?Definir clave de sesiones}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Definir clave interna}
       SESSION_COOKIE_SECURE: "true"
     ports:
       - "127.0.0.1:${WEB_BIND_PORT:?Definir puerto}:3000"
