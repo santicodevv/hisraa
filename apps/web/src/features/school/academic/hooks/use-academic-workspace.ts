@@ -1,5 +1,6 @@
 "use client";
 import { useSchoolFeedback } from "../../hooks/use-school-feedback";
+import { useAcademicDeletion } from "./use-academic-deletion";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -176,6 +177,13 @@ export function useAcademicWorkspace({
       setOverviewAvailable(false);
     }
   }, [canReadAcademic, router]);
+  const deletion = useAcademicDeletion({
+    csrfToken,
+    onDeleted: async (message) => {
+      setFeedback({ tone: "success", title: message });
+      await refresh();
+    },
+  });
   const handleRefresh = () =>
     startTransition(async () => {
       await refresh();
@@ -467,6 +475,7 @@ export function useAcademicWorkspace({
     handleToggleYearStatus,
     confirmation,
     confirmYearStatus,
+    deletion,
     closeConfirmation: () => {
       if (!isPending) setConfirmation(null);
     },

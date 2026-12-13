@@ -72,6 +72,7 @@ it("usa el cierre del año propio de la sección para bloquear el lápiz", () =>
     gradeFilterId: "all",
     activeAcademicYear: null,
     isPending: false,
+    deletion: { isDeleting: false, request: () => undefined },
   } as unknown as AcademicState;
   const result = renderToStaticMarkup(
     createElement(AcademicGradesDirectory, {

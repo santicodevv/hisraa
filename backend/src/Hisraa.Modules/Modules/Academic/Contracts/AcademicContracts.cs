@@ -116,6 +116,10 @@ public sealed record AssignTeacherCommand(
 
 public interface IAcademicStructureService
 {
+    Task<Result<Guid>> DeleteAcademicYearAsync(Guid actorUserId, Guid academicYearId, CancellationToken cancellationToken = default);
+    Task<Result<Guid>> DeleteGradeLevelAsync(Guid actorUserId, Guid gradeLevelId, CancellationToken cancellationToken = default);
+    Task<Result<Guid>> DeleteSectionAsync(Guid actorUserId, Guid sectionId, CancellationToken cancellationToken = default);
+
     Task<Result<SectionTutorDto?>> GetSectionTutorAsync(Guid sectionId, CancellationToken cancellationToken = default);
     Task<Result<SectionTutorDto>> AssignSectionTutorAsync(Guid actorUserId, Guid sectionId, Guid teacherMembershipId, CancellationToken cancellationToken = default);
 
