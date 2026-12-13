@@ -19,6 +19,8 @@ public sealed class InvitationOptions
     public bool RestrictRecipients { get; set; }
     public string[] AllowedRecipients { get; set; } = [];
     public string FromAddress { get; set; } = string.Empty;
+    /// <summary>Absolute URL of the PNG logo shown in emails. Empty uses {Scheme}://{BaseDomain}/brand/hisraa-email-logo.png.</summary>
+    public string EmailLogoUrl { get; set; } = string.Empty;
 }
 public sealed record AdministratorInvitationDto(Guid Id, string Email, string Status, string DeliveryStatus,
     DateTimeOffset ExpiresAt, DateTimeOffset? AcceptedAt);

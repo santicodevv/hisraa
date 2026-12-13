@@ -44,12 +44,44 @@ public sealed class InvitationSmtpTests
         var mail = await received;
         Assert.Contains("RCPT TO:<director@example.test>", mail, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Subject:", mail);
-        var body = mail[(mail.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4)..].Trim();
-        body = body.TrimEnd('.').Trim();
-        if (mail.Contains("Content-Transfer-Encoding: base64", StringComparison.OrdinalIgnoreCase))
-            body = Encoding.UTF8.GetString(Convert.FromBase64String(body));
+        var body = DecodeParts(mail);
+        Assert.Contains("multipart/alternative", mail, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("text/html", mail, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("hisraa-email-logo.png", body);
         Assert.Contains(route, body);
         Assert.Contains(passwordReset ? "30 minutos" : "48 horas", body);
+    }
+
+    // Decodes every MIME part (base64 or quoted-printable) so plain text and HTML can be asserted.
+    private static string DecodeParts(string mail)
+    {
+        var decoded = new StringBuilder();
+        foreach (var part in mail.Split("\r\n--"))
+        {
+            var split = part.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            if (split < 0) continue;
+            var headers = part[..split];
+            var content = part[(split + 4)..].Trim().TrimEnd('.').Trim();
+            if (headers.Contains("base64", StringComparison.OrdinalIgnoreCase))
+            {
+                try { decoded.AppendLine(Encoding.UTF8.GetString(Convert.FromBase64String(string.Concat(content.Split("\r\n"))))); }
+                catch (FormatException) { decoded.AppendLine(content); }
+            }
+            else if (headers.Contains("quoted-printable", StringComparison.OrdinalIgnoreCase))
+            {
+                var joined = content.Replace("=\r\n", string.Empty);
+                var bytes = new List<byte>();
+                for (var i = 0; i < joined.Length; i++)
+                {
+                    if (joined[i] == '=' && i + 2 < joined.Length && Uri.IsHexDigit(joined[i + 1]) && Uri.IsHexDigit(joined[i + 2]))
+                    { bytes.Add(Convert.ToByte(joined.Substring(i + 1, 2), 16)); i += 2; }
+                    else bytes.AddRange(Encoding.UTF8.GetBytes(joined[i].ToString()));
+                }
+                decoded.AppendLine(Encoding.UTF8.GetString(bytes.ToArray()));
+            }
+            else decoded.AppendLine(content);
+        }
+        return decoded.ToString();
     }
 
     private static async Task<string> ReceiveAsync(TcpListener listener, CancellationToken cancellationToken)

@@ -27,6 +27,10 @@ public sealed class ResendInvitationTests
         using var json = JsonDocument.Parse(handler.Body!); Assert.Equal("director@example.test", json.RootElement.GetProperty("to")[0].GetString());
         Assert.Contains(route, json.RootElement.GetProperty("text").GetString());
         Assert.Contains(passwordReset ? "30 minutos" : "48 horas", json.RootElement.GetProperty("text").GetString());
+        var html = json.RootElement.GetProperty("html").GetString();
+        Assert.Contains(route, html);
+        Assert.Contains("hisraa-email-logo.png", html);
+        Assert.Contains(passwordReset ? "Crear nueva contrase" : "Activar mi acceso", html);
         handler.Fail = true; var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SendAsync("https://school.example.test/#different")); Assert.Contains("HTTP 400", error.Message); Assert.Contains("validation_error", error.Message); Assert.DoesNotContain("test-key", error.Message); Assert.DoesNotContain("different", error.Message);
     }
     [Fact]
