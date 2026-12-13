@@ -271,6 +271,19 @@ export interface TeacherAssignmentDto {
   createdAtUtc: string;
 }
 
+export interface TeacherAssignmentGroupDto {
+  teacherMembershipId: string;
+  teacherDisplayName: string;
+  assignments: TeacherAssignmentDto[];
+}
+
+export interface TeacherAssignmentGroupPageDto {
+  items: TeacherAssignmentGroupDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface AcademicStructureOverviewDto {
   academicYears: AcademicYearDto[];
   gradeLevels: GradeLevelDto[];

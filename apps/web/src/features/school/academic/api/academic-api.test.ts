@@ -8,6 +8,7 @@ import {
   createSchoolSection,
   createSubject,
   fetchAcademicOverview,
+  fetchTeacherAssignmentGroups,
   reopenAcademicYear,
 } from "./academic-api";
 
@@ -121,6 +122,32 @@ describe("contratos BFF de organización académica", () => {
       expect(url.search).toBe("");
     },
   );
+
+  it("requests one page of teachers with filters and no tenant id", async () => {
+    const page = { items: [], total: 0, page: 2, pageSize: 5 };
+    const fetcher = vi.fn().mockResolvedValue(Response.json(page));
+    vi.stubGlobal("fetch", fetcher);
+    expect(
+      await fetchTeacherAssignmentGroups({
+        academicYearId: yearId,
+        search: "  quím  ",
+        page: 2,
+        pageSize: 5,
+      }),
+    ).toMatchObject({ ok: true, data: page });
+    const url = new URL(fetcher.mock.calls[0][0] as string, "https://colegio-a.example.invalid");
+    expect(url.pathname).toBe("/api/bff/tenant/academic/teacher-assignments/by-teacher");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      page: "2",
+      pageSize: "5",
+      academicYearId: yearId,
+      search: "quím",
+    });
+
+    await fetchTeacherAssignmentGroups({ search: " ", page: 1, pageSize: 5 });
+    const plain = new URL(fetcher.mock.calls[1][0] as string, "https://colegio-a.example.invalid");
+    expect(Object.fromEntries(plain.searchParams)).toEqual({ page: "1", pageSize: "5" });
+  });
 
   it("distingue la estructura vacía de un error de lectura", async () => {
     const empty = {

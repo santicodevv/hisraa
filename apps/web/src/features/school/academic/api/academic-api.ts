@@ -14,6 +14,7 @@ import type {
   SchoolSectionDto,
   SubjectDto,
   TeacherAssignmentDto,
+  TeacherAssignmentGroupPageDto,
   UpdateGradeLevelRequest,
   UpdateSchoolSectionRequest,
   UpdateSubjectRequest,
@@ -136,6 +137,30 @@ export async function assignTeacher(
     body: payload,
     csrfToken,
   });
+}
+
+export type TeacherAssignmentGroupQuery = {
+  academicYearId?: string;
+  search?: string;
+  page: number;
+  pageSize: number;
+};
+
+export async function fetchTeacherAssignmentGroups(
+  query: TeacherAssignmentGroupQuery,
+  signal?: AbortSignal,
+): Promise<ApiResult<TeacherAssignmentGroupPageDto>> {
+  const params = new URLSearchParams({
+    page: String(query.page),
+    pageSize: String(query.pageSize),
+  });
+  if (query.academicYearId) params.set("academicYearId", query.academicYearId);
+  const search = query.search?.trim();
+  if (search) params.set("search", search);
+  return bffFetch<TeacherAssignmentGroupPageDto>(
+    `tenant/academic/teacher-assignments/by-teacher?${params}`,
+    { signal },
+  );
 }
 
 export const getSectionTutor = (sectionId: string) =>

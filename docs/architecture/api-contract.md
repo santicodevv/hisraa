@@ -142,6 +142,7 @@ La gestión de roles personalizados (`POST/PUT/DELETE /api/tenant/roles`) exige 
 | `GET /api/tenant/academic/subjects` | `institution.academic.subjects.read` | — | `SubjectDto[]` |
 | `POST /api/tenant/academic/subjects` | `institution.academic.manage` | `{ "code", "name" }` | 201 `SubjectDto` |
 | `GET /api/tenant/academic/teacher-assignments` | `institution.academic.assignments.read` | — | `TeacherAssignmentDto[]` |
+| `GET /api/tenant/academic/teacher-assignments/by-teacher?academicYearId&search&page=1&pageSize=5` | `institution.academic.assignments.read` | — | `TeacherAssignmentGroupPageDto` `{ items: [{ teacherMembershipId, teacherDisplayName, assignments: TeacherAssignmentDto[] }], total, page, pageSize }` · 400 `TeacherAssignment.InvalidPage` |
 | `POST /api/tenant/academic/teacher-assignments` | `institution.academic.manage` | `{ "sectionId", "subjectId", "teacherMembershipId" }` | 201 `TeacherAssignmentDto` |
 | `DELETE /api/tenant/academic/years/{id}` | `institution.academic.manage` | — | 204 · 409 `AcademicYear.HasDependencies` |
 | `DELETE /api/tenant/academic/grade-levels/{id}` | `institution.academic.manage` | — | 204 · 409 `GradeLevel.HasSections` |
