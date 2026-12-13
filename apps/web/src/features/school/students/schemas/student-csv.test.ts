@@ -6,6 +6,9 @@ describe("student-csv", () => {
     const template = buildStudentCsvTemplate();
     expect(template.startsWith("\uFEFF")).toBe(true);
     expect(template).toContain(STUDENT_CSV_TEMPLATE);
+    expect(template.split("\r\n")[0].replace(/^\uFEFF/, "")).toBe(
+      "Código,Nombres,Apellidos,Fecha de nacimiento (AAAA-MM-DD),Sexo,Nacionalidad,ID SIGERD,Provincia,Municipio,Sector,Dirección",
+    );
 
     const parsed = parseStudentCsvText(template);
     expect(parsed.error).toBeNull();
@@ -16,7 +19,7 @@ describe("student-csv", () => {
       firstName: "María",
       lastName: "Pérez Gómez",
       birthDate: "2014-05-18",
-      sex: "Female",
+      sex: "Femenino",
       nationality: "Dominicana",
       sigerdExternalId: "SIG-000123",
       province: "Santo Domingo",
@@ -71,10 +74,28 @@ describe("student-csv", () => {
     });
   });
 
+  it("reads Spanish headers regardless of accents, case and hints", () => {
+    const csv = [
+      "codigo;NOMBRES;apellidos;Fecha de Nacimiento;sexo;DIRECCION",
+      "EST-04;Luis;Rosario;2012-09-01;Masculino;Calle 5",
+    ].join("\n");
+
+    const parsed = parseStudentCsvText(csv);
+    expect(parsed.error).toBeNull();
+    expect(parsed.rows[0]).toMatchObject({
+      studentCode: "EST-04",
+      firstName: "Luis",
+      lastName: "Rosario",
+      birthDate: "2012-09-01",
+      sex: "Masculino",
+      streetAddress: "Calle 5",
+    });
+  });
+
   it("reporta error si el archivo está vacío o faltan columnas obligatorias", () => {
     expect(parseStudentCsvText("   ").error).toContain("vacío");
-    expect(parseStudentCsvText("studentCode,firstName\nEST-01,Ana").error).toContain(
-      "columnas obligatorias",
-    );
+    const missing = parseStudentCsvText("Código,Nombres\nEST-01,Ana").error;
+    expect(missing).toContain("columnas obligatorias");
+    expect(missing).toContain("Apellidos, Fecha de nacimiento (AAAA-MM-DD)");
   });
 });
