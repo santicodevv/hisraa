@@ -186,14 +186,12 @@ internal static class HisraaEmails
         <p style="margin:0 0 14px;font-family:{{Font}};font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:{{Muted}}">Cómo empezar</p>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{{Steps(c.Steps)}}</table>
       </td></tr></table>
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px;background:{{Soft}};border-radius:12px"><tr>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:14px 0 36px;background:{{Soft}};border-radius:12px"><tr>
         <td width="48" valign="middle" style="padding:18px 14px 18px 18px;line-height:0"><img src="cid:hisraa-lock" width="44" height="44" alt="" style="display:block;border:0;width:44px;height:44px"></td>
         <td valign="middle" style="padding:18px 18px 18px 0;font-family:{{Font}};font-size:13px;line-height:20px;color:{{Body}}">
           <strong style="display:block;margin-bottom:2px;color:{{Ink}}">{{E(c.InfoTitle)}}</strong>{{E(c.InfoText)}}
         </td>
       </tr></table>
-      <p style="margin:24px 0 6px;font-family:{{Font}};font-size:12px;line-height:18px;color:{{Muted}}">¿El botón no funciona? Copie y pegue este enlace en su navegador:</p>
-      <p style="margin:0 0 32px;padding:10px 12px;border:1px dashed {{Line}};border-radius:8px;font-family:Consolas,Menlo,monospace;font-size:11px;line-height:17px;word-break:break-all"><a href="{{url}}" target="_blank" style="color:{{Blue}};text-decoration:none">{{url}}</a></p>
     </td></tr>
     <tr><td class="px" style="background:{{Soft}};border-top:1px solid {{Line}};padding:22px 40px">
       <p style="margin:0;font-family:{{Font}};font-size:12px;line-height:19px;color:{{Muted}}"><strong style="color:#41516A">{{E(c.FooterTitle)}}</strong><br>{{E(c.FooterText)}}</p>
