@@ -1,0 +1,376 @@
+import { z } from "zod";
+import type { AcademicYearDto, ProblemDetails } from "@/lib/api/types";
+import type { DocumentRequirementDto } from "../../admissions/schemas/admission-schemas";
+
+export type ReinscriptionResult = "Promoted" | "PendingRecovery" | "Repeats" | "Incomplete";
+export type ReinscriptionStatus = "Reinscribed" | "NotReturning";
+export type ReinscriptionDecisionFilter = "all" | ReinscriptionStatus | "Undecided";
+export type ReinscriptionResultFilter = "all" | ReinscriptionResult;
+export type DecidedResult = Exclude<ReinscriptionResult, "Incomplete">;
+
+export const REINSCRIPTION_PERIODS_TOTAL = 4;
+export const REINSCRIPTION_MAX_ITEMS = 1000;
+
+export interface ReinscriptionRuleDto {
+  repeatThreshold: number;
+  isDefault: boolean;
+}
+
+export interface ReinscriptionSubjectDto {
+  subjectId: string;
+  subjectName: string;
+  finalScore: number | null;
+  publishedPeriods: number;
+  isFailed: boolean;
+}
+
+export interface ReinscriptionRowDto {
+  sourceEnrollmentId: string;
+  studentId: string;
+  studentCode: string;
+  studentFullName: string;
+  sourceSectionId: string;
+  sourceSectionLabel: string;
+  sourceGradeLevelId: string;
+  sourceGradeLevelName: string;
+  failedSubjectsCount: number;
+  incompleteSubjectsCount: number;
+  computedResult: ReinscriptionResult;
+  suggestedGradeLevelId: string | null;
+  subjects: ReinscriptionSubjectDto[];
+  reinscriptionId: string | null;
+  status: ReinscriptionStatus | null;
+  finalResult: ReinscriptionResult | null;
+  targetGradeLevelId: string | null;
+  receivedRequirementIds: string[];
+  notes: string | null;
+}
+
+export interface ReinscriptionOverviewDto {
+  sourceAcademicYearId: string;
+  targetAcademicYearId: string;
+  minPassingScore: number;
+  rule: ReinscriptionRuleDto;
+  rows: ReinscriptionRowDto[];
+}
+
+export interface SaveReinscriptionsResultDto {
+  savedCount: number;
+  overview: ReinscriptionOverviewDto;
+}
+
+export interface ReinscriptionItemRequest {
+  sourceEnrollmentId: string;
+  status: ReinscriptionStatus;
+  finalResult?: ReinscriptionResult;
+  targetGradeLevelId?: string;
+  receivedRequirementIds?: string[];
+  notes?: string;
+}
+
+export interface SaveReinscriptionsRequest {
+  sourceAcademicYearId: string;
+  targetAcademicYearId: string;
+  items: ReinscriptionItemRequest[];
+}
+
+export const REINSCRIPTION_RESULT_META: Record<
+  ReinscriptionResult,
+  {
+    label: string;
+    summaryLabel: string;
+    variant: "success" | "warning" | "destructive" | "secondary";
+  }
+> = {
+  Promoted: { label: "Promovido", summaryLabel: "Promovidos", variant: "success" },
+  PendingRecovery: {
+    label: "Pendiente",
+    summaryLabel: "Pendientes de recuperación",
+    variant: "warning",
+  },
+  Repeats: { label: "Repite", summaryLabel: "Repiten", variant: "destructive" },
+  Incomplete: { label: "Incompleto", summaryLabel: "Notas incompletas", variant: "secondary" },
+};
+
+export const REINSCRIPTION_RESULT_ORDER: ReinscriptionResult[] = [
+  "Promoted",
+  "PendingRecovery",
+  "Repeats",
+  "Incomplete",
+];
+
+export const REINSCRIPTION_DECIDED_RESULT_OPTIONS: Array<{ value: DecidedResult; label: string }> =
+  [
+    { value: "Promoted", label: "Promovido" },
+    { value: "PendingRecovery", label: "Pendiente de recuperación" },
+    { value: "Repeats", label: "Repite el grado" },
+  ];
+
+export const REINSCRIPTION_RESULT_FILTER_OPTIONS: Array<{
+  value: ReinscriptionResultFilter;
+  label: string;
+}> = [
+  { value: "all", label: "Todos los resultados" },
+  { value: "Promoted", label: "Promovidos" },
+  { value: "PendingRecovery", label: "Pendientes de recuperación" },
+  { value: "Repeats", label: "Repiten" },
+  { value: "Incomplete", label: "Notas incompletas" },
+];
+
+export const REINSCRIPTION_DECISION_FILTER_OPTIONS: Array<{
+  value: ReinscriptionDecisionFilter;
+  label: string;
+}> = [
+  { value: "all", label: "Todas las decisiones" },
+  { value: "Undecided", label: "Sin decidir" },
+  { value: "Reinscribed", label: "Reinscritos" },
+  { value: "NotReturning", label: "No regresan" },
+];
+
+export const REINSCRIPTION_STATUS_META: Record<
+  ReinscriptionStatus | "Undecided",
+  { label: string; variant: "success" | "secondary" | "outline" }
+> = {
+  Reinscribed: { label: "Reinscrito", variant: "success" },
+  NotReturning: { label: "No regresa", variant: "secondary" },
+  Undecided: { label: "Sin decidir", variant: "outline" },
+};
+
+export const reinscriptionRuleSchema = z.object({
+  repeatThreshold: z
+    .number({ error: "Indica un número entre 1 y 20." })
+    .int("Indica un número entero.")
+    .min(1, "El mínimo es 1 asignatura.")
+    .max(20, "El máximo es 20 asignaturas."),
+});
+export type ReinscriptionRuleFormValues = z.infer<typeof reinscriptionRuleSchema>;
+
+const PROBLEM_MESSAGES: Record<string, string> = {
+  "Reinscription.SameYear": "El año que termina y el año que empieza deben ser distintos.",
+  "Reinscription.InvalidYear": "Alguno de los años escolares seleccionados ya no existe.",
+  "Reinscription.TargetBeforeSource": "El año que empieza debe ser posterior al año que termina.",
+  "Reinscription.ResultRequired":
+    "Elige un resultado definido para los estudiantes con notas incompletas antes de reinscribirlos.",
+  "Reinscription.GradeRequired": "Selecciona el grado destino de cada estudiante a reinscribir.",
+  "Reinscription.TargetClosed": "El año que empieza está cerrado y no admite reinscripciones.",
+  "Reinscription.InvalidGrade": "Alguno de los grados destino seleccionados no es válido.",
+  "Reinscription.InvalidDocuments": "Alguno de los documentos marcados ya no es válido.",
+};
+
+/** Traduce los códigos de error de reinscripción a un detalle en español. */
+export function localizeReinscriptionProblem(problem: ProblemDetails): ProblemDetails {
+  const message = PROBLEM_MESSAGES[problem.title];
+  return message ? { ...problem, detail: message } : problem;
+}
+
+const dateKey = (value: string) => value.slice(0, 10);
+
+/** Destino: el año abierto más reciente; origen: el año más reciente que empezó antes. */
+export function pickDefaultYears(years: readonly AcademicYearDto[]): {
+  sourceId: string;
+  targetId: string;
+} {
+  const byStartDesc = [...years].sort((a, b) =>
+    dateKey(b.startDate).localeCompare(dateKey(a.startDate)),
+  );
+  const target = byStartDesc.find((year) => !year.isClosed) ?? byStartDesc[0];
+  if (!target) return { sourceId: "", targetId: "" };
+  const source = byStartDesc.find(
+    (year) => year.id !== target.id && dateKey(year.startDate) < dateKey(target.startDate),
+  );
+  return { sourceId: source?.id ?? "", targetId: target.id };
+}
+
+/** Solo requisitos activos de reinscripción (aplican a todos o a estudiantes que regresan). */
+export function selectReinscriptionRequirements(
+  requirements: readonly DocumentRequirementDto[],
+): DocumentRequirementDto[] {
+  return requirements.filter(
+    (item) =>
+      item.isActive &&
+      (item.appliesToAdmissionType === "All" || item.appliesToAdmissionType === "Returning"),
+  );
+}
+
+/** Cambios locales de una fila aún no guardados. */
+export interface ReinscriptionDraft {
+  /** `null` borra el cambio manual y vuelve al resultado calculado. */
+  finalResult?: DecidedResult | null;
+  targetGradeLevelId?: string;
+  receivedRequirementIds?: string[];
+  notes?: string;
+}
+export type ReinscriptionDrafts = Record<string, ReinscriptionDraft>;
+
+export interface ResolvedReinscriptionRow {
+  override: DecidedResult | null;
+  result: ReinscriptionResult;
+  gradeLevelId: string;
+  receivedRequirementIds: string[];
+  notes: string;
+}
+
+function savedOverride(row: ReinscriptionRowDto): DecidedResult | null {
+  const saved = row.finalResult;
+  if (!saved || saved === "Incomplete" || saved === row.computedResult) return null;
+  return saved;
+}
+
+function defaultGrade(row: ReinscriptionRowDto, result: ReinscriptionResult): string {
+  return result === "Repeats"
+    ? row.sourceGradeLevelId
+    : (row.suggestedGradeLevelId ?? row.sourceGradeLevelId);
+}
+
+export function resolveReinscriptionRow(
+  row: ReinscriptionRowDto,
+  draft: ReinscriptionDraft | undefined,
+): ResolvedReinscriptionRow {
+  const override = draft?.finalResult !== undefined ? draft.finalResult : savedOverride(row);
+  const result = override ?? row.computedResult;
+  const gradeLevelId =
+    draft?.targetGradeLevelId ??
+    (draft?.finalResult !== undefined ? null : row.targetGradeLevelId) ??
+    (result === "Incomplete" ? "" : defaultGrade(row, result));
+  return {
+    override,
+    result,
+    gradeLevelId,
+    receivedRequirementIds: draft?.receivedRequirementIds ?? row.receivedRequirementIds,
+    notes: draft?.notes ?? row.notes ?? "",
+  };
+}
+
+export interface ReinscriptionBlocker {
+  studentName: string;
+  reason: string;
+}
+
+export interface ReinscriptionItemsBuild {
+  items: ReinscriptionItemRequest[];
+  blockers: ReinscriptionBlocker[];
+}
+
+/** Arma los ítems a enviar y detecta filas que aún no se pueden reinscribir. */
+export function buildReinscriptionItems(
+  rows: readonly ReinscriptionRowDto[],
+  drafts: ReinscriptionDrafts,
+  status: ReinscriptionStatus,
+  validRequirementIds?: ReadonlySet<string>,
+): ReinscriptionItemsBuild {
+  const items: ReinscriptionItemRequest[] = [];
+  const blockers: ReinscriptionBlocker[] = [];
+  for (const row of rows) {
+    const resolved = resolveReinscriptionRow(row, drafts[row.sourceEnrollmentId]);
+    const notes = resolved.notes.trim();
+    const item: ReinscriptionItemRequest = {
+      sourceEnrollmentId: row.sourceEnrollmentId,
+      status,
+    };
+    if (notes) item.notes = notes;
+    if (status === "Reinscribed") {
+      if (resolved.result === "Incomplete") {
+        blockers.push({
+          studentName: row.studentFullName,
+          reason: "tiene notas incompletas: elige primero un resultado",
+        });
+        continue;
+      }
+      if (!resolved.gradeLevelId) {
+        blockers.push({ studentName: row.studentFullName, reason: "falta el grado destino" });
+        continue;
+      }
+      if (resolved.override) item.finalResult = resolved.override;
+      item.targetGradeLevelId = resolved.gradeLevelId;
+      const docs = [...new Set(resolved.receivedRequirementIds)].filter(
+        (id) => !validRequirementIds || validRequirementIds.has(id),
+      );
+      item.receivedRequirementIds = docs;
+    }
+    items.push(item);
+  }
+  return { items, blockers };
+}
+
+export function describeBlockers(blockers: readonly ReinscriptionBlocker[]): string {
+  const shown = blockers.slice(0, 3).map((item) => `${item.studentName} (${item.reason})`);
+  const extra = blockers.length - shown.length;
+  return `No se puede reinscribir: ${shown.join("; ")}${extra > 0 ? ` y ${extra} más` : ""}.`;
+}
+
+export function toSaveReinscriptionsRequest(
+  sourceAcademicYearId: string,
+  targetAcademicYearId: string,
+  items: ReinscriptionItemRequest[],
+): SaveReinscriptionsRequest {
+  return { sourceAcademicYearId, targetAcademicYearId, items };
+}
+
+export interface ReinscriptionSummary {
+  results: Record<ReinscriptionResult, number>;
+  reinscribed: number;
+  notReturning: number;
+  undecided: number;
+}
+
+export function summarizeReinscriptions(
+  rows: readonly ReinscriptionRowDto[],
+): ReinscriptionSummary {
+  const summary: ReinscriptionSummary = {
+    results: { Promoted: 0, PendingRecovery: 0, Repeats: 0, Incomplete: 0 },
+    reinscribed: 0,
+    notReturning: 0,
+    undecided: 0,
+  };
+  for (const row of rows) {
+    summary.results[row.computedResult] += 1;
+    if (row.status === "Reinscribed") summary.reinscribed += 1;
+    else if (row.status === "NotReturning") summary.notReturning += 1;
+    else summary.undecided += 1;
+  }
+  return summary;
+}
+
+export interface ReinscriptionFilters {
+  result: ReinscriptionResultFilter;
+  decision: ReinscriptionDecisionFilter;
+  sectionId: string;
+  query: string;
+}
+
+const normalize = (value: string) =>
+  value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("es").trim();
+
+export function filterReinscriptionRows(
+  rows: readonly ReinscriptionRowDto[],
+  filters: ReinscriptionFilters,
+): ReinscriptionRowDto[] {
+  const search = normalize(filters.query);
+  return rows.filter((row) => {
+    if (filters.result !== "all" && row.computedResult !== filters.result) return false;
+    if (filters.decision !== "all" && (row.status ?? "Undecided") !== filters.decision)
+      return false;
+    if (filters.sectionId !== "all" && row.sourceSectionId !== filters.sectionId) return false;
+    return (
+      !search || [row.studentFullName, row.studentCode].some((v) => normalize(v).includes(search))
+    );
+  });
+}
+
+export function listReinscriptionSections(
+  rows: readonly ReinscriptionRowDto[],
+): Array<{ value: string; label: string }> {
+  const seen = new Map<string, string>();
+  for (const row of rows) seen.set(row.sourceSectionId, row.sourceSectionLabel);
+  return [...seen].map(([value, label]) => ({ value, label }));
+}
+
+export function formatSubjectScore(subject: ReinscriptionSubjectDto): string {
+  return subject.finalScore === null ? "Sin nota" : subject.finalScore.toFixed(1);
+}
+
+export function formatPublishedPeriods(subject: ReinscriptionSubjectDto): string | null {
+  return subject.publishedPeriods < REINSCRIPTION_PERIODS_TOTAL
+    ? `${subject.publishedPeriods} de ${REINSCRIPTION_PERIODS_TOTAL} períodos`
+    : null;
+}

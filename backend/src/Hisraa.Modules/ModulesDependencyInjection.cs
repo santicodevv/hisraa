@@ -128,6 +128,7 @@ public static class ModulesDependencyInjection
         services.AddScoped<IStudentDocumentService, StudentDocumentService>();
         services.AddScoped<IAdmissionService, AdmissionService>();
         services.AddScoped<IStudentEnrollmentService, StudentEnrollmentService>();
+        services.AddScoped<IReinscriptionService, ReinscriptionService>();
         services.AddScoped<IAttendanceService, AttendanceService>();
         services.AddScoped<IGradingService, GradingService>();
         services.AddScoped<IReportCardsService, ReportCardsService>();

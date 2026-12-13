@@ -823,6 +823,40 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                     b.ToTable("tenant_membership_roles", (string)null);
                 });
 
+            modelBuilder.Entity("Hisraa.Modules.Modules.Enrollments.Domain.PromotionRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<int>("RepeatThreshold")
+                        .HasColumnType("integer")
+                        .HasColumnName("repeat_threshold");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_promotion_rules_tenant");
+
+                    b.ToTable("promotion_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_promotion_rules_threshold", "repeat_threshold BETWEEN 1 AND 20");
+                        });
+                });
+
             modelBuilder.Entity("Hisraa.Modules.Modules.Enrollments.Domain.StudentEnrollment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -923,6 +957,98 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasDatabaseName("ux_student_enrollments_tenant_student_year");
 
                     b.ToTable("student_enrollments", (string)null);
+                });
+
+            modelBuilder.Entity("Hisraa.Modules.Modules.Enrollments.Domain.StudentReinscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ComputedResult")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("computed_result");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_user_id");
+
+                    b.Property<int>("FailedSubjectsCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_subjects_count");
+
+                    b.Property<string>("FinalResult")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("final_result");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.PrimitiveCollection<List<Guid>>("ReceivedRequirementIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("received_requirement_ids");
+
+                    b.Property<Guid>("SourceEnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_enrollment_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<Guid>("TargetAcademicYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_academic_year_id");
+
+                    b.Property<Guid?>("TargetGradeLevelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_grade_level_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_student_reinscriptions_tenant_id");
+
+                    b.HasIndex("TenantId", "SourceEnrollmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_student_reinscriptions_tenant_source");
+
+                    b.HasIndex("TenantId", "StudentId");
+
+                    b.HasIndex("TenantId", "TargetGradeLevelId");
+
+                    b.HasIndex("TenantId", "TargetAcademicYearId", "Status")
+                        .HasDatabaseName("ix_student_reinscriptions_tenant_target_status");
+
+                    b.ToTable("student_reinscriptions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_student_reinscriptions_grade", "(status = 'Reinscribed' AND target_grade_level_id IS NOT NULL AND final_result <> 'Incomplete') OR (status = 'NotReturning' AND target_grade_level_id IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Hisraa.Modules.Modules.Entitlements.Domain.InstitutionModuleSettings", b =>
@@ -3395,6 +3521,36 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Hisraa.Modules.Modules.Enrollments.Domain.StudentReinscription", b =>
+                {
+                    b.HasOne("Hisraa.Modules.Modules.Enrollments.Domain.StudentEnrollment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceEnrollmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hisraa.Modules.Modules.Students.Domain.StudentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StudentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hisraa.Modules.Modules.Academic.Domain.AcademicYear", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TargetAcademicYearId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hisraa.Modules.Modules.Academic.Domain.GradeLevel", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TargetGradeLevelId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Hisraa.Modules.Modules.Entitlements.Domain.InstitutionModuleSettings", b =>

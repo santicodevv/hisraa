@@ -1,0 +1,48 @@
+using FluentValidation;
+
+namespace Hisraa.Api.Contracts;
+
+public sealed record UpdatePromotionRuleRequest(int RepeatThreshold);
+
+public sealed record ReinscriptionItemRequest(
+    Guid SourceEnrollmentId,
+    string Status,
+    string? FinalResult = null,
+    Guid? TargetGradeLevelId = null,
+    IReadOnlyList<Guid>? ReceivedRequirementIds = null,
+    string? Notes = null);
+
+public sealed record SaveReinscriptionsRequest(Guid SourceAcademicYearId, Guid TargetAcademicYearId, IReadOnlyList<ReinscriptionItemRequest> Items);
+
+public sealed class UpdatePromotionRuleRequestValidator : AbstractValidator<UpdatePromotionRuleRequest>
+{
+    public UpdatePromotionRuleRequestValidator()
+    {
+        RuleFor(x => x.RepeatThreshold).InclusiveBetween(1, 20)
+            .WithMessage("El número de asignaturas reprobadas para repetir debe estar entre 1 y 20.");
+    }
+}
+
+public sealed class SaveReinscriptionsRequestValidator : AbstractValidator<SaveReinscriptionsRequest>
+{
+    private static readonly string[] Statuses = ["Reinscribed", "NotReturning"];
+    private static readonly string[] Results = ["Promoted", "PendingRecovery", "Repeats", "Incomplete"];
+
+    public SaveReinscriptionsRequestValidator()
+    {
+        RuleFor(x => x.SourceAcademicYearId).NotEmpty().WithMessage("Selecciona el año de origen.");
+        RuleFor(x => x.TargetAcademicYearId).NotEmpty().WithMessage("Selecciona el año destino.");
+        RuleFor(x => x.Items).NotEmpty().WithMessage("Selecciona al menos un estudiante.")
+            .Must(items => items is null || items.Count <= 1000).WithMessage("Máximo 1000 estudiantes por guardado.");
+        RuleForEach(x => x.Items).ChildRules(item =>
+        {
+            item.RuleFor(x => x.SourceEnrollmentId).NotEmpty();
+            item.RuleFor(x => x.Status).Must(s => Statuses.Contains(s, StringComparer.OrdinalIgnoreCase))
+                .WithMessage("Estado de reinscripción no válido.");
+            item.RuleFor(x => x.FinalResult).Must(r => r is null || Results.Contains(r, StringComparer.OrdinalIgnoreCase))
+                .WithMessage("Resultado de promoción no válido.");
+            item.RuleFor(x => x.Notes).MaximumLength(1000);
+            item.RuleFor(x => x.ReceivedRequirementIds).Must(ids => ids is null || ids.Count <= 50);
+        });
+    }
+}

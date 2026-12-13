@@ -1,0 +1,67 @@
+using Hisraa.Modules.Modules.Academic.Domain;
+using Hisraa.Modules.Modules.Enrollments.Domain;
+using Hisraa.Modules.Modules.Students.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Hisraa.Modules.Common.Persistence.Configurations;
+
+internal sealed class PromotionRuleConfiguration : IEntityTypeConfiguration<PromotionRule>
+{
+    public void Configure(EntityTypeBuilder<PromotionRule> builder)
+    {
+        builder.ToTable("promotion_rules", table =>
+            table.HasCheckConstraint("ck_promotion_rules_threshold", "repeat_threshold BETWEEN 1 AND 20"));
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(x => x.RepeatThreshold).HasColumnName("repeat_threshold").IsRequired();
+        builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
+        builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
+        builder.HasIndex(x => x.TenantId).IsUnique().HasDatabaseName("ux_promotion_rules_tenant");
+        builder.Ignore(x => x.DomainEvents);
+    }
+}
+
+internal sealed class StudentReinscriptionConfiguration : IEntityTypeConfiguration<StudentReinscription>
+{
+    public void Configure(EntityTypeBuilder<StudentReinscription> builder)
+    {
+        builder.ToTable("student_reinscriptions", table =>
+            table.HasCheckConstraint("ck_student_reinscriptions_grade",
+                "(status = 'Reinscribed' AND target_grade_level_id IS NOT NULL AND final_result <> 'Incomplete') OR " +
+                "(status = 'NotReturning' AND target_grade_level_id IS NULL)"));
+        builder.HasKey(x => x.Id);
+        builder.HasAlternateKey(x => new { x.TenantId, x.Id }).HasName("ak_student_reinscriptions_tenant_id");
+        builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(x => x.StudentId).HasColumnName("student_id").IsRequired();
+        builder.Property(x => x.SourceEnrollmentId).HasColumnName("source_enrollment_id").IsRequired();
+        builder.Property(x => x.TargetAcademicYearId).HasColumnName("target_academic_year_id").IsRequired();
+        builder.Property(x => x.TargetGradeLevelId).HasColumnName("target_grade_level_id");
+        builder.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(x => x.ComputedResult).HasColumnName("computed_result").HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(x => x.FinalResult).HasColumnName("final_result").HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(x => x.FailedSubjectsCount).HasColumnName("failed_subjects_count").IsRequired();
+        builder.Property(x => x.ReceivedRequirementIds).HasColumnName("received_requirement_ids").HasColumnType("uuid[]").IsRequired();
+        builder.Property(x => x.Notes).HasColumnName("notes").HasMaxLength(1000);
+        builder.Property(x => x.DecidedByUserId).HasColumnName("decided_by_user_id").IsRequired();
+        builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
+        builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
+        builder.HasIndex(x => new { x.TenantId, x.SourceEnrollmentId }).IsUnique().HasDatabaseName("ux_student_reinscriptions_tenant_source");
+        builder.HasIndex(x => new { x.TenantId, x.TargetAcademicYearId, x.Status }).HasDatabaseName("ix_student_reinscriptions_tenant_target_status");
+        builder.HasOne<StudentRecord>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.StudentId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<StudentEnrollment>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.SourceEnrollmentId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AcademicYear>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.TargetAcademicYearId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<GradeLevel>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.TargetGradeLevelId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(x => x.DomainEvents);
+    }
+}

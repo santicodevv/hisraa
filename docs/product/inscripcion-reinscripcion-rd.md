@@ -1,6 +1,6 @@
 # Inscripción, reinscripción, promoción y ubicación en cursos (RD)
 
-Fecha: 2026-12-13. Estado: **diseño acordado; fase 1 (inscripción de nuevos) en implementación.**
+Fecha: 2026-12-13. Estado: **fase 1 entregada (PR #88); fases 2 y 3 (reinscripción y promoción) en implementación.**
 Ticket: KNO-60. Este documento es la guía de referencia para no perder el hilo entre entregas.
 
 ## 1. Problema
@@ -67,7 +67,12 @@ flujo y los nombres visibles («Ubicación en curso» en vez de «Matrícula»).
 - Fuera de alcance en esta fase: carga de archivos en la solicitud (los archivos se suben en el expediente después de
   aceptar, con el panel de documentos existente), portal para que los padres soliciten en línea.
 
-### Fase 2 — Reinscripción
+### Fase 2 — Reinscripción (implementada junto con la fase 3)
+
+- Pantalla **Estudiantes → Reinscripciones**: año que termina y año que empieza (la app solo permite un año
+  abierto, así que normalmente el de origen ya está cerrado).
+- Nota de implementación: si la sección no tiene materias o falta algún período publicado, el resultado es
+  «Notas incompletas» y la secretaría debe indicar el resultado antes de reinscribir.
 
 - Lista de estudiantes del año anterior con su resultado de promoción.
 - Confirmar por estudiante o por curso completo: *Reinscrito* / *No regresa*; actualizar foto y contactos.
@@ -97,4 +102,6 @@ flujo y los nombres visibles («Ubicación en curso» en vez de «Matrícula»).
 
 | Fecha | Entrega | PR |
 |---|---|---|
-| 2026-12-13 | Documento de diseño + fase 1 (inscripción de nuevos) | pendiente |
+| 2026-12-13 | Documento de diseño + fase 1 (inscripción de nuevos) | #88 |
+| 2026-12-13 | Decisiones de documentos de reinscripción y regla de repetir | #89 |
+| 2026-12-13 | Fases 2 y 3: reinscripción y promoción (regla editable, resultado calculado) | pendiente |
