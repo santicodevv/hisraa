@@ -13,10 +13,10 @@ internal sealed class ResendInvitationEmailSender(HttpClient http, IOptions<Invi
     public void Dispose() => http.Dispose();
     public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.ResendApiKey) && MailAddress.TryCreate(options.Value.FromAddress, out _);
     public Task SendAsync(string email, string acceptanceUrl, CancellationToken cancellationToken = default) =>
-        SendMessageAsync(email, acceptanceUrl, HisraaEmails.Invitation(acceptanceUrl, options.Value), cancellationToken);
+        SendMessageAsync(email, acceptanceUrl, HisraaEmails.Invitation(acceptanceUrl), cancellationToken);
 
     public Task SendPasswordResetAsync(string email, string resetUrl, CancellationToken cancellationToken = default) =>
-        SendMessageAsync(email, resetUrl, HisraaEmails.PasswordReset(resetUrl, options.Value), cancellationToken);
+        SendMessageAsync(email, resetUrl, HisraaEmails.PasswordReset(resetUrl), cancellationToken);
 
     private async Task SendMessageAsync(string email, string acceptanceUrl, RenderedEmail message, CancellationToken cancellationToken)
     {
@@ -31,7 +31,14 @@ internal sealed class ResendInvitationEmailSender(HttpClient http, IOptions<Invi
             to = new[] { email },
             subject = message.Subject,
             html = message.Html,
-            text = message.Text
+            text = message.Text,
+            attachments = message.Images.Select(image => new
+            {
+                filename = image.FileName,
+                content = Convert.ToBase64String(image.Content),
+                content_type = "image/png",
+                content_id = image.ContentId
+            }).ToArray()
         });
         using var response = await http.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)

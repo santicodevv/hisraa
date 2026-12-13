@@ -47,7 +47,8 @@ public sealed class InvitationSmtpTests
         var body = DecodeParts(mail);
         Assert.Contains("multipart/alternative", mail, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("text/html", mail, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("hisraa-email-logo.png", body);
+        Assert.Contains("cid:hisraa-logo", body);
+        Assert.Contains("Content-ID: <hisraa-logo>", mail, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(route, body);
         Assert.Contains(passwordReset ? "30 minutos" : "48 horas", body);
     }

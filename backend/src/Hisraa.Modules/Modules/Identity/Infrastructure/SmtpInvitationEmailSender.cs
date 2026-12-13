@@ -12,10 +12,10 @@ internal sealed class SmtpInvitationEmailSender(IOptions<InvitationOptions> opti
     public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.SmtpHost)
         && MailAddress.TryCreate(options.Value.FromAddress, out _);
     public Task SendAsync(string email, string acceptanceUrl, CancellationToken cancellationToken = default) =>
-        SendMessageAsync(email, HisraaEmails.Invitation(acceptanceUrl, options.Value), cancellationToken);
+        SendMessageAsync(email, HisraaEmails.Invitation(acceptanceUrl), cancellationToken);
 
     public Task SendPasswordResetAsync(string email, string resetUrl, CancellationToken cancellationToken = default) =>
-        SendMessageAsync(email, HisraaEmails.PasswordReset(resetUrl, options.Value), cancellationToken);
+        SendMessageAsync(email, HisraaEmails.PasswordReset(resetUrl), cancellationToken);
 
     private async Task SendMessageAsync(string email, RenderedEmail message, CancellationToken cancellationToken)
     {
@@ -35,8 +35,16 @@ internal sealed class SmtpInvitationEmailSender(IOptions<InvitationOptions> opti
             Body = message.Text,
             BodyEncoding = Encoding.UTF8
         };
-        mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
-            message.Html, Encoding.UTF8, MediaTypeNames.Text.Html));
+        var htmlView = AlternateView.CreateAlternateViewFromString(message.Html, Encoding.UTF8, MediaTypeNames.Text.Html);
+        foreach (var image in message.Images)
+        {
+            htmlView.LinkedResources.Add(new LinkedResource(new MemoryStream(image.Content), "image/png")
+            {
+                ContentId = image.ContentId,
+                TransferEncoding = TransferEncoding.Base64
+            });
+        }
+        mail.AlternateViews.Add(htmlView);
         await client.SendMailAsync(mail, cancellationToken);
     }
 }
