@@ -19,6 +19,7 @@ describe("navegación escolar", () => {
       "/",
       "/students",
       "/students/admissions",
+      "/students/reinscriptions",
     ]);
     const items = getSchoolNavigationItems([
       "institution.students.read",
@@ -28,6 +29,7 @@ describe("navegación escolar", () => {
       "/",
       "/students",
       "/students/admissions",
+      "/students/reinscriptions",
       "/guardians",
     ]);
     expect(items.filter((item) => item.group).every((item) => item.group === "Estudiantes")).toBe(

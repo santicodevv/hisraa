@@ -1,0 +1,71 @@
+import { randomUUID } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  fetchReinscriptionOverview,
+  fetchReinscriptionRule,
+  saveReinscriptions,
+  updateReinscriptionRule,
+} from "./reinscriptions-api";
+import { toSaveReinscriptionsRequest } from "../schemas/reinscription-schemas";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function stub() {
+  const fetcher = vi
+    .fn()
+    .mockImplementation(async () => new Response(JSON.stringify({}), { status: 200 }));
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+
+describe("frontera BFF de reinscripciones", () => {
+  const csrfToken = randomUUID();
+  const source = randomUUID();
+  const target = randomUUID();
+
+  it("consulta la regla y la vista general sin CSRF", async () => {
+    const fetcher = stub();
+    await fetchReinscriptionRule();
+    await fetchReinscriptionOverview(source, target);
+    expect(fetcher.mock.calls[0]?.[0]).toBe("/api/bff/tenant/reinscriptions/rule");
+    expect(fetcher.mock.calls[1]?.[0]).toBe(
+      `/api/bff/tenant/reinscriptions?sourceAcademicYearId=${source}&targetAcademicYearId=${target}`,
+    );
+    expect(fetcher.mock.calls[1]?.[1]?.method).toBe("GET");
+  });
+
+  it("actualiza la regla con CSRF", async () => {
+    const fetcher = stub();
+    await updateReinscriptionRule(4, csrfToken);
+    const call = fetcher.mock.calls[0];
+    expect(call?.[0]).toBe("/api/bff/tenant/reinscriptions/rule");
+    expect(call?.[1]?.method).toBe("PUT");
+    expect(call?.[1]?.headers["X-CSRF-Token"]).toBe(csrfToken);
+    expect(JSON.parse(call?.[1]?.body as string)).toEqual({ repeatThreshold: 4 });
+  });
+
+  it("guarda decisiones con CSRF y sin tenantId", async () => {
+    const fetcher = stub();
+    const enrollmentId = randomUUID();
+    await saveReinscriptions(
+      toSaveReinscriptionsRequest(source, target, [
+        { sourceEnrollmentId: enrollmentId, status: "NotReturning" },
+      ]),
+      csrfToken,
+    );
+    const call = fetcher.mock.calls[0];
+    expect(call?.[0]).toBe("/api/bff/tenant/reinscriptions");
+    expect(call?.[1]?.method).toBe("POST");
+    expect(call?.[1]?.headers["X-CSRF-Token"]).toBe(csrfToken);
+    const body = JSON.parse(call?.[1]?.body as string);
+    expect(body).toEqual({
+      sourceAcademicYearId: source,
+      targetAcademicYearId: target,
+      items: [{ sourceEnrollmentId: enrollmentId, status: "NotReturning" }],
+    });
+    expect(body).not.toHaveProperty("tenantId");
+  });
+});

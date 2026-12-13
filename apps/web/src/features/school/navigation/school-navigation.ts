@@ -5,6 +5,7 @@ export type SchoolNavigationTab =
   | "academic"
   | "students"
   | "admissions"
+  | "reinscriptions"
   | "enrollments"
   | "guardians"
   | "attendance"
@@ -50,6 +51,14 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     tab: "admissions",
     href: "/students/admissions",
     label: "Inscripciones",
+    icon: "clipboardCheck",
+    group: "Estudiantes",
+    permission: "institution.students.read",
+  },
+  {
+    tab: "reinscriptions",
+    href: "/students/reinscriptions",
+    label: "Reinscripciones",
     icon: "clipboardCheck",
     group: "Estudiantes",
     permission: "institution.students.read",

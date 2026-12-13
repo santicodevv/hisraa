@@ -1,0 +1,40 @@
+import { bffFetch } from "@/lib/api/bff-client";
+import type { ApiResult } from "@/lib/api/types";
+import type {
+  ReinscriptionOverviewDto,
+  ReinscriptionRuleDto,
+  SaveReinscriptionsRequest,
+  SaveReinscriptionsResultDto,
+} from "../schemas/reinscription-schemas";
+
+const base = "tenant/reinscriptions";
+
+export async function fetchReinscriptionRule(): Promise<ApiResult<ReinscriptionRuleDto>> {
+  return bffFetch<ReinscriptionRuleDto>(`${base}/rule`);
+}
+
+export async function updateReinscriptionRule(
+  repeatThreshold: number,
+  csrfToken: string,
+): Promise<ApiResult<ReinscriptionRuleDto>> {
+  return bffFetch<ReinscriptionRuleDto>(`${base}/rule`, {
+    method: "PUT",
+    body: { repeatThreshold },
+    csrfToken,
+  });
+}
+
+export async function fetchReinscriptionOverview(
+  sourceAcademicYearId: string,
+  targetAcademicYearId: string,
+): Promise<ApiResult<ReinscriptionOverviewDto>> {
+  const query = new URLSearchParams({ sourceAcademicYearId, targetAcademicYearId });
+  return bffFetch<ReinscriptionOverviewDto>(`${base}?${query.toString()}`);
+}
+
+export async function saveReinscriptions(
+  payload: SaveReinscriptionsRequest,
+  csrfToken: string,
+): Promise<ApiResult<SaveReinscriptionsResultDto>> {
+  return bffFetch<SaveReinscriptionsResultDto>(base, { method: "POST", body: payload, csrfToken });
+}

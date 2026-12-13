@@ -20,6 +20,9 @@ vi.mock("@/features/school/server/final-review-page", () => ({
   SchoolFinalReviewPage: () => null,
 }));
 vi.mock("@/features/school/server/admissions-page", () => ({ SchoolAdmissionsPage: () => null }));
+vi.mock("@/features/school/server/reinscriptions-page", () => ({
+  SchoolReinscriptionsPage: () => null,
+}));
 vi.mock("@/features/school/server/students-page", () => ({ SchoolStudentsPage: () => null }));
 vi.mock("@/features/school/server/enrollments-page", () => ({ SchoolEnrollmentsPage: () => null }));
 vi.mock("@/features/school/server/academic-page", () => ({ SchoolAcademicPage: () => null }));

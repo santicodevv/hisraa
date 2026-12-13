@@ -208,6 +208,21 @@ La entrada exige año escolar abierto y grado de la institución (`Admission.Inv
 
 `admission_applications` tiene RLS forzado, claves foráneas compuestas hacia año escolar, grado y estudiante, y una restricción que impide estados incoherentes (aceptada sin estudiante, rechazada sin motivo). Recursos de otro colegio devuelven 404 (`Admission.NotFound`).
 
+## Reinscripción y promoción de fin de año (host `{slug}.*`, `/api/tenant/reinscriptions`)
+
+Fases 2 y 3 de [inscripcion-reinscripcion-rd.md](../product/inscripcion-reinscripcion-rd.md). El resultado de cada estudiante del año de origen se calcula con las notas finales publicadas (media de P1–P4 vigentes por materia), el mínimo aprobatorio de la política de evaluación del año (70 si no hay) y la regla del colegio.
+
+| Método y ruta relativa | Permiso | Entrada | Respuesta |
+| --- | --- | --- | --- |
+| `GET /rule` | `institution.students.read` | — | `{ repeatThreshold, isDefault }` (por defecto 3) |
+| `PUT /rule` | `institution.students.manage` | `{ "repeatThreshold": 1-20 }` | 200 regla |
+| `GET /?sourceAcademicYearId=&targetAcademicYearId=` | `institution.students.read` | — | `ReinscriptionOverviewDto` |
+| `POST /` | `institution.students.manage` | `{ sourceAcademicYearId, targetAcademicYearId, items[] }` (máx. 1000) | 200 `{ savedCount, overview }` |
+
+Resultado calculado: `Repeats` si las reprobadas alcanzan el umbral; `Incomplete` si alguna materia no tiene los cuatro períodos publicados o la sección no tiene materias; `PendingRecovery` con reprobadas por debajo del umbral; `Promoted` sin reprobadas. El grado sugerido es el siguiente número oficial (mismo nivel y modalidad preferidos) o el mismo grado si repite. Cada ítem guarda `Reinscribed` (exige grado destino y un resultado decidido; `finalResult` permite corregir el calculado) o `NotReturning`. Volver a guardar actualiza la decisión (una por matrícula de origen). Errores: `Reinscription.SameYear`, `InvalidYear`, `TargetBeforeSource`, `TargetClosed`, `InvalidEnrollment`, `InvalidGrade`, `InvalidDocuments`, `ResultRequired`, `GradeRequired`.
+
+`promotion_rules` (una fila por colegio) y `student_reinscriptions` tienen RLS forzado y claves foráneas compuestas hacia estudiante, matrícula de origen, año destino y grado. La ubicación en sección (fase 4) se hará sobre las reinscripciones `Reinscribed`.
+
 ## Matrículas por Año Escolar y Cupos de Aula (host `{slug}.*`, `/api/tenant/enrollments/*`)
 
 | Método y ruta | Permiso | Cuerpo | Respuesta |

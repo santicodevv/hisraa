@@ -95,6 +95,10 @@ public sealed partial class ApplicationDbContext(
     // 9. Enrollments
     public DbSet<StudentEnrollment> StudentEnrollments => Set<StudentEnrollment>();
 
+    public DbSet<StudentReinscription> StudentReinscriptions => Set<StudentReinscription>();
+
+    public DbSet<PromotionRule> PromotionRules => Set<PromotionRule>();
+
     // 10. Attendance
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<CourseAttendanceRecord> CourseAttendanceRecords => Set<CourseAttendanceRecord>();
