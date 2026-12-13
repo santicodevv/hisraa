@@ -19,6 +19,25 @@
   gap: calc(var(--spacing-school-unit) * 3);
   align-items: center;
 }
+.toolbarSearch {
+  position: relative;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.toolbarSearch > span {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  pointer-events: none;
+}
+.toolbarSearch input {
+  height: 3rem;
+  padding-left: 2.875rem;
+  background: var(--color-school-app);
+  border: 0;
+}
 .select {
   position: relative;
   display: flex;

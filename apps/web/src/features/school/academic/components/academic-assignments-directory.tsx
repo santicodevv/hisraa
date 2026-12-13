@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SchoolIcon } from "@/components/shared/school-icon";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -30,14 +29,12 @@ export function AcademicAssignmentsDirectory({
   return (
     <>
       <div className={styles.filters}>
-        <div className="relative min-w-0 flex-1 sm:min-w-64">
-          <Search
-            aria-hidden="true"
-            className="text-school-muted pointer-events-none absolute top-1/2 left-3 z-10 size-4.5 -translate-y-1/2"
-          />
+        <div className={styles.toolbarSearch}>
+          <span aria-hidden="true">
+            <SchoolIcon name="search" />
+          </span>
           <Input
             type="search"
-            className="pl-10"
             value={list.query}
             onChange={(event) => list.setQuery(event.target.value)}
             placeholder="Buscar docente, materia o sección…"
