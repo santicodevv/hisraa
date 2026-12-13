@@ -35,7 +35,7 @@
 .toolbarSearch input {
   height: 3rem;
   padding-left: 2.875rem;
-  background: var(--color-school-app);
+  background: var(--color-school-surface);
   border: 0;
 }
 .select {
