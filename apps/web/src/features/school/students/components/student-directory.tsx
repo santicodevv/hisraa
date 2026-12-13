@@ -113,9 +113,12 @@ export function StudentDirectory({
               </TableHeader>
               <TableBody>
                 {list.rows.map((student) => (
-                  <TableRow key={student.id}>
+                  <TableRow key={student.id} className={styles.clickableRow}>
                     <TableCell>
-                      <Link className={styles.studentCell} href={href(student.id)}>
+                      <Link
+                        className={`${styles.studentCell} ${styles.rowLink}`}
+                        href={href(student.id)}
+                      >
                         <span className={styles.avatar}>{studentInitials(student.fullName)}</span>
                         <span className="min-w-0">
                           <span className={styles.name}>{student.fullName}</span>
