@@ -619,12 +619,12 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
             $"{slugA}.localhost:3000",
             directorASub,
             directorAEmail,
-            body: new AssignTeacherRequest(sectionA.Id, subjectA.Id, teacherMembershipId, 6)))
+            body: new AssignTeacherRequest(sectionA.Id, subjectA.Id, teacherMembershipId)))
         {
             var res = await client.SendAsync(assignTeacherReq);
             Assert.Equal(HttpStatusCode.Created, res.StatusCode);
             var assignment = (await res.Content.ReadFromJsonAsync<Hisraa.Modules.Modules.Academic.Contracts.TeacherAssignmentDto>())!;
-            Assert.Equal(6, assignment.WeeklyHours);
+            Assert.Equal(teacherMembershipId, assignment.TeacherMembershipId);
             Assert.Equal(teacherAEmail, assignment.TeacherEmail);
         }
 
@@ -1298,7 +1298,7 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
             await TeacherAssignmentTestData.AddTeacherRoleAsync(factory.Services, institutionA.Id, membership.MembershipId);
             using var assignRequest = CreateRequest(HttpMethod.Post, "/api/tenant/academic/teacher-assignments",
                 $"{slugA}.localhost:3000", directorASub, directorAEmail,
-                body: new AssignTeacherRequest(sectionA.Id, subjectMath.Id, membership.MembershipId, 4));
+                body: new AssignTeacherRequest(sectionA.Id, subjectMath.Id, membership.MembershipId));
             using var assignedResponse = await client.SendAsync(assignRequest);
             Assert.Equal(HttpStatusCode.Created, assignedResponse.StatusCode);
             attendanceAssignment = (await assignedResponse.Content.ReadFromJsonAsync<Hisraa.Modules.Modules.Academic.Contracts.TeacherAssignmentDto>())!;

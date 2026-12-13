@@ -1,4 +1,6 @@
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Search } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SchoolIcon } from "@/components/shared/school-icon";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -28,6 +30,20 @@ export function AcademicAssignmentsDirectory({
   return (
     <>
       <div className={styles.filters}>
+        <div className="relative min-w-0 flex-1 sm:min-w-64">
+          <Search
+            aria-hidden="true"
+            className="text-school-muted pointer-events-none absolute top-1/2 left-3 z-10 size-4.5 -translate-y-1/2"
+          />
+          <Input
+            type="search"
+            className="pl-10"
+            value={list.query}
+            onChange={(event) => list.setQuery(event.target.value)}
+            placeholder="Buscar docente, materia o sección…"
+            aria-label="Buscar asignaciones por docente, materia o sección"
+          />
+        </div>
         <AcademicYearFilter state={{ ...s, setSelectedAcademicYearId: list.setAcademicYear }} />
         {s.filteredAssignments.length > 0 && (
           <SegmentedControl
@@ -59,6 +75,19 @@ export function AcademicAssignmentsDirectory({
             }
           />
         </section>
+      ) : !list.hasResults ? (
+        <section className={styles.surface}>
+          <EmptyState
+            variant="school"
+            title="Sin resultados para esta búsqueda"
+            description="Prueba con otro docente, materia o sección."
+            action={
+              <Button variant="outline" onClick={() => list.setQuery("")}>
+                Limpiar búsqueda
+              </Button>
+            }
+          />
+        </section>
       ) : s.assignmentView === "teacher" ? (
         <div className="flex flex-col gap-3">
           {list.teachers.rows.map((group) => (
@@ -73,7 +102,7 @@ export function AcademicAssignmentsDirectory({
                 <div className="min-w-0 flex-1">
                   <h2 className="text-school-body font-semibold">{group.teacherDisplayName}</h2>
                   <p className="text-school-label text-school-secondary mt-1">
-                    {group.assignments.length} asignaciones · {group.weeklyHours} h semanales
+                    {group.assignments.length} asignaciones
                   </p>
                 </div>
                 {canManage && (
@@ -96,7 +125,6 @@ export function AcademicAssignmentsDirectory({
                   <p className="text-school-secondary">
                     {item.gradeLevelName} {item.sectionCode}
                   </p>
-                  <p className="text-school-secondary">{item.weeklyHours} h</p>
                 </div>
               ))}
             </section>
@@ -111,7 +139,6 @@ export function AcademicAssignmentsDirectory({
                   <TableHead>Sección</TableHead>
                   <TableHead>Materia</TableHead>
                   <TableHead>Docente</TableHead>
-                  <TableHead>Horas semanales</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -122,7 +149,6 @@ export function AcademicAssignmentsDirectory({
                     </TableCell>
                     <TableCell>{item.subjectName}</TableCell>
                     <TableCell>{item.teacherDisplayName}</TableCell>
-                    <TableCell>{item.weeklyHours} h</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -135,9 +161,7 @@ export function AcademicAssignmentsDirectory({
                 <p className="text-school-small">
                   {item.gradeLevelName} {item.sectionCode}
                 </p>
-                <p className="text-school-small text-school-secondary">
-                  {item.teacherDisplayName} · {item.weeklyHours} h semanales
-                </p>
+                <p className="text-school-small text-school-secondary">{item.teacherDisplayName}</p>
               </li>
             ))}
           </ul>

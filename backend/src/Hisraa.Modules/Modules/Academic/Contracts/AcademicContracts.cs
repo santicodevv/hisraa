@@ -56,7 +56,6 @@ public sealed record TeacherAssignmentDto(
     Guid TeacherMembershipId,
     string TeacherDisplayName,
     string TeacherEmail,
-    int WeeklyHours,
     DateTimeOffset CreatedAtUtc);
 
 public sealed record AcademicStructureOverviewDto(
@@ -111,8 +110,7 @@ public sealed record UpdateSubjectCommand(
 public sealed record AssignTeacherCommand(
     Guid SectionId,
     Guid SubjectId,
-    Guid TeacherMembershipId,
-    int WeeklyHours);
+    Guid TeacherMembershipId);
 
 public interface IAcademicStructureService
 {

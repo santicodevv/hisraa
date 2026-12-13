@@ -676,7 +676,6 @@ internal sealed partial class AcademicStructureService(
                 x.Assignment.TeacherMembershipId,
                 x.TeacherName,
                 x.TeacherEmail,
-                x.Assignment.WeeklyHours,
                 x.Assignment.CreatedAtUtc))
             .ToListAsync(cancellationToken);
     }
@@ -788,8 +787,7 @@ internal sealed partial class AcademicStructureService(
             sectionData.Year.Id,
             command.SectionId,
             command.SubjectId,
-            command.TeacherMembershipId,
-            command.WeeklyHours);
+            command.TeacherMembershipId);
 
         if (createResult.IsFailure)
         {
@@ -806,7 +804,7 @@ internal sealed partial class AcademicStructureService(
             action: "academic.teacher_assigned",
             resourceType: "TeacherAssignment",
             resourceId: assignment.Id.ToString(),
-            summary: $"Docente {teacherData.User.Email} asignado a {subject.Code} en sección {sectionData.Grade.Code}-{sectionData.Section.Code} ({assignment.WeeklyHours}h/sem)."));
+            summary: $"Docente {teacherData.User.Email} asignado a {subject.Code} en sección {sectionData.Grade.Code}-{sectionData.Section.Code}."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -824,7 +822,6 @@ internal sealed partial class AcademicStructureService(
             teacherData.Membership.Id,
             teacherData.User.DisplayName,
             teacherData.User.Email,
-            assignment.WeeklyHours,
             assignment.CreatedAtUtc));
     }
     private static string NormalizeGradeName(string value) =>

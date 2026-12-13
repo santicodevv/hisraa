@@ -333,8 +333,7 @@ public sealed class AcademicController(
             new AssignTeacherCommand(
                 request.SectionId,
                 request.SubjectId,
-                request.TeacherMembershipId,
-                request.WeeklyHours),
+                request.TeacherMembershipId),
             cancellationToken);
 
         return result.IsSuccess

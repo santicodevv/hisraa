@@ -19,7 +19,6 @@ export type TeacherAssignmentGroup = {
   teacherMembershipId: string;
   teacherDisplayName: string;
   assignments: TeacherAssignmentDto[];
-  weeklyHours: number;
 };
 
 const normalize = (value: string) =>
@@ -34,6 +33,18 @@ export function filterAcademicSubjects(subjects: readonly SubjectDto[], query: s
     (item) =>
       !search || normalize(item.code).includes(search) || normalize(item.name).includes(search),
   );
+}
+export function filterTeacherAssignments(
+  assignments: readonly TeacherAssignmentDto[],
+  query: string,
+) {
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  return assignments.filter((item) => {
+    const text = normalize(
+      `${item.teacherDisplayName} ${item.subjectName} ${item.gradeLevelName} ${item.sectionCode}`,
+    );
+    return terms.every((term) => text.includes(term));
+  });
 }
 export function selectAcademicSections(
   sections: readonly SchoolSectionDto[],
@@ -57,12 +68,10 @@ export function groupTeacherAssignments(
         teacherMembershipId: assignment.teacherMembershipId,
         teacherDisplayName: assignment.teacherDisplayName,
         assignments: [],
-        weeklyHours: 0,
       };
       groups.set(assignment.teacherMembershipId, group);
     }
     group.assignments.push(assignment);
-    group.weeklyHours += assignment.weeklyHours;
   }
   return [...groups.values()];
 }

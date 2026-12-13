@@ -80,7 +80,7 @@ internal sealed class EvaluationScenario(PostgresIntegrationDatabaseFixture fixt
         var membershipId = members.Single(m => m.Email == teacher.Email).MembershipId;
         await TeacherAssignmentTestData.AddTeacherRoleAsync(factory.Services, school.TenantId, membershipId);
         return await PostAsync<TeacherAssignmentDto>(client, school.Director, "/api/tenant/academic/teacher-assignments",
-            new AssignTeacherRequest(school.SectionId, subjectId ?? school.SubjectId, membershipId, 4));
+            new AssignTeacherRequest(school.SectionId, subjectId ?? school.SubjectId, membershipId));
     }
 
     public static CreateEvaluationPolicyRequest Policy(School school) =>

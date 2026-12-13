@@ -245,11 +245,6 @@ export const assignTeacherSchema = z.object({
   sectionId: z.string().uuid("Seleccione una sección activa."),
   subjectId: z.string().uuid("Seleccione una asignatura del catálogo."),
   teacherMembershipId: z.string().uuid("Seleccione un docente miembro de la institución."),
-  weeklyHours: z
-    .number({ error: "Indique un número válido de horas semanales." })
-    .int("Indique un número entero de horas semanales.")
-    .min(1, "Mínimo 1 hora pedagógica semanal.")
-    .max(40, "Máximo 40 horas pedagógicas semanales."),
 });
 
 export type AssignTeacherFormValues = z.infer<typeof assignTeacherSchema>;

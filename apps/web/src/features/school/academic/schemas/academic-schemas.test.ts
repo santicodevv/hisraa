@@ -81,7 +81,6 @@ describe("academic-schemas", () => {
         sectionId: "0195b3c4-1111-7000-8000-000000000003",
         subjectId: "0195b3c4-1111-7000-8000-000000000004",
         teacherMembershipId: "0195b3c4-1111-7000-8000-000000000005",
-        weeklyHours: 6,
       }).success,
     ).toBe(true);
   });
@@ -111,7 +110,6 @@ describe("límites de los formularios académicos", () => {
     sectionId: randomUUID(),
     subjectId: randomUUID(),
     teacherMembershipId: randomUUID(),
-    weeklyHours: 4,
   };
 
   it("rechaza campos vacíos y fechas iguales en el año escolar", () => {
@@ -170,16 +168,14 @@ describe("límites de los formularios académicos", () => {
     );
     expect(createSchoolSectionSchema.safeParse({ ...section, capacity: 1 }).success).toBe(true);
     expect(createSchoolSectionSchema.safeParse({ ...section, capacity: 120 }).success).toBe(true);
-    expect(assignTeacherSchema.safeParse({ ...assignment, weeklyHours: 1 }).success).toBe(true);
-    expect(assignTeacherSchema.safeParse({ ...assignment, weeklyHours: 40 }).success).toBe(true);
   });
 
   it.each([0, 121, 4.5])("rechaza capacidad inválida: %s", (capacity) => {
     expect(createSchoolSectionSchema.safeParse({ ...section, capacity }).success).toBe(false);
   });
 
-  it.each([0, 41, 2.5])("rechaza horas semanales inválidas: %s", (weeklyHours) => {
-    expect(assignTeacherSchema.safeParse({ ...assignment, weeklyHours }).success).toBe(false);
+  it("permite asignar un docente sin solicitar horas", () => {
+    expect(assignTeacherSchema.parse(assignment)).toEqual(assignment);
   });
 
   it("exige referencias válidas y conserva las tandas del contrato", () => {

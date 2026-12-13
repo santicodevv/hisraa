@@ -41,17 +41,17 @@ describe("presentación pública de errores", () => {
       detail: "Uno o más campos contienen errores de validación.",
       errors: {
         teacherMembershipId: ["Selecciona un docente activo."],
-        weeklyHours: ["Las horas deben ser mayores que cero."],
+        subjectId: ["Selecciona una materia válida."],
       },
     };
     expect(getProblemPresentation(problem).message).toBe(
-      "Selecciona un docente activo.\nLas horas deben ser mayores que cero.",
+      "Selecciona un docente activo.\nSelecciona una materia válida.",
     );
     const html = renderToStaticMarkup(createElement(ProblemAlert, { problem }));
     expect(html).toContain("Selecciona un docente activo.");
-    expect(html).toContain("Las horas deben ser mayores que cero.");
+    expect(html).toContain("Selecciona una materia válida.");
     expect(html).not.toContain("teacherMembershipId");
-    expect(html).not.toContain("weeklyHours");
+    expect(html).not.toContain("subjectId");
   });
   it("distingue MFA, falta de permiso, cuenta bloqueada y colegio suspendido", () => {
     expect(

@@ -43,7 +43,6 @@ describe("contratos BFF de organización académica", () => {
     sectionId: randomUUID(),
     subjectId: randomUUID(),
     teacherMembershipId: randomUUID(),
-    weeklyHours: 4,
   };
 
   it.each([
