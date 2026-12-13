@@ -67,6 +67,13 @@ public static class PermissionCatalog
     public const string InstitutionReportCardsExport = "institution.report-cards.export";
     public const string InstitutionReportsRead = "institution.reports.read";
 
+    // Visibilidad de pestañas: cada permiso abre una pestaña del portal (menú, página y su API).
+    public const string InstitutionAcademicYearsRead = "institution.academic.years.read";
+    public const string InstitutionAcademicGradesRead = "institution.academic.grades.read";
+    public const string InstitutionAcademicSubjectsRead = "institution.academic.subjects.read";
+    public const string InstitutionAcademicAssignmentsRead = "institution.academic.assignments.read";
+    public const string InstitutionGuardiansRead = "institution.guardians.read";
+
     public static readonly IReadOnlyList<PermissionDefinition> All =
     [
         new(PlatformInstitutionsRead, "Consultar instituciones", "Permite listar y consultar colegios registrados en la plataforma.", PermissionScope.Platform, "Tenants"),
@@ -84,9 +91,14 @@ public static class PermissionCatalog
         new(InstitutionSupportAccessManage, "Aprobar o revocar acceso de soporte", "Permite autorizar, rechazar o revocar inmediatamente el acceso temporal de soporte.", PermissionScope.Institution, "SupportAccess"),
         new(InstitutionAuditRead, "Consultar auditoría institucional", "Permite consultar la bitácora de auditoría del colegio.", PermissionScope.Institution, "Audit"),
 
-        new(InstitutionStudentsRead, "Consultar expedientes estudiantiles", "Permite consultar estudiantes y responsables autorizados.", PermissionScope.Institution, "Students"),
+        new(InstitutionStudentsRead, "Ver pestaña Estudiantes", "Muestra la pestaña Estudiantes y permite consultar los expedientes estudiantiles.", PermissionScope.Institution, "Students"),
+        new(InstitutionGuardiansRead, "Ver pestaña Responsables", "Muestra la pestaña Responsables y permite consultar los responsables familiares.", PermissionScope.Institution, "Students"),
         new(InstitutionStudentsManage, "Gestionar expedientes estudiantiles", "Permite registrar y actualizar expedientes estudiantiles y vínculos familiares.", PermissionScope.Institution, "Students"),
-        new(InstitutionAcademicRead, "Consultar organización académica", "Permite consultar años escolares, grados, secciones y asignaturas.", PermissionScope.Institution, "Academic"),
+        new(InstitutionAcademicRead, "Usar datos académicos", "Permite usar años, secciones y asignaturas en asistencia, calificaciones y matrícula. No abre ninguna pestaña por sí solo.", PermissionScope.Institution, "Academic"),
+        new(InstitutionAcademicYearsRead, "Ver pestaña Años escolares", "Muestra la pestaña Años escolares y sus períodos.", PermissionScope.Institution, "Academic"),
+        new(InstitutionAcademicGradesRead, "Ver pestaña Grados y secciones", "Muestra la pestaña Grados y secciones, con sus tutores.", PermissionScope.Institution, "Academic"),
+        new(InstitutionAcademicSubjectsRead, "Ver pestaña Materias", "Muestra la pestaña Materias.", PermissionScope.Institution, "Academic"),
+        new(InstitutionAcademicAssignmentsRead, "Ver pestaña Carga docente", "Muestra la pestaña Carga docente con las asignaciones de cada docente.", PermissionScope.Institution, "Academic"),
         new(InstitutionAcademicManage, "Gestionar organización académica", "Permite configurar años escolares, grados, secciones, asignaturas y cargas docentes.", PermissionScope.Institution, "Academic"),
         new(InstitutionEnrollmentsRead, "Consultar matrículas", "Permite consultar matrículas por año escolar y sección.", PermissionScope.Institution, "Enrollments"),
         new(InstitutionEnrollmentsManage, "Gestionar matrículas", "Permite matricular, trasladar o retirar estudiantes en un año escolar.", PermissionScope.Institution, "Enrollments"),
@@ -165,7 +177,12 @@ public static class SystemRoleCatalog
                     PermissionCatalog.InstitutionSupportAccessManage,
                     PermissionCatalog.InstitutionAuditRead,
                     PermissionCatalog.InstitutionStudentsRead,
+                    PermissionCatalog.InstitutionGuardiansRead,
                     PermissionCatalog.InstitutionAcademicRead,
+                    PermissionCatalog.InstitutionAcademicYearsRead,
+                    PermissionCatalog.InstitutionAcademicGradesRead,
+                    PermissionCatalog.InstitutionAcademicSubjectsRead,
+                    PermissionCatalog.InstitutionAcademicAssignmentsRead,
                     PermissionCatalog.InstitutionAcademicManage,
                     PermissionCatalog.InstitutionEnrollmentsRead,
                     PermissionCatalog.InstitutionAttendanceRead,
@@ -184,7 +201,12 @@ public static class SystemRoleCatalog
                     PermissionCatalog.InstitutionReportsRead,
                     PermissionCatalog.InstitutionContextRead,
                     PermissionCatalog.InstitutionStudentsRead,
+                    PermissionCatalog.InstitutionGuardiansRead,
                     PermissionCatalog.InstitutionAcademicRead,
+                    PermissionCatalog.InstitutionAcademicYearsRead,
+                    PermissionCatalog.InstitutionAcademicGradesRead,
+                    PermissionCatalog.InstitutionAcademicSubjectsRead,
+                    PermissionCatalog.InstitutionAcademicAssignmentsRead,
                     PermissionCatalog.InstitutionAcademicManage,
                     PermissionCatalog.InstitutionEnrollmentsRead,
                     PermissionCatalog.InstitutionAttendanceRead,
@@ -205,8 +227,13 @@ public static class SystemRoleCatalog
                     PermissionCatalog.InstitutionReportCardsExport,
                     PermissionCatalog.InstitutionContextRead,
                     PermissionCatalog.InstitutionStudentsRead,
+                    PermissionCatalog.InstitutionGuardiansRead,
                     PermissionCatalog.InstitutionStudentsManage,
                     PermissionCatalog.InstitutionAcademicRead,
+                    PermissionCatalog.InstitutionAcademicYearsRead,
+                    PermissionCatalog.InstitutionAcademicGradesRead,
+                    PermissionCatalog.InstitutionAcademicSubjectsRead,
+                    PermissionCatalog.InstitutionAcademicAssignmentsRead,
                     PermissionCatalog.InstitutionEnrollmentsRead,
                     PermissionCatalog.InstitutionEnrollmentsManage,
                     PermissionCatalog.InstitutionReportCardsRead,
@@ -218,7 +245,8 @@ public static class SystemRoleCatalog
                 "Trabaja únicamente con sus secciones y asignaturas asignadas para asistencia y calificaciones.",
                 [
                     PermissionCatalog.InstitutionContextRead,
-                    PermissionCatalog.InstitutionStudentsRead,
+                    // Solo datos académicos para los selectores de asistencia y calificaciones:
+                    // el docente no ve las pestañas de Estudiantes ni de organización académica.
                     PermissionCatalog.InstitutionAcademicRead,
                     PermissionCatalog.InstitutionAttendanceRead,
                     PermissionCatalog.InstitutionAttendanceRecord,

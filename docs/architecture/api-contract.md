@@ -130,18 +130,18 @@ La gestión de roles personalizados (`POST/PUT/DELETE /api/tenant/roles`) exige 
 
 | Método y ruta | Permiso | Cuerpo | Respuesta |
 | --- | --- | --- | --- |
-| `GET /api/tenant/academic/overview` | `institution.academic.read` | — | `AcademicStructureOverviewDto` |
-| `GET /api/tenant/academic/years` | `institution.academic.read` | — | `AcademicYearDto[]` |
+| `GET /api/tenant/academic/overview` | `institution.academic.read` (`TeacherAssignments` vacío sin `institution.academic.assignments.read`) | — | `AcademicStructureOverviewDto` |
+| `GET /api/tenant/academic/years` | `institution.academic.years.read` | — | `AcademicYearDto[]` |
 | `POST /api/tenant/academic/years` | `institution.academic.manage` | `{ "code", "name", "startDate", "endDate" }` | 201 `AcademicYearDto` |
 | `POST /api/tenant/academic/years/{id}/close` | `institution.academic.manage` | — | 204 |
 | `POST /api/tenant/academic/years/{id}/reopen` | `institution.academic.manage` | — | 204 |
-| `GET /api/tenant/academic/grade-levels` | `institution.academic.read` | — | `GradeLevelDto[]` |
+| `GET /api/tenant/academic/grade-levels` | `institution.academic.grades.read` | — | `GradeLevelDto[]` |
 | `POST /api/tenant/academic/grade-levels` | `institution.academic.manage` | `{ "stage", "officialGradeNumber", "code", "displayName" }` | 201 `GradeLevelDto` |
-| `GET /api/tenant/academic/sections` | `institution.academic.read` | — | `SchoolSectionDto[]` |
+| `GET /api/tenant/academic/sections` | `institution.academic.grades.read` | — | `SchoolSectionDto[]` |
 | `POST /api/tenant/academic/sections` | `institution.academic.manage` | `{ "academicYearId", "gradeLevelId", "code", "shift", "capacity" }` | 201 `SchoolSectionDto` |
-| `GET /api/tenant/academic/subjects` | `institution.academic.read` | — | `SubjectDto[]` |
+| `GET /api/tenant/academic/subjects` | `institution.academic.subjects.read` | — | `SubjectDto[]` |
 | `POST /api/tenant/academic/subjects` | `institution.academic.manage` | `{ "code", "name" }` | 201 `SubjectDto` |
-| `GET /api/tenant/academic/teacher-assignments` | `institution.academic.read` | — | `TeacherAssignmentDto[]` |
+| `GET /api/tenant/academic/teacher-assignments` | `institution.academic.assignments.read` | — | `TeacherAssignmentDto[]` |
 | `POST /api/tenant/academic/teacher-assignments` | `institution.academic.manage` | `{ "sectionId", "subjectId", "teacherMembershipId", "weeklyHours" }` | 201 `TeacherAssignmentDto` |
 
 Solo puede haber un año escolar abierto por colegio. Crear o reabrir otro requiere cerrar primero el abierto, aunque las fechas no se solapen. Si existe otro abierto, ambos endpoints responden `409 application/problem+json` con `title: AcademicYear.OpenYearExists` y un mensaje que identifica el año que debe cerrarse. Las operaciones de creación, cierre y reapertura se serializan por colegio dentro de una transacción, reutilizando el bloqueo de escrituras institucionales, para proteger también las solicitudes concurrentes. El cierre es explícito; la fecha de fin no cierra automáticamente el año. Los registros históricos existentes se conservan.
@@ -154,12 +154,12 @@ Crear un grado equivalente en el mismo nivel educativo del colegio responde `409
 
 | Método y ruta | Permiso | Cuerpo | Respuesta |
 | --- | --- | --- | --- |
-| `GET /api/tenant/students/overview` | `institution.students.read` | — | `StudentDirectoryOverviewDto` |
+| `GET /api/tenant/students/overview` | `institution.students.read` o `institution.guardians.read` (cada lista solo con su permiso) | — | `StudentDirectoryOverviewDto` |
 | `GET /api/tenant/students` | `institution.students.read` | — | `StudentDto[]` |
 | `POST /api/tenant/students` | `institution.students.manage` | `{ "studentCode", "firstName", "lastName", "birthDate", "sigerdExternalId" }` | 201 `StudentDto` |
 | `POST /api/tenant/students/{id}/deactivate` | `institution.students.manage` | — | 204 |
 | `POST /api/tenant/students/{id}/activate` | `institution.students.manage` | — | 204 |
-| `GET /api/tenant/students/guardians` | `institution.students.read` | — | `GuardianDto[]` |
+| `GET /api/tenant/students/guardians` | `institution.guardians.read` | — | `GuardianDto[]` |
 | `POST /api/tenant/students/guardians` | `institution.students.manage` | `{ "fullName", "email", "phoneNumber" }` | 201 `GuardianDto` |
 | `POST /api/tenant/students/{studentId}/guardians` | `institution.students.manage` | `{ "guardianId", "relationshipType", "hasAcademicAccess", "hasFinancialResponsibility", "hasPickupAuthorization" }` | 201 `StudentGuardianSummaryDto` |
 | `DELETE /api/tenant/students/{studentId}/guardians/{guardianId}` | `institution.students.manage` | — | 204 |
@@ -236,7 +236,7 @@ Cada resultado de materia en `FinalReviewWorkspaceDto.students[].subjects[]` inc
 
 | Método y ruta | Permiso | Cuerpo o resultado |
 | --- | --- | --- |
-| `GET /api/tenant/academic/sections/{id}/tutor` | `institution.academic.read` | `SectionTutorDto` o `null`. |
+| `GET /api/tenant/academic/sections/{id}/tutor` | `institution.academic.grades.read` | `SectionTutorDto` o `null`. |
 | `PUT /api/tenant/academic/sections/{id}/tutor` | `institution.academic.manage` | `{ teacherMembershipId }`; designa un docente activo del mismo colegio. |
 | `GET /api/tenant/report-cards/tutored-sections` | `institution.report-cards.read` | `TutoredSectionDto[]`: disponibilidad y publicaciones pendientes sin notas nuevas. |
 | `GET /api/tenant/report-cards/final-review?sectionId=` | `institution.report-cards.review` | `FinalReviewWorkspaceDto`: matriz anual, capacidades, huella de fuentes, revisión aprobada e históricos emitidos. |

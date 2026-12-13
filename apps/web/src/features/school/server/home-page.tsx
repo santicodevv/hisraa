@@ -22,10 +22,12 @@ export async function SchoolHomeContent() {
     capabilities?.modules.some((item) => item.code === module && item.canRead) === true;
   const [academic, directory, enrollments] = context
     ? await Promise.all([
-        readable("institution.academic.read", "academic")
+        // El resumen académico del inicio enlaza a la pestaña Años escolares.
+        readable("institution.academic.years.read", "academic")
           ? serverApiFetch<AcademicStructureOverviewDto>("/api/tenant/academic/overview")
           : Promise.resolve(null),
-        readable("institution.students.read", "students")
+        readable("institution.students.read", "students") ||
+        readable("institution.guardians.read", "students")
           ? serverApiFetch<StudentDirectoryOverviewDto>("/api/tenant/students/overview")
           : Promise.resolve(null),
         readable("institution.enrollments.read", "enrollments")

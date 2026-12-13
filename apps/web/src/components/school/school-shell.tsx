@@ -1,9 +1,11 @@
 import { LogoutButton } from "@/components/auth/logout-button";
 import { AppShell } from "@/components/shell/app-shell";
 import {
+  getDeniedSchoolNavItem,
   getSchoolNavigationItems,
   getActiveSchoolNavigationItem,
 } from "@/features/school/navigation/school-navigation";
+import { SchoolSectionDenied } from "./school-section-denied";
 import { SchoolPageAccess, type SchoolPageAccessProps } from "./school-page-access";
 
 export function SchoolShell(props: SchoolPageAccessProps) {
@@ -12,6 +14,8 @@ export function SchoolShell(props: SchoolPageAccessProps) {
   const context = contextResult.data;
   const navItems = getSchoolNavigationItems(context.permissions, context.roles);
   const activeKey = getActiveSchoolNavigationItem(navItems, returnTo)?.key ?? "/";
+  // Bloquea la entrada directa por URL a pestañas que el rol no incluye (la API también las niega).
+  const denied = getDeniedSchoolNavItem(returnTo, context.permissions, context.roles);
   return (
     <SchoolPageAccess {...props} hideCommercialStatus>
       <AppShell
@@ -38,7 +42,7 @@ export function SchoolShell(props: SchoolPageAccessProps) {
           ),
         }}
       >
-        {children}
+        {denied ? <SchoolSectionDenied label={denied.label} /> : children}
       </AppShell>
     </SchoolPageAccess>
   );

@@ -51,7 +51,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     label: "Responsables",
     icon: "heart",
     group: "Estudiantes",
-    permission: "institution.students.read",
+    permission: "institution.guardians.read",
   },
   {
     tab: "academic",
@@ -59,7 +59,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     label: "Años escolares",
     icon: "calendarDays",
     group: "Académico",
-    permission: "institution.academic.read",
+    permission: "institution.academic.years.read",
   },
   {
     tab: "academic",
@@ -67,7 +67,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     label: "Grados y secciones",
     icon: "graduationCap",
     group: "Académico",
-    permission: "institution.academic.read",
+    permission: "institution.academic.grades.read",
   },
   {
     tab: "academic",
@@ -75,7 +75,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     label: "Materias",
     icon: "book",
     group: "Académico",
-    permission: "institution.academic.read",
+    permission: "institution.academic.subjects.read",
   },
   {
     tab: "academic",
@@ -83,7 +83,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     label: "Carga docente",
     icon: "users",
     group: "Académico",
-    permission: "institution.academic.read",
+    permission: "institution.academic.assignments.read",
   },
   {
     tab: "enrollments",
@@ -195,4 +195,25 @@ export function getActiveSchoolNavigationItem(
         (item) => path === item.href || (item.href !== "/" && path.startsWith(item.href + "/")),
       ) ?? items.find((item) => item.key === fallbackKey)
   );
+}
+
+/**
+ * Pestaña a la que corresponde la ruta y que el usuario NO puede abrir, o null si tiene acceso.
+ * Se usa para bloquear la entrada directa por URL, no solo para ocultar el menú.
+ */
+export function getDeniedSchoolNavItem(
+  pathname: string,
+  permissions: readonly string[],
+  roles: readonly { code: string }[] = [],
+): SchoolNavItem | null {
+  const path = normalizeSchoolPath(pathname.split(/[?#]/)[0] ?? "/");
+  const match = [...SCHOOL_NAV_ITEMS]
+    .filter((item) => item.href !== "/")
+    .sort((a, b) => b.href.length - a.href.length)
+    .find((item) => path === item.href || path.startsWith(item.href + "/"));
+  if (!match) return null;
+  const allowed =
+    (!match.permission || permissions.includes(match.permission)) &&
+    (!match.requiredRole || roles.some((role) => role.code === match.requiredRole));
+  return allowed ? null : match;
 }

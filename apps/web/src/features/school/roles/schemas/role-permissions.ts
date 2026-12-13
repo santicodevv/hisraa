@@ -29,6 +29,26 @@ export const PERMISSION_AREA_DEFINITIONS: readonly PermissionAreaDefinition[] = 
   { id: "reports", title: "Reportes", modules: ["Reports"] },
 ];
 
+/**
+ * Permisos que deciden qué pestañas del portal ve un rol (menú, página y API). Se muestran
+ * primero en el editor, en el orden del menú.
+ */
+export const TAB_VISIBILITY_PERMISSIONS: readonly string[] = [
+  "institution.students.read",
+  "institution.guardians.read",
+  "institution.academic.years.read",
+  "institution.academic.grades.read",
+  "institution.academic.subjects.read",
+  "institution.academic.assignments.read",
+  "institution.enrollments.read",
+  "institution.attendance.read",
+  "institution.grading.read",
+  "institution.report-cards.read",
+  "institution.members.read",
+];
+
+export const TAB_VISIBILITY_GROUP_ID = "tabs";
+
 export interface PermissionAreaGroup {
   id: string;
   title: string;
@@ -55,8 +75,17 @@ export function groupVisiblePermissions(
     buckets.set(area.id, { id: area.id, title: area.title, permissions: [] });
   }
   const fallback: PermissionAreaGroup = { id: "other", title: "Otros permisos", permissions: [] };
+  const tabs: PermissionAreaGroup = {
+    id: TAB_VISIBILITY_GROUP_ID,
+    title: "Pestañas visibles",
+    permissions: TAB_VISIBILITY_PERMISSIONS.map((code) =>
+      visible.find((permission) => permission.code === code),
+    ).filter((permission): permission is PermissionDefinitionDto => Boolean(permission)),
+  };
+  const tabCodes = new Set(tabs.permissions.map((permission) => permission.code));
 
   for (const permission of visible) {
+    if (tabCodes.has(permission.code)) continue;
     const area = moduleToArea.get(permission.module);
     if (area) {
       buckets.get(area.id)!.permissions.push(permission);
@@ -65,7 +94,7 @@ export function groupVisiblePermissions(
     }
   }
 
-  const groups = Array.from(buckets.values()).filter((group) => group.permissions.length > 0);
+  const groups = [tabs, ...buckets.values()].filter((group) => group.permissions.length > 0);
   if (fallback.permissions.length > 0) {
     groups.push(fallback);
   }
