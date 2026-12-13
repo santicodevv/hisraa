@@ -1,6 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <EmbeddedResource Include="Modules\Identity\Infrastructure\EmailAssets\*.png" LogicalName="HisraaEmail.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Hisraa.SharedKernel\Hisraa.SharedKernel.csproj" />
   </ItemGroup>
 

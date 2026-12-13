@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Mail;
+using System.Net.Mime;
+using System.Text;
 using Hisraa.Modules.Modules.Identity.Contracts;
 using Microsoft.Extensions.Options;
 
@@ -10,14 +12,12 @@ internal sealed class SmtpInvitationEmailSender(IOptions<InvitationOptions> opti
     public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.SmtpHost)
         && MailAddress.TryCreate(options.Value.FromAddress, out _);
     public Task SendAsync(string email, string acceptanceUrl, CancellationToken cancellationToken = default) =>
-        SendMessageAsync(email, acceptanceUrl, "Invitación para administrar su colegio en Hisraa",
-            "Ha recibido una invitación para administrar su colegio. Tiene una vigencia de 48 horas y solo puede aceptarse una vez. Si ya tiene una cuenta, confirme su contraseña actual. Si no esperaba esta invitación, puede ignorarla.", cancellationToken);
+        SendMessageAsync(email, HisraaEmails.Invitation(acceptanceUrl), cancellationToken);
 
     public Task SendPasswordResetAsync(string email, string resetUrl, CancellationToken cancellationToken = default) =>
-        SendMessageAsync(email, resetUrl, "Restablezca su contraseña de Hisraa",
-            "Abra el enlace para establecer una nueva contraseña. Vence en 30 minutos y es de un solo uso. Si no solicitó este cambio, ignore este correo.", cancellationToken);
+        SendMessageAsync(email, HisraaEmails.PasswordReset(resetUrl), cancellationToken);
 
-    private async Task SendMessageAsync(string email, string acceptanceUrl, string subject, string body, CancellationToken cancellationToken)
+    private async Task SendMessageAsync(string email, RenderedEmail message, CancellationToken cancellationToken)
     {
         StagingMailGuard.EnsureAllowed(options.Value, email);
         var settings = options.Value;
@@ -30,9 +30,21 @@ internal sealed class SmtpInvitationEmailSender(IOptions<InvitationOptions> opti
         };
         using var mail = new MailMessage(settings.FromAddress, email)
         {
-            Subject = subject,
-            Body = body + "\n\n" + acceptanceUrl
+            Subject = message.Subject,
+            SubjectEncoding = Encoding.UTF8,
+            Body = message.Text,
+            BodyEncoding = Encoding.UTF8
         };
+        var htmlView = AlternateView.CreateAlternateViewFromString(message.Html, Encoding.UTF8, MediaTypeNames.Text.Html);
+        foreach (var image in message.Images)
+        {
+            htmlView.LinkedResources.Add(new LinkedResource(new MemoryStream(image.Content), "image/png")
+            {
+                ContentId = image.ContentId,
+                TransferEncoding = TransferEncoding.Base64
+            });
+        }
+        mail.AlternateViews.Add(htmlView);
         await client.SendMailAsync(mail, cancellationToken);
     }
 }

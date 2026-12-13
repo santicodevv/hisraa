@@ -13,14 +13,12 @@ internal sealed class ResendInvitationEmailSender(HttpClient http, IOptions<Invi
     public void Dispose() => http.Dispose();
     public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.ResendApiKey) && MailAddress.TryCreate(options.Value.FromAddress, out _);
     public Task SendAsync(string email, string acceptanceUrl, CancellationToken cancellationToken = default) =>
-        SendMessageAsync(email, acceptanceUrl, "Active su acceso a Hisraa",
-            "Ha recibido una invitación para administrar su colegio. Abra el enlace para establecer su contraseña o confirmar la actual si ya tiene cuenta. El enlace vence en 48 horas y es de un solo uso.", cancellationToken);
+        SendMessageAsync(email, acceptanceUrl, HisraaEmails.Invitation(acceptanceUrl), cancellationToken);
 
     public Task SendPasswordResetAsync(string email, string resetUrl, CancellationToken cancellationToken = default) =>
-        SendMessageAsync(email, resetUrl, "Restablezca su contraseña de Hisraa",
-            "Abra el enlace para establecer una nueva contraseña. Vence en 30 minutos y es de un solo uso. Si no solicitó este cambio, ignore este correo.", cancellationToken);
+        SendMessageAsync(email, resetUrl, HisraaEmails.PasswordReset(resetUrl), cancellationToken);
 
-    private async Task SendMessageAsync(string email, string acceptanceUrl, string subject, string body, CancellationToken cancellationToken)
+    private async Task SendMessageAsync(string email, string acceptanceUrl, RenderedEmail message, CancellationToken cancellationToken)
     {
         StagingMailGuard.EnsureAllowed(options.Value, email);
         if (!IsConfigured) throw new InvalidOperationException("Resend no está configurado.");
@@ -31,8 +29,16 @@ internal sealed class ResendInvitationEmailSender(HttpClient http, IOptions<Invi
         {
             from = options.Value.FromAddress,
             to = new[] { email },
-            subject,
-            text = body + "\n\n" + acceptanceUrl
+            subject = message.Subject,
+            html = message.Html,
+            text = message.Text,
+            attachments = message.Images.Select(image => new
+            {
+                filename = image.FileName,
+                content = Convert.ToBase64String(image.Content),
+                content_type = "image/png",
+                content_id = image.ContentId
+            }).ToArray()
         });
         using var response = await http.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
