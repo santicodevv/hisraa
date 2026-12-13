@@ -269,3 +269,23 @@ export function transferTargetLabel(target: CourseTransferTargetDto) {
 export function seatsLabel(count: number) {
   return `${count} ${count === 1 ? "cupo disponible" : "cupos disponibles"}`;
 }
+
+export const COURSE_ROSTER_PAGE_SIZE = 10;
+
+/** Página de la lista del curso; la página se ajusta al rango válido. */
+export function paginateRoster<T>(
+  items: readonly T[],
+  page: number,
+  pageSize = COURSE_ROSTER_PAGE_SIZE,
+) {
+  const pages = Math.max(1, Math.ceil(items.length / pageSize));
+  const current = Math.min(Math.max(1, page), pages);
+  const start = (current - 1) * pageSize;
+  return {
+    items: items.slice(start, start + pageSize),
+    page: current,
+    pages,
+    total: items.length,
+    start,
+  };
+}

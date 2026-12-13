@@ -8,6 +8,7 @@ import type { CourseDetailDto } from "../schemas/course-schemas";
 import type { CourseDetailState } from "../hooks/use-course-detail";
 import type { CoursePlacementState } from "../hooks/use-course-placement";
 import type { CourseStudentActionsState } from "../hooks/use-course-student-actions";
+import { SchoolPagination } from "../../components/school-pagination";
 import { CourseRosterRow } from "./course-roster-row";
 import styles from "./courses.module.css";
 
@@ -62,17 +63,28 @@ export function CourseStudentsTab({
           }
         />
       ) : (
-        <ul className={styles.list}>
-          {state.students.map((student, index) => (
-            <CourseRosterRow
-              key={student.enrollmentId}
-              student={student}
-              index={index}
-              actions={actions}
-              canTransfer={detail.transferTargets.length > 0}
+        <>
+          <ul className={styles.list} key={state.roster.page}>
+            {state.roster.items.map((student, index) => (
+              <CourseRosterRow
+                key={student.enrollmentId}
+                student={student}
+                index={index}
+                actions={actions}
+                canTransfer={detail.transferTargets.length > 0}
+              />
+            ))}
+          </ul>
+          {state.roster.pages > 1 && (
+            <SchoolPagination
+              variant="school"
+              page={state.roster.page}
+              pages={state.roster.pages}
+              total={state.roster.total}
+              onPage={state.setPage}
             />
-          ))}
-        </ul>
+          )}
+        </>
       )}
     </section>
   );

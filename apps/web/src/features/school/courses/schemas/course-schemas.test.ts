@@ -15,6 +15,7 @@ import {
   transferTargetLabel,
   type CourseStudentDto,
   type CourseSummaryDto,
+  paginateRoster,
 } from "./course-schemas";
 
 function course(over: Partial<CourseSummaryDto>): CourseSummaryDto {
@@ -123,5 +124,20 @@ describe("esquemas de cursos", () => {
     expect(
       transferTargetLabel({ sectionId: "s", label: "1.º B", capacity: 30, activeCount: 29 }),
     ).toBe("1.º B · 1 cupo");
+  });
+});
+
+describe("paginateRoster", () => {
+  const items = Array.from({ length: 23 }, (_, i) => i);
+  it("splits into pages of 10 and clamps the page", () => {
+    expect(paginateRoster(items, 1)).toMatchObject({
+      page: 1,
+      pages: 3,
+      total: 23,
+      items: items.slice(0, 10),
+    });
+    expect(paginateRoster(items, 3).items).toEqual([20, 21, 22]);
+    expect(paginateRoster(items, 9).page).toBe(3);
+    expect(paginateRoster([], 1)).toMatchObject({ page: 1, pages: 1, items: [] });
   });
 });

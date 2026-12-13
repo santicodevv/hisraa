@@ -3,6 +3,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   filterRoster,
+  paginateRoster,
   parseCourseTab,
   type CourseDetailDto,
   type CourseTab,
@@ -12,12 +13,18 @@ export function useCourseDetail(detail: CourseDetailDto | null) {
   const router = useRouter();
   const search = useSearchParams();
   const [tab, setTab] = useState<CourseTab>(() => parseCourseTab(search.get("tab")));
-  const [query, setQuery] = useState("");
+  const [query, setQueryState] = useState("");
+  const [page, setPage] = useState(1);
   const [refreshing, startRefresh] = useTransition();
   const students = useMemo(
     () => filterRoster(detail?.students ?? [], query),
     [detail?.students, query],
   );
+  const roster = useMemo(() => paginateRoster(students, page), [students, page]);
+  function setQuery(value: string) {
+    setQueryState(value);
+    setPage(1);
+  }
   function changeTab(value: string) {
     const next = parseCourseTab(value);
     setTab(next);
@@ -36,6 +43,8 @@ export function useCourseDetail(detail: CourseDetailDto | null) {
     query,
     setQuery,
     students,
+    roster,
+    setPage,
     refreshing,
     refresh: () => startRefresh(() => router.refresh()),
   };
