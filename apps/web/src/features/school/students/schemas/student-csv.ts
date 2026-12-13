@@ -1,34 +1,66 @@
 import type { BulkStudentImportRow } from "@/lib/api/types";
 
-export const STUDENT_CSV_HEADERS = [
-  "studentCode",
-  "firstName",
-  "lastName",
-  "birthDate",
-  "sex",
-  "nationality",
-  "sigerdExternalId",
-  "province",
-  "municipality",
-  "sector",
-  "streetAddress",
-] as const;
+type StudentCsvField = Exclude<keyof BulkStudentImportRow, "rowNumber">;
+
+/**
+ * CSV columns. Schools see Spanish headers; the API keeps English field names.
+ * `aliases` keeps files made with the previous English template working.
+ */
+const STUDENT_CSV_COLUMNS: readonly {
+  field: StudentCsvField;
+  header: string;
+  aliases: readonly string[];
+  required?: boolean;
+}[] = [
+  { field: "studentCode", header: "Código", aliases: ["studentCode"], required: true },
+  { field: "firstName", header: "Nombres", aliases: ["firstName", "Nombre"], required: true },
+  { field: "lastName", header: "Apellidos", aliases: ["lastName", "Apellido"], required: true },
+  {
+    field: "birthDate",
+    header: "Fecha de nacimiento (AAAA-MM-DD)",
+    aliases: ["birthDate", "Fecha de nacimiento"],
+    required: true,
+  },
+  { field: "sex", header: "Sexo", aliases: ["sex"] },
+  { field: "nationality", header: "Nacionalidad", aliases: ["nationality"] },
+  { field: "sigerdExternalId", header: "ID SIGERD", aliases: ["sigerdExternalId", "SIGERD"] },
+  { field: "province", header: "Provincia", aliases: ["province"] },
+  { field: "municipality", header: "Municipio", aliases: ["municipality"] },
+  { field: "sector", header: "Sector", aliases: ["sector"] },
+  { field: "streetAddress", header: "Dirección", aliases: ["streetAddress", "Direccion"] },
+];
+
+export const STUDENT_CSV_HEADERS = STUDENT_CSV_COLUMNS.map((column) => column.header);
 
 export const STUDENT_CSV_TEMPLATE = [
   STUDENT_CSV_HEADERS.join(","),
-  "EST-2026-001,María,Pérez Gómez,2014-05-18,Female,Dominicana,SIG-000123,Santo Domingo,Santo Domingo Este,Ozama,Calle Central #14",
+  "EST-2026-001,María,Pérez Gómez,2014-05-18,Femenino,Dominicana,SIG-000123,Santo Domingo,Santo Domingo Este,Ozama,Calle Central #14",
 ].join("\r\n");
 
 export function buildStudentCsvTemplate(): string {
   return `\uFEFF${STUDENT_CSV_TEMPLATE}\r\n`;
 }
 
+/** Case, accent, spacing and "(hint)" insensitive key for a header. */
+function headerKey(header: string): string {
+  return header
+    .replace(/\(.*?\)/g, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+const FIELD_BY_HEADER_KEY = new Map<string, StudentCsvField>(
+  STUDENT_CSV_COLUMNS.flatMap((column) =>
+    [column.header, ...column.aliases].map((name) => [headerKey(name), column.field] as const),
+  ),
+);
+
 export interface StudentCsvParseResult {
   rows: BulkStudentImportRow[];
   error: string | null;
 }
-
-const REQUIRED_HEADERS = ["studentcode", "firstname", "lastname", "birthdate"] as const;
 
 function detectDelimiter(headerLine: string): "," | ";" {
   let commaCount = 0;
@@ -136,15 +168,17 @@ export function parseStudentCsvText(rawText: string): StudentCsvParseResult {
     };
   }
 
-  const headerIndex = new Map<string, number>();
+  const fieldIndex = new Map<StudentCsvField, number>();
   records[0].fields.forEach((rawHeader, index) => {
-    const normalized = rawHeader.trim().toLowerCase();
-    if (normalized) {
-      headerIndex.set(normalized, index);
+    const field = FIELD_BY_HEADER_KEY.get(headerKey(rawHeader));
+    if (field && !fieldIndex.has(field)) {
+      fieldIndex.set(field, index);
     }
   });
 
-  const missingHeaders = REQUIRED_HEADERS.filter((header) => !headerIndex.has(header));
+  const missingHeaders = STUDENT_CSV_COLUMNS.filter(
+    (column) => column.required && !fieldIndex.has(column.field),
+  ).map((column) => column.header);
   if (missingHeaders.length > 0) {
     return {
       rows: [],
@@ -152,24 +186,24 @@ export function parseStudentCsvText(rawText: string): StudentCsvParseResult {
     };
   }
 
-  const readField = (fields: string[], key: string): string => {
-    const index = headerIndex.get(key);
+  const readField = (fields: string[], field: StudentCsvField): string => {
+    const index = fieldIndex.get(field);
     return index === undefined ? "" : (fields[index] ?? "").trim();
   };
 
   const rows: BulkStudentImportRow[] = records.slice(1).map((record) => ({
     rowNumber: record.rowNumber,
-    studentCode: readField(record.fields, "studentcode"),
-    firstName: readField(record.fields, "firstname"),
-    lastName: readField(record.fields, "lastname"),
-    birthDate: readField(record.fields, "birthdate"),
-    sigerdExternalId: normalizeOptional(readField(record.fields, "sigerdexternalid")),
+    studentCode: readField(record.fields, "studentCode"),
+    firstName: readField(record.fields, "firstName"),
+    lastName: readField(record.fields, "lastName"),
+    birthDate: readField(record.fields, "birthDate"),
+    sigerdExternalId: normalizeOptional(readField(record.fields, "sigerdExternalId")),
     sex: normalizeOptional(readField(record.fields, "sex")),
     nationality: normalizeOptional(readField(record.fields, "nationality")),
     province: normalizeOptional(readField(record.fields, "province")),
     municipality: normalizeOptional(readField(record.fields, "municipality")),
     sector: normalizeOptional(readField(record.fields, "sector")),
-    streetAddress: normalizeOptional(readField(record.fields, "streetaddress")),
+    streetAddress: normalizeOptional(readField(record.fields, "streetAddress")),
   }));
 
   if (rows.length > 500) {
