@@ -8,6 +8,7 @@ import { useAcademicWorkspace, type AcademicDrawerKind } from "../hooks/use-acad
 import { AcademicDirectory } from "./academic-directory";
 import { AcademicRecordForm } from "./academic-record-form";
 import { AcademicYearConfirmation } from "./academic-year-confirmation";
+import { AcademicDeleteConfirmation } from "./academic-delete-confirmation";
 import { SectionTutorPanel } from "./section-tutor-panel";
 import { AcademicPeriodsPanel } from "./academic-periods-panel";
 import { useSectionTutor } from "../hooks/use-section-tutor";
@@ -184,6 +185,7 @@ export function AcademicWorkspace({
         />
       )}
       {s.confirmation && manage && <AcademicYearConfirmation state={s} />}
+      {s.deletion.target && manage && <AcademicDeleteConfirmation deletion={s.deletion} />}
       {tutor.section && manage && <SectionTutorPanel state={tutor} members={members} />}
       {periods.year && <AcademicPeriodsPanel state={periods} canManage={manage} />}
     </div>

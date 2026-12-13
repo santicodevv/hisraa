@@ -360,4 +360,28 @@ public sealed class AcademicController(
         var result = await academicStructureService.AssignSectionTutorAsync(HttpContext.GetAuthenticatedUserId(), sectionId, request.TeacherMembershipId, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
+
+    [HttpDelete("years/{id:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<IActionResult> DeleteYear(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await academicStructureService.DeleteAcademicYearAsync(HttpContext.GetAuthenticatedUserId(), id, cancellationToken);
+        return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
+    }
+
+    [HttpDelete("grade-levels/{id:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<IActionResult> DeleteGradeLevel(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await academicStructureService.DeleteGradeLevelAsync(HttpContext.GetAuthenticatedUserId(), id, cancellationToken);
+        return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
+    }
+
+    [HttpDelete("sections/{id:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<IActionResult> DeleteSection(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await academicStructureService.DeleteSectionAsync(HttpContext.GetAuthenticatedUserId(), id, cancellationToken);
+        return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
+    }
 }

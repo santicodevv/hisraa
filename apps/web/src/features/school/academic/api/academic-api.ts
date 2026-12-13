@@ -173,3 +173,20 @@ export async function upsertAcademicPeriods(
     },
   );
 }
+
+const academicDeletePaths = {
+  year: "years",
+  grade: "grade-levels",
+  section: "sections",
+} as const;
+
+export async function deleteAcademicItem(
+  kind: keyof typeof academicDeletePaths,
+  id: string,
+  csrfToken: string,
+): Promise<ApiResult<void>> {
+  return bffFetch<void>(`tenant/academic/${academicDeletePaths[kind]}/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    csrfToken,
+  });
+}

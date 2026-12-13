@@ -100,6 +100,19 @@ export function AcademicYearDirectory({
                   {year.isClosed ? "Reabrir año" : "Cerrar año"}
                 </Button>
               )}
+              {canManage && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={s.isPending || s.deletion.isDeleting}
+                  aria-label={`Eliminar año escolar ${year.code}`}
+                  onClick={() =>
+                    s.deletion.request({ kind: "year", id: year.id, label: year.code })
+                  }
+                >
+                  Eliminar
+                </Button>
+              )}
             </div>
           </article>
         );

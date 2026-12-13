@@ -106,6 +106,18 @@ export function AcademicGradesDirectory({
                     Editar grado
                   </Button>
                 )}
+                {grade && (
+                  <Button
+                    variant="outline"
+                    disabled={s.isPending || s.deletion.isDeleting}
+                    aria-label={`Eliminar grado ${grade.displayName}`}
+                    onClick={() =>
+                      s.deletion.request({ kind: "grade", id: grade.id, label: grade.displayName })
+                    }
+                  >
+                    Eliminar grado
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   disabled={!grade || !s.activeAcademicYear || s.activeAcademicYear.isClosed}
@@ -155,6 +167,23 @@ export function AcademicGradesDirectory({
                               Editar
                             </Button>
                           )}
+                        {canManage && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={s.isPending || s.deletion.isDeleting}
+                            aria-label={`Eliminar sección ${section.code}`}
+                            onClick={() =>
+                              s.deletion.request({
+                                kind: "section",
+                                id: section.id,
+                                label: `${section.gradeLevelName} ${section.code}`,
+                              })
+                            }
+                          >
+                            Eliminar
+                          </Button>
+                        )}
                       </div>
                     </div>
                     <p className="text-school-small text-school-secondary mt-3">
