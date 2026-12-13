@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getActiveSchoolNavigationItem,
+  getDeniedSchoolNavItem,
   getSchoolNavigationItems,
   normalizeSchoolPath,
 } from "./school-navigation";
@@ -13,12 +14,56 @@ describe("navegación escolar", () => {
     ).toEqual(["/"]);
   });
 
-  it("agrupa estudiantes y responsables únicamente con lectura del directorio", () => {
-    const items = getSchoolNavigationItems(["institution.students.read"]);
+  it("muestra Estudiantes y Responsables solo con el permiso de cada pestaña", () => {
+    expect(getSchoolNavigationItems(["institution.students.read"]).map((i) => i.href)).toEqual([
+      "/",
+      "/students",
+    ]);
+    const items = getSchoolNavigationItems([
+      "institution.students.read",
+      "institution.guardians.read",
+    ]);
     expect(items.map((item) => item.href)).toEqual(["/", "/students", "/guardians"]);
     expect(items.filter((item) => item.group).every((item) => item.group === "Estudiantes")).toBe(
       true,
     );
+  });
+
+  it("el docente por defecto solo ve Inicio, Asistencia y Calificaciones", () => {
+    const teacher = [
+      "institution.context.read",
+      "institution.academic.read",
+      "institution.attendance.read",
+      "institution.attendance.record",
+      "institution.grading.read",
+      "institution.grading.record",
+      "institution.grading.publish",
+    ];
+    const paths = getSchoolNavigationItems(teacher).map((item) => item.href);
+    expect(paths).toEqual(expect.arrayContaining(["/", "/attendance", "/grading"]));
+    expect(paths).not.toContain("/students");
+    expect(paths).not.toContain("/academic/years");
+    expect(paths.some((path) => path.startsWith("/academic"))).toBe(false);
+  });
+
+  it("muestra cada pestaña académica por separado", () => {
+    const paths = getSchoolNavigationItems(["institution.academic.subjects.read"]).map(
+      (item) => item.href,
+    );
+    expect(paths).toEqual(["/", "/academic/subjects"]);
+  });
+
+  it("bloquea la entrada por URL a pestañas que el rol no incluye", () => {
+    const teacher = ["institution.academic.read", "institution.attendance.read"];
+    expect(getDeniedSchoolNavItem("/students", teacher)?.label).toBe("Estudiantes");
+    expect(getDeniedSchoolNavItem("/students/abc?tab=1", teacher)?.label).toBe("Estudiantes");
+    expect(getDeniedSchoolNavItem("/school/academic/years", teacher)?.label).toBe("Años escolares");
+    expect(getDeniedSchoolNavItem("/academic/sections/x", teacher)?.label).toBe(
+      "Grados y secciones",
+    );
+    expect(getDeniedSchoolNavItem("/attendance", teacher)).toBeNull();
+    expect(getDeniedSchoolNavItem("/", teacher)).toBeNull();
+    expect(getDeniedSchoolNavItem("/roles", ["institution.roles.manage"])?.label).toBe("Roles");
   });
 
   it("no introduce roles sin rol administrador ni auditoría ni soporte al mostrar los ajustes autorizados", () => {

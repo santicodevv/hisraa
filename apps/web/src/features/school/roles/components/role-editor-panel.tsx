@@ -13,6 +13,7 @@ import {
   formatPermissionsCount,
   isPermissionLocked,
   isPermissionUnavailable,
+  TAB_VISIBILITY_GROUP_ID,
 } from "../schemas/role-permissions";
 import styles from "./roles.module.css";
 
@@ -28,6 +29,8 @@ export function RoleEditorPanel({ state }: RoleEditorPanelProps) {
         state.selectedPermissions.includes(permission.code),
       );
     }
+    // «Pestañas visibles» siempre empieza abierto: es lo primero que se revisa de un rol.
+    initial[TAB_VISIBILITY_GROUP_ID] = true;
     if (Object.values(initial).every((v) => !v) && state.permissionGroups[0]) {
       initial[state.permissionGroups[0].id] = true;
     }

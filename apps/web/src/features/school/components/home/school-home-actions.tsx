@@ -31,7 +31,7 @@ const tasks = [
     label: "Organizar el año",
     description: "Grados, secciones y materias",
     href: "/academic/years",
-    permission: "institution.academic.read",
+    permission: "institution.academic.years.read",
     module: "academic",
     icon: GraduationCap,
   },

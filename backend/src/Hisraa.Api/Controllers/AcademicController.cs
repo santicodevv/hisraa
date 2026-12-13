@@ -11,18 +11,25 @@ namespace Hisraa.Api.Controllers;
 [ApiController]
 [Route("api/tenant/academic")]
 public sealed class AcademicController(
-    IAcademicStructureService academicStructureService) : ControllerBase
+    IAcademicStructureService academicStructureService,
+    IAuthorizationService authorizationService) : ControllerBase
 {
     [HttpGet("overview")]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicRead)]
     public async Task<ActionResult<AcademicStructureOverviewDto>> GetOverview(CancellationToken cancellationToken)
     {
+        // Años, secciones y materias alimentan los selectores de asistencia, calificaciones y
+        // matrícula. La carga docente solo se entrega a quien puede ver esa pestaña.
         var overview = await academicStructureService.GetOverviewAsync(cancellationToken);
+        if (!await this.HasPermissionAsync(authorizationService, PermissionCatalog.InstitutionAcademicAssignmentsRead))
+        {
+            overview = overview with { TeacherAssignments = [] };
+        }
         return Ok(overview);
     }
 
     [HttpGet("years")]
-    [Authorize(Policy = PermissionCatalog.InstitutionAcademicRead)]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicYearsRead)]
     public async Task<ActionResult<IReadOnlyList<AcademicYearDto>>> ListYears(CancellationToken cancellationToken)
     {
         var years = await academicStructureService.ListAcademicYearsAsync(cancellationToken);
@@ -72,7 +79,7 @@ public sealed class AcademicController(
     }
 
     [HttpGet("years/{id:guid}/periods")]
-    [Authorize(Policy = PermissionCatalog.InstitutionAcademicRead)]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicYearsRead)]
     public async Task<ActionResult<IReadOnlyList<AcademicPeriodDto>>> ListYearPeriods(
         Guid id,
         CancellationToken cancellationToken)
@@ -106,7 +113,7 @@ public sealed class AcademicController(
     }
 
     [HttpGet("grade-levels")]
-    [Authorize(Policy = PermissionCatalog.InstitutionAcademicRead)]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicGradesRead)]
     public async Task<ActionResult<IReadOnlyList<GradeLevelDto>>> ListGradeLevels(CancellationToken cancellationToken)
     {
         var gradeLevels = await academicStructureService.ListGradeLevelsAsync(cancellationToken);
@@ -222,7 +229,7 @@ public sealed class AcademicController(
     }
 
     [HttpGet("sections")]
-    [Authorize(Policy = PermissionCatalog.InstitutionAcademicRead)]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicGradesRead)]
     public async Task<ActionResult<IReadOnlyList<SchoolSectionDto>>> ListSections(
         [FromQuery] Guid? academicYearId,
         [FromQuery] Guid? gradeLevelId,
@@ -262,7 +269,7 @@ public sealed class AcademicController(
     }
 
     [HttpGet("subjects")]
-    [Authorize(Policy = PermissionCatalog.InstitutionAcademicRead)]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicSubjectsRead)]
     public async Task<ActionResult<IReadOnlyList<SubjectDto>>> ListSubjects(CancellationToken cancellationToken)
     {
         var subjects = await academicStructureService.ListSubjectsAsync(cancellationToken);
@@ -294,7 +301,7 @@ public sealed class AcademicController(
     }
 
     [HttpGet("teacher-assignments")]
-    [Authorize(Policy = PermissionCatalog.InstitutionAcademicRead)]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicAssignmentsRead)]
     public async Task<ActionResult<IReadOnlyList<TeacherAssignmentDto>>> ListTeacherAssignments(
         [FromQuery] Guid? academicYearId,
         [FromQuery] Guid? sectionId,
@@ -336,7 +343,7 @@ public sealed class AcademicController(
     }
 
     [HttpGet("sections/{sectionId:guid}/tutor")]
-    [Authorize(Policy = PermissionCatalog.InstitutionAcademicRead)]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicGradesRead)]
     public async Task<IActionResult> GetSectionTutor(Guid sectionId, CancellationToken cancellationToken)
     {
         var result = await academicStructureService.GetSectionTutorAsync(sectionId, cancellationToken);

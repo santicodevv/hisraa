@@ -11,14 +11,30 @@ namespace Hisraa.Api.Controllers;
 [ApiController]
 [Route("api/tenant/students")]
 public sealed class StudentsController(
-    IStudentDirectoryService studentDirectoryService) : ControllerBase
+    IStudentDirectoryService studentDirectoryService,
+    IAuthorizationService authorizationService) : ControllerBase
 {
+    /// <summary>
+    /// Resumen para las pestañas Estudiantes y Responsables: cada lista se entrega solo si el rol
+    /// puede ver su pestaña.
+    /// </summary>
     [HttpGet("overview")]
-    [Authorize(Policy = PermissionCatalog.InstitutionStudentsRead)]
+    [Authorize]
     public async Task<ActionResult<StudentDirectoryOverviewDto>> GetOverview(CancellationToken cancellationToken)
     {
+        var canSeeStudents = await this.HasPermissionAsync(authorizationService, PermissionCatalog.InstitutionStudentsRead);
+        var canSeeGuardians = await this.HasPermissionAsync(authorizationService, PermissionCatalog.InstitutionGuardiansRead);
+        if (!canSeeStudents && !canSeeGuardians)
+        {
+            return Forbid();
+        }
+
         var overview = await studentDirectoryService.GetOverviewAsync(cancellationToken);
-        return Ok(overview);
+        return Ok(overview with
+        {
+            Students = canSeeStudents ? overview.Students : [],
+            Guardians = canSeeGuardians ? overview.Guardians : [],
+        });
     }
 
     [HttpGet]
@@ -166,7 +182,7 @@ public sealed class StudentsController(
     }
 
     [HttpGet("guardians")]
-    [Authorize(Policy = PermissionCatalog.InstitutionStudentsRead)]
+    [Authorize(Policy = PermissionCatalog.InstitutionGuardiansRead)]
     public async Task<ActionResult<IReadOnlyList<GuardianDto>>> ListGuardians(CancellationToken cancellationToken)
     {
         var guardians = await studentDirectoryService.ListGuardiansAsync(cancellationToken);

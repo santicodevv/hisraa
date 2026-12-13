@@ -60,11 +60,12 @@ describe("agrupación y preservación de permisos de roles", () => {
   it("agrupa los permisos visibles por área en español y oculta SupportAccess y Audit", () => {
     const groups = groupVisiblePermissions(sampleCatalog);
     expect(groups.map((group) => group.title)).toEqual([
-      "Estudiantes y responsables",
+      "Pestañas visibles",
       "Organización académica",
       "Documentos y archivos",
       "Usuarios y roles",
     ]);
+    expect(groups[0]?.permissions.map((p) => p.code)).toEqual(["institution.students.read"]);
     const documentsGroup = groups.find((group) => group.id === "documents");
     expect(documentsGroup?.permissions.map((p) => p.code)).toEqual([
       "institution.documents.read",
