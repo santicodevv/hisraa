@@ -37,6 +37,13 @@ describe("navegación escolar", () => {
     );
   });
 
+  it("muestra Ubicación en cursos con el permiso de lectura de matrículas", () => {
+    const items = getSchoolNavigationItems(["institution.enrollments.read"]);
+    const item = items.find((entry) => entry.href === "/enrollments");
+    expect(item?.label).toBe("Ubicación en cursos");
+    expect(items.some((entry) => entry.label === "Matrículas")).toBe(false);
+  });
+
   it("el docente por defecto solo ve Inicio, Asistencia y Calificaciones", () => {
     const teacher = [
       "institution.context.read",

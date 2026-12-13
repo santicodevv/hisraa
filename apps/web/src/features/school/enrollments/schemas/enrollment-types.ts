@@ -1,16 +1,12 @@
+import type { PlacementOverviewDto } from "./placement-schemas";
 import type {
   AcademicYearDto,
-  StudentDto,
   SectionCapacitySnapshotDto,
   StudentEnrollmentDto,
   ProblemDetails,
 } from "@/lib/api/types";
 
 export type EnrollmentYear = Pick<AcademicYearDto, "id" | "code" | "isClosed">;
-export type EnrollmentStudent = Pick<
-  StudentDto,
-  "id" | "studentCode" | "fullName" | "sigerdExternalId" | "isActive"
->;
 export type EnrollmentSection = Pick<
   SectionCapacitySnapshotDto,
   | "sectionId"
@@ -48,12 +44,12 @@ export interface EnrollmentOverview {
   sectionCapacities: EnrollmentSection[];
 }
 export interface EnrollmentProblem {
-  source: "capabilities" | "academic" | "enrollments" | "students";
+  source: "capabilities" | "academic" | "enrollments" | "placements";
   problem: ProblemDetails;
 }
 export interface EnrollmentsWorkspaceData {
   years: EnrollmentYear[] | null;
-  students: EnrollmentStudent[] | null;
+  placements: PlacementOverviewDto | null;
   overview: EnrollmentOverview | null;
   problems: EnrollmentProblem[];
   canReadEnrollments: boolean;

@@ -25,13 +25,11 @@ import styles from "./enrollments.module.css";
 
 export function EnrollmentRoster({ state: s }: { state: EnrollmentsWorkspaceState }) {
   return (
-    <section className={styles.panel} aria-label="Estudiantes matriculados">
+    <section className={styles.panel} aria-label="Estudiantes ubicados">
       <header className={styles.rosterHeader}>
         <div className="min-w-0 flex-1">
           <h2 className={styles.rosterTitle}>
-            {s.selectedSection
-              ? enrollmentSectionLabel(s.selectedSection)
-              : "Estudiantes matriculados"}
+            {s.selectedSection ? enrollmentSectionLabel(s.selectedSection) : "Estudiantes ubicados"}
           </h2>
           <p className={styles.description}>
             {s.selectedSection
@@ -58,7 +56,7 @@ export function EnrollmentRoster({ state: s }: { state: EnrollmentsWorkspaceStat
             <TableHeader className="school:bg-school-surface school:border-t-0">
               <TableRow>
                 <TableHead>Estudiante</TableHead>
-                <TableHead>Fecha de matrícula</TableHead>
+                <TableHead>Fecha de ubicación</TableHead>
                 <TableHead>Perfil y estado</TableHead>
                 {s.canChangeStatus && (
                   <TableHead className="text-right">
@@ -147,18 +145,10 @@ export function EnrollmentRoster({ state: s }: { state: EnrollmentsWorkspaceStat
           }
           description={
             !s.selectedSection
-              ? "Organiza las secciones del año escolar para comenzar a matricular."
+              ? "Crea las secciones del año escolar para comenzar a ubicar estudiantes."
               : s.query
                 ? "Prueba otro nombre o código en esta sección."
-                : "Matricula a un estudiante para que aparezca al pasar lista y registrar notas."
-          }
-          action={
-            s.canEnroll && s.selectedSection && !s.query ? (
-              <Button onClick={s.openPanel}>
-                <SchoolIcon name="plus" />
-                Matricular estudiante
-              </Button>
-            ) : undefined
+                : "Ubica estudiantes desde «Por ubicar» para que aparezcan al pasar lista y registrar notas."
           }
         />
       )}

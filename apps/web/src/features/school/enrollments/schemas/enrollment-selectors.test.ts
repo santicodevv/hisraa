@@ -1,11 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import type { EnrollmentRecord, EnrollmentSection, EnrollmentStudent } from "./enrollment-types";
+import type { EnrollmentRecord, EnrollmentSection } from "./enrollment-types";
 import {
   deriveEnrollmentYears,
-  enrollmentStudentLabel,
-  selectAvailableEnrollmentSections,
-  selectEligibleEnrollmentStudents,
   selectEnrollmentSections,
   selectSectionEnrollments,
 } from "./enrollment-selectors";
@@ -27,20 +24,20 @@ function section(overrides: Partial<EnrollmentSection> = {}): EnrollmentSection 
     ...overrides,
   };
 }
-function student(overrides: Partial<EnrollmentStudent> = {}): EnrollmentStudent {
+interface Person {
+  id: string;
+  studentCode: string;
+  fullName: string;
+}
+function student(overrides: Partial<Person> = {}): Person {
   return {
     id: randomUUID(),
     studentCode: "QA-" + randomUUID().slice(0, 8),
     fullName: "José de prueba",
-    sigerdExternalId: null,
-    isActive: true,
     ...overrides,
   };
 }
-function record(
-  person: EnrollmentStudent,
-  overrides: Partial<EnrollmentRecord> = {},
-): EnrollmentRecord {
+function record(person: Person, overrides: Partial<EnrollmentRecord> = {}): EnrollmentRecord {
   return {
     id: randomUUID(),
     studentId: person.id,
@@ -54,7 +51,7 @@ function record(
   };
 }
 
-describe("elegibilidad y selección de matrículas", () => {
+describe("selección de matrículas por año y sección", () => {
   it("usa el catálogo de años disponible incluso si está vacío", () => {
     const sections = [section()];
     expect(deriveEnrollmentYears([], sections)).toEqual([]);
@@ -75,43 +72,13 @@ describe("elegibilidad y selección de matrículas", () => {
     expect(deriveEnrollmentYears(null, [])).toEqual([]);
   });
 
-  it("filtra secciones por año y sólo ofrece matrícula con cupo y año abierto", () => {
+  it("filtra secciones por año", () => {
     const available = section();
     const full = section({ availableSeats: 0, activeEnrollmentsCount: 20 });
     const closed = section({ isAcademicYearClosed: true });
     const otherYear = section({ academicYearId: yearB });
     const sections = [available, full, closed, otherYear];
     expect(selectEnrollmentSections(sections, yearA)).toEqual([available, full, closed]);
-    expect(selectAvailableEnrollmentSections(sections, yearA)).toEqual([available]);
-    expect(selectAvailableEnrollmentSections(sections, "")).toEqual([]);
-  });
-
-  it.each(["Active", "Transferred", "Withdrawn", "Promoted"] as const)(
-    "excluye una matrícula del mismo año aunque su estado sea %s",
-    (status) => {
-      const enrolled = student(),
-        eligible = student();
-      expect(
-        selectEligibleEnrollmentStudents(
-          [enrolled, eligible],
-          [record(enrolled, { status })],
-          yearA,
-        ),
-      ).toEqual([eligible]);
-    },
-  );
-
-  it("no excluye estudiantes por una matrícula de otro año y sí excluye expedientes inactivos", () => {
-    const otherYear = student(),
-      inactive = student({ isActive: false });
-    expect(
-      selectEligibleEnrollmentStudents(
-        [otherYear, inactive],
-        [record(otherYear, { academicYearId: yearB })],
-        yearA,
-      ),
-    ).toEqual([otherYear]);
-    expect(selectEligibleEnrollmentStudents([otherYear], [], "")).toEqual([]);
   });
 
   it("el listado de una sección muestra sólo matrículas activas de esa sección", () => {
@@ -132,13 +99,5 @@ describe("elegibilidad y selección de matrículas", () => {
     expect(selectSectionEnrollments([enrollment], target, "  JOSE ")).toEqual([enrollment]);
     expect(selectSectionEnrollments([enrollment], target, "qa-code")).toEqual([enrollment]);
     expect(selectSectionEnrollments([enrollment], target, "ausente")).toEqual([]);
-  });
-
-  it("etiqueta estudiantes con datos reales sin insertar identificadores ausentes", () => {
-    const person = student();
-    expect(enrollmentStudentLabel(person)).toBe(`${person.fullName} · ${person.studentCode}`);
-    expect(enrollmentStudentLabel({ ...person, sigerdExternalId: "QA-EXT" })).toBe(
-      `${person.fullName} · ${person.studentCode} · QA-EXT`,
-    );
   });
 });

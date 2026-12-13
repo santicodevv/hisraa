@@ -3,37 +3,70 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { EnrollmentsWorkspaceData } from "../schemas/enrollment-types";
-import { useEnrollmentsWorkspace } from "../hooks/use-enrollments-workspace";
+import type {
+  PlacementCandidateDto,
+  PlacementOverviewDto,
+  PlacementSectionDto,
+} from "../schemas/placement-schemas";
 import { EnrollmentsWorkspace } from "./enrollments-workspace";
-import { EnrollmentPanel } from "./enrollment-panel";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
-function data(): EnrollmentsWorkspaceData {
-  const yearId = randomUUID(),
-    sectionId = randomUUID();
+const gradeId = randomUUID();
+function placement(overrides: Partial<PlacementOverviewDto> = {}): PlacementOverviewDto {
+  const yearId = randomUUID();
   return {
-    years: [{ id: yearId, code: "QA-YEAR", isClosed: false }],
-    students: [
-      {
-        id: randomUUID(),
-        studentCode: "QA-PERSON",
-        fullName: "Persona elegible",
-        sigerdExternalId: null,
-        isActive: true,
-      },
-    ],
+    academicYearId: yearId,
+    academicYearCode: "QA-YEAR",
+    isClosed: false,
+    placedCount: 3,
+    candidates: [candidate()],
+    sections: [section()],
+    ...overrides,
+  };
+}
+function candidate(overrides: Partial<PlacementCandidateDto> = {}): PlacementCandidateDto {
+  return {
+    studentId: randomUUID(),
+    studentCode: "QA-PERSON",
+    studentFullName: "Persona por ubicar",
+    source: "Reinscription",
+    gradeLevelId: gradeId,
+    gradeLevelName: "Primero de prueba",
+    isRepeatingGrade: false,
+    promotionResult: "Promoted",
+    previousSchoolName: null,
+    ...overrides,
+  };
+}
+function section(overrides: Partial<PlacementSectionDto> = {}): PlacementSectionDto {
+  return {
+    sectionId: randomUUID(),
+    sectionCode: "A",
+    gradeLevelId: gradeId,
+    gradeLevelName: "Primero de prueba",
+    shift: "Morning",
+    capacity: 20,
+    activeCount: 5,
+    ...overrides,
+  };
+}
+function data(overview = placement()): EnrollmentsWorkspaceData {
+  const sectionId = randomUUID();
+  return {
+    years: [{ id: overview.academicYearId, code: "QA-YEAR", isClosed: overview.isClosed }],
+    placements: overview,
     overview: {
       enrollments: [],
       sectionCapacities: [
         {
           sectionId,
-          academicYearId: yearId,
+          academicYearId: overview.academicYearId,
           academicYearCode: "QA-YEAR",
-          isAcademicYearClosed: false,
+          isAcademicYearClosed: overview.isClosed,
           gradeLevelName: "Primero de prueba",
           sectionCode: "A",
           shift: "Morning",
@@ -50,28 +83,21 @@ function data(): EnrollmentsWorkspaceData {
     csrfToken: randomUUID(),
   };
 }
-function panel(input: EnrollmentsWorkspaceData) {
-  function Harness() {
-    const state = useEnrollmentsWorkspace(input);
-    return createElement(EnrollmentPanel, { state });
-  }
-  return renderToStaticMarkup(createElement(Harness));
-}
 function workspace(input: EnrollmentsWorkspaceData) {
   return renderToStaticMarkup(createElement(EnrollmentsWorkspace, { data: input }));
 }
 
-describe("estados de matrícula sin datos de ejemplo", () => {
+describe("estados de ubicación en cursos sin datos de ejemplo", () => {
   it("distingue la falta de permiso de una consulta vacía", () => {
     const input = data();
     input.canReadEnrollments = false;
     input.canManageEnrollments = false;
     input.overview = null;
-    input.students = null;
+    input.placements = null;
     const html = workspace(input);
-    expect(html).toContain("Sin permiso para consultar matrículas");
-    expect(html).not.toContain("Matricular estudiante");
-    expect(html).not.toContain("Persona elegible");
+    expect(html).toContain("Ubicación en cursos");
+    expect(html).toContain("Sin permiso para consultar la ubicación en cursos");
+    expect(html).not.toContain("Persona por ubicar");
   });
   it("preserva un error de capacidades sin llamarlo falta de permiso", () => {
     const input = data();
@@ -84,97 +110,67 @@ describe("estados de matrícula sin datos de ejemplo", () => {
     const html = workspace(input);
     expect(html).toContain("No se pudo cargar la información");
     expect(html).toContain("Reintentar");
-    expect(html).not.toContain("Sin permiso para consultar matrículas");
+    expect(html).not.toContain("Sin permiso para consultar");
   });
-  it("muestra años y secciones reales en vacío sin inventar una matrícula", () => {
-    const input = data();
-    input.years = [];
-    input.overview = { enrollments: [], sectionCapacities: [] };
-    input.students = [];
-    const html = workspace(input);
-    expect(html).toContain("No hay secciones en este año escolar.");
-    expect(html).not.toContain("QA-YEAR");
-    expect(html).not.toContain("Persona elegible");
+  it("abre en Por ubicar con resumen, cupos y candidatos agrupados por grado", () => {
+    const html = workspace(data());
+    expect(html).toContain("Por ubicar (1)");
+    expect(html).toContain("1 por ubicar · 3 ya ubicados");
+    expect(html).toContain("Primero de prueba A · 5/20 cupos");
+    expect(html).toContain("Persona por ubicar");
+    expect(html).toContain("QA-PERSON");
+    expect(html).toContain("Reinscrito");
+    expect(html).toContain("Promovido");
+    expect(html).toContain("Repartir en secciones");
     expect(html).not.toContain("Matricular estudiante");
   });
-  it("mantiene consulta de matrículas sin gestión ni enlace al expediente sin lectura de estudiantes", () => {
+  it("muestra el centro de procedencia solo de nuevos ingresos", () => {
+    const html = workspace(
+      data(
+        placement({
+          candidates: [
+            candidate({
+              source: "Admission",
+              promotionResult: null,
+              previousSchoolName: "Colegio de prueba",
+            }),
+          ],
+        }),
+      ),
+    );
+    expect(html).toContain("Nuevo ingreso");
+    expect(html).toContain("Procede de Colegio de prueba");
+    expect(html).not.toContain("Promovido");
+  });
+  it("sin gestión no ofrece edición masiva ni pie de guardado", () => {
     const input = data();
     input.canManageEnrollments = false;
-    input.canReadStudents = false;
-    input.students = null;
-    const section = input.overview!.sectionCapacities[0];
-    input.overview!.enrollments = [
-      {
-        id: randomUUID(),
-        studentId: randomUUID(),
-        studentCode: "QA-ENROLLED",
-        studentFullName: "Nombre autorizado de matrícula",
-        academicYearId: section.academicYearId,
-        sectionId: section.sectionId,
-        status: "Active",
-        enrolledAtUtc: "2026-11-25T00:00:00Z",
-      },
-    ];
     const html = workspace(input);
-    expect(html).toContain("Nombre autorizado de matrícula");
-    expect(html).not.toContain("Matricular estudiante");
-    expect(html).not.toContain('href="/students/');
+    expect(html).toContain("Persona por ubicar");
+    expect(html).not.toContain("Repartir en secciones");
+    expect(html).not.toContain("Seleccionar todos");
+    expect(html).not.toContain("con sección elegida");
   });
-  it("un año cerrado conserva historial pero no ofrece matriculación", () => {
+  it("sin candidatos muestra el estado vacío con enlaces a inscripciones y reinscripciones", () => {
+    const html = workspace(data(placement({ candidates: [] })));
+    expect(html).toContain("Todos los estudiantes reinscritos e inscritos ya tienen sección.");
+    expect(html).toContain('href="/students/admissions"');
+    expect(html).toContain('href="/students/reinscriptions"');
+    expect(html).toContain("0 por ubicar · 3 ya ubicados");
+  });
+  it("un año cerrado es de solo consulta", () => {
+    const html = workspace(data(placement({ isClosed: true })));
+    expect(html).toContain("está cerrado. La ubicación es solo de consulta.");
+    expect(html).toContain("Persona por ubicar");
+    expect(html).not.toContain("Repartir en secciones");
+    expect(html).not.toContain("con sección elegida");
+  });
+  it("conserva el aviso de fallo de ubicación sin inventar candidatos", () => {
     const input = data();
-    input.years![0].isClosed = true;
-    input.overview!.sectionCapacities[0].isAcademicYearClosed = true;
+    input.placements = null;
+    input.problems = [{ source: "placements", problem: { title: "Ubicación caída", status: 503 } }];
     const html = workspace(input);
-    expect(html).toContain("Año cerrado · Solo consulta");
-    expect(html).not.toContain("Matricular estudiante");
+    expect(html).toContain("No se pudo cargar la ubicación");
+    expect(html).not.toContain("Persona por ubicar");
   });
-  it("no permite editar la fecha asignada por el servidor", () => {
-    const html = panel(data());
-    expect(html).toContain("Se registra automáticamente al matricular");
-    expect(html).toMatch(/<input[^>]*readOnly=""/i);
-    expect(html).not.toContain('name="enrolledAtUtc"');
-    expect(html).not.toContain('name="enrollmentDate"');
-  });
-  it("excluye de las opciones estudiantes inactivos y cualquier matrícula del mismo año", () => {
-    const input = data();
-    const section = input.overview!.sectionCapacities[0];
-    const inactive = {
-      ...input.students![0],
-      id: randomUUID(),
-      fullName: "Persona inactiva",
-      isActive: false,
-    };
-    const withdrawn = {
-      ...input.students![0],
-      id: randomUUID(),
-      fullName: "Persona con matrícula retirada",
-    };
-    input.students!.push(inactive, withdrawn);
-    input.overview!.enrollments.push({
-      id: randomUUID(),
-      studentId: withdrawn.id,
-      studentCode: withdrawn.studentCode,
-      studentFullName: withdrawn.fullName,
-      academicYearId: section.academicYearId,
-      sectionId: section.sectionId,
-      status: "Withdrawn",
-      enrolledAtUtc: "2026-11-25T00:00:00Z",
-    });
-    const html = panel(input);
-    expect(html).toContain("Persona elegible");
-    expect(html).not.toContain("Persona inactiva");
-    expect(html).not.toContain("Persona con matrícula retirada");
-  });
-  it.each(["students", "sections"] as const)(
-    "sin %s disponibles bloquea sólo el envío y permite cancelar",
-    (reason) => {
-      const input = data();
-      if (reason === "students") input.students = [];
-      else input.overview!.sectionCapacities[0].availableSeats = 0;
-      const html = panel(input);
-      expect(html.match(/<button[^>]*disabled=""/g)).toHaveLength(1);
-      expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
-      expect(html).toContain("Cancelar");
-    },
-  );
 });

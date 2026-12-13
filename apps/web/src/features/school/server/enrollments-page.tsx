@@ -3,11 +3,9 @@ import { SchoolPageAccess } from "@/components/school/school-page-access";
 import { EnrollmentsWorkspace } from "../enrollments/components/enrollments-workspace";
 import { getSchoolContext, getSchoolCapabilities, schoolViewKey } from "./school-context";
 import { serverApiFetch } from "@/lib/api/server-api";
-import type {
-  AcademicStructureOverviewDto,
-  EnrollmentsOverviewDto,
-  StudentDirectoryOverviewDto,
-} from "@/lib/api/types";
+import type { AcademicStructureOverviewDto, EnrollmentsOverviewDto } from "@/lib/api/types";
+import { pickDefaultYears } from "../reinscriptions/schemas/reinscription-schemas";
+import type { PlacementOverviewDto } from "../enrollments/schemas/placement-schemas";
 import type {
   EnrollmentProblem,
   EnrollmentsWorkspaceData,
@@ -28,39 +26,40 @@ export async function SchoolEnrollmentsPage() {
   const canManageEnrollments = allowed("institution.enrollments.manage", "enrollments", true);
   const canReadStudents = allowed("institution.students.read", "students");
   const canReadAcademic = allowed("institution.academic.read", "academic");
-  const [enrollments, academic, directory] = await Promise.all([
+  const [enrollments, academic] = await Promise.all([
     canReadEnrollments
       ? serverApiFetch<EnrollmentsOverviewDto>("/api/tenant/enrollments/overview")
       : Promise.resolve(null),
     canReadEnrollments && canReadAcademic
       ? serverApiFetch<AcademicStructureOverviewDto>("/api/tenant/academic/overview")
       : Promise.resolve(null),
-    canReadEnrollments && canManageEnrollments && canReadStudents
-      ? serverApiFetch<StudentDirectoryOverviewDto>("/api/tenant/students/overview")
-      : Promise.resolve(null),
   ]);
+  // Año por defecto: el abierto más reciente; sin estructura académica, el de las secciones.
+  const sectionCapacities = enrollments?.ok ? enrollments.data.sectionCapacities : [];
+  const defaultYearId = academic?.ok
+    ? pickDefaultYears(academic.data.academicYears).targetId
+    : (sectionCapacities.find((item) => !item.isAcademicYearClosed)?.academicYearId ??
+      sectionCapacities[0]?.academicYearId ??
+      "");
+  const placements =
+    canReadEnrollments && defaultYearId
+      ? await serverApiFetch<PlacementOverviewDto>(
+          `/api/tenant/placements?academicYearId=${encodeURIComponent(defaultYearId)}`,
+        )
+      : null;
   const problems: EnrollmentProblem[] = [];
   if (capabilities && !capabilities.ok)
     problems.push({ source: "capabilities", problem: capabilities.problem });
   if (enrollments && !enrollments.ok)
     problems.push({ source: "enrollments", problem: enrollments.problem });
   if (academic && !academic.ok) problems.push({ source: "academic", problem: academic.problem });
-  if (directory && !directory.ok) problems.push({ source: "students", problem: directory.problem });
+  if (placements && !placements.ok)
+    problems.push({ source: "placements", problem: placements.problem });
   const data: EnrollmentsWorkspaceData = {
     years: academic?.ok
       ? academic.data.academicYears.map(({ id, code, isClosed }) => ({ id, code, isClosed }))
       : null,
-    students: directory?.ok
-      ? directory.data.students.map(
-          ({ id, studentCode, fullName, sigerdExternalId, isActive }) => ({
-            id,
-            studentCode,
-            fullName,
-            sigerdExternalId,
-            isActive,
-          }),
-        )
-      : null,
+    placements: placements?.ok ? placements.data : null,
     overview: enrollments?.ok
       ? {
           enrollments: enrollments.data.enrollments.map(

@@ -1,9 +1,4 @@
-import type {
-  EnrollmentYear,
-  EnrollmentSection,
-  EnrollmentStudent,
-  EnrollmentRecord,
-} from "./enrollment-types";
+import type { EnrollmentYear, EnrollmentSection, EnrollmentRecord } from "./enrollment-types";
 
 function normalize(value: string) {
   return value
@@ -34,26 +29,6 @@ export function deriveEnrollmentYears(
 export function selectEnrollmentSections(sections: readonly EnrollmentSection[], yearId: string) {
   return sections.filter((section) => section.academicYearId === yearId);
 }
-export function selectEligibleEnrollmentStudents(
-  students: readonly EnrollmentStudent[],
-  enrollments: readonly EnrollmentRecord[],
-  yearId: string,
-) {
-  const enrolled = new Set(
-    enrollments
-      .filter((enrollment) => enrollment.academicYearId === yearId)
-      .map((enrollment) => enrollment.studentId),
-  );
-  return yearId ? students.filter((student) => student.isActive && !enrolled.has(student.id)) : [];
-}
-export function selectAvailableEnrollmentSections(
-  sections: readonly EnrollmentSection[],
-  yearId: string,
-) {
-  return selectEnrollmentSections(sections, yearId).filter(
-    (section) => !section.isAcademicYearClosed && section.availableSeats > 0,
-  );
-}
 export function selectSectionEnrollments(
   enrollments: readonly EnrollmentRecord[],
   sectionId: string,
@@ -69,9 +44,6 @@ export function selectSectionEnrollments(
         normalize(enrollment.studentFullName).includes(search) ||
         normalize(enrollment.studentCode).includes(search)),
   );
-}
-export function enrollmentStudentLabel(student: EnrollmentStudent) {
-  return `${student.fullName} · ${student.studentCode}${student.sigerdExternalId ? ` · ${student.sigerdExternalId}` : ""}`;
 }
 export function enrollmentSectionLabel(section: EnrollmentSection) {
   return `${section.gradeLevelName} ${section.sectionCode}`;

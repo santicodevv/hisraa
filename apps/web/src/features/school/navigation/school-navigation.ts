@@ -106,7 +106,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "enrollments",
     href: "/enrollments",
-    label: "Matrículas",
+    label: "Ubicación en cursos",
     icon: "clipboardCheck",
     group: "Académico",
     permission: "institution.enrollments.read",

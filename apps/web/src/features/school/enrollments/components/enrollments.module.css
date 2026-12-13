@@ -132,20 +132,9 @@
   font-weight: 600;
   color: var(--color-school-ink);
 }
-.selectWrap,
-.fieldIcon,
-.readonlyField {
+.selectWrap {
   position: relative;
   width: 100%;
-}
-.fieldIcon > span {
-  position: absolute;
-  z-index: 1;
-  left: 1rem;
-  top: 0.9375rem;
-}
-.fieldIcon input {
-  padding-left: 2.75rem;
 }
 .selectWrap .select {
   width: 100%;
@@ -158,16 +147,11 @@
   color: var(--color-school-ink);
   font-size: var(--text-school-body);
 }
-.selectIcon,
-.readonlyField > span {
+.selectIcon {
   position: absolute;
   right: 1rem;
   top: 0.9375rem;
   pointer-events: none;
-}
-.readonlyField input {
-  padding-right: 2.75rem;
-  font-size: var(--text-school-small);
 }
 @media (max-width: 1199px) {
   .content {

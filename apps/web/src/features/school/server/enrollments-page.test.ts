@@ -21,16 +21,6 @@ const permissions = [
   "institution.students.read",
   "institution.academic.read",
 ];
-const person = {
-  id: randomUUID(),
-  studentCode: "QA-CODE",
-  fullName: "Persona de prueba",
-  sigerdExternalId: null,
-  isActive: true,
-  guardians: [{ email: "private@example.invalid" }],
-  firstName: "Persona",
-  birthDate: "2015-01-01",
-};
 const year = {
   id: randomUUID(),
   code: "QA-YEAR",
@@ -41,9 +31,9 @@ const year = {
 };
 const enrollment = {
   id: randomUUID(),
-  studentId: person.id,
-  studentCode: person.studentCode,
-  studentFullName: person.fullName,
+  studentId: randomUUID(),
+  studentCode: "QA-CODE",
+  studentFullName: "Persona de prueba",
   academicYearId: year.id,
   sectionId: randomUUID(),
   status: "Active",
@@ -52,6 +42,14 @@ const enrollment = {
   shift: "Morning",
 };
 const overview = { enrollments: [enrollment], sectionCapacities: [] };
+const placements = {
+  academicYearId: year.id,
+  academicYearCode: year.code,
+  isClosed: false,
+  placedCount: 0,
+  candidates: [],
+  sections: [],
+};
 function context(permitted = permissions) {
   return {
     session: { csrfToken: randomUUID() },
@@ -80,10 +78,10 @@ beforeEach(() => {
   mocks.capabilities.mockResolvedValue(capabilities());
   mocks.api.mockImplementation(async (path: string) => ({
     ok: true,
-    data: path.includes("academic")
-      ? { academicYears: [year] }
-      : path.includes("students")
-        ? { students: [person], guardians: [{ email: "private@example.invalid" }] }
+    data: path.includes("placements")
+      ? placements
+      : path.includes("academic/")
+        ? { academicYears: [year] }
         : overview,
   }));
 });
@@ -111,7 +109,7 @@ describe("carga mínima y autorizada de matrículas", () => {
     expect(props).toMatchObject({
       canReadEnrollments: false,
       overview: null,
-      students: null,
+      placements: null,
       years: null,
     });
   });
@@ -121,7 +119,7 @@ describe("carga mínima y autorizada de matrículas", () => {
     expect(mocks.api).not.toHaveBeenCalled();
     expect(props.canReadEnrollments).toBe(false);
   });
-  it("conserva consulta histórica sin descargar el directorio personal cuando no puede matricular", async () => {
+  it("conserva consulta de ubicación sin descargar el directorio personal cuando no puede gestionar", async () => {
     mocks.capabilities.mockResolvedValue(capabilities(true, false));
     const props = data(await SchoolEnrollmentsPage());
     expect(mocks.api).toHaveBeenCalledWith("/api/tenant/enrollments/overview");
@@ -129,7 +127,7 @@ describe("carga mínima y autorizada de matrículas", () => {
     expect(props).toMatchObject({
       canReadEnrollments: true,
       canManageEnrollments: false,
-      students: null,
+      placements,
     });
   });
   it("respeta los permisos independientes de directorio y estructura académica", async () => {
@@ -138,22 +136,27 @@ describe("carga mínima y autorizada de matrículas", () => {
     );
     const props = data(await SchoolEnrollmentsPage());
     expect(mocks.api).toHaveBeenCalledTimes(1);
-    expect(props).toMatchObject({ students: null, years: null, canReadStudents: false });
+    expect(props).toMatchObject({ placements: null, years: null, canReadStudents: false });
   });
-  it("proyecta sólo campos de selección y excluye responsables y fechas de nacimiento", async () => {
+  it("consulta la ubicación del año abierto sin enviar identificadores de institución", async () => {
     const props = data(await SchoolEnrollmentsPage());
-    expect(props.students).toEqual([
-      {
-        id: person.id,
-        studentCode: person.studentCode,
-        fullName: person.fullName,
-        sigerdExternalId: null,
-        isActive: true,
-      },
-    ]);
+    expect(mocks.api).toHaveBeenCalledWith(`/api/tenant/placements?academicYearId=${year.id}`);
+    expect(mocks.api).not.toHaveBeenCalledWith(expect.stringContaining("tenantId"));
+    expect(props.placements).toEqual(placements);
     expect(props.years).toEqual([{ id: year.id, code: year.code, isClosed: false }]);
-    expect(JSON.stringify(props)).not.toContain("private@example.invalid");
     expect(JSON.stringify(props)).not.toContain("birthDate");
+  });
+  it("conserva el fallo de ubicación sin ocultar las secciones", async () => {
+    const problem = { title: "Ubicación no disponible", status: 503 };
+    mocks.api.mockImplementation(async (path: string) =>
+      path.includes("placements")
+        ? { ok: false, problem }
+        : { ok: true, data: path.includes("academic/") ? { academicYears: [year] } : overview },
+    );
+    const props = data(await SchoolEnrollmentsPage());
+    expect(props.placements).toBeNull();
+    expect(props.problems).toContainEqual({ source: "placements", problem });
+    expect(props.overview).not.toBeNull();
   });
   it("conserva el fallo de capacidades y no ejecuta consultas con acceso desconocido", async () => {
     const problem = { title: "Capacidades no disponibles", status: 503 };
@@ -168,12 +171,7 @@ describe("carga mínima y autorizada de matrículas", () => {
     mocks.api.mockImplementation(async (path: string) =>
       path.includes("enrollments")
         ? { ok: false, problem }
-        : {
-            ok: true,
-            data: path.includes("students")
-              ? { students: [], guardians: [] }
-              : { academicYears: [] },
-          },
+        : { ok: true, data: { academicYears: [] } },
     );
     const failed = data(await SchoolEnrollmentsPage());
     expect(failed.overview).toBeNull();
@@ -182,9 +180,7 @@ describe("carga mínima y autorizada de matrículas", () => {
       ok: true,
       data: path.includes("enrollments")
         ? { enrollments: [], sectionCapacities: [] }
-        : path.includes("students")
-          ? { students: [], guardians: [] }
-          : { academicYears: [] },
+        : { academicYears: [] },
     }));
     const empty = data(await SchoolEnrollmentsPage());
     expect(empty).toMatchObject({

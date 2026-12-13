@@ -223,6 +223,17 @@ Resultado calculado: `Repeats` si las reprobadas alcanzan el umbral; `Incomplete
 
 `promotion_rules` (una fila por colegio) y `student_reinscriptions` tienen RLS forzado y claves foráneas compuestas hacia estudiante, matrícula de origen, año destino y grado. La ubicación en sección (fase 4) se hará sobre las reinscripciones `Reinscribed`.
 
+## Ubicación en cursos (host `{slug}.*`, `/api/tenant/placements`)
+
+Fase 4 de [inscripcion-reinscripcion-rd.md](../product/inscripcion-reinscripcion-rd.md). Candidatos del año: reinscripciones `Reinscribed` con ese año destino e inscripciones `Accepted` de ese año, de estudiantes activos que aún no tienen matrícula en él.
+
+| Método y ruta relativa | Permiso | Entrada | Respuesta |
+| --- | --- | --- | --- |
+| `GET /?academicYearId=` | `institution.enrollments.read` | — | `PlacementOverviewDto` (candidatos, secciones con cupos, ubicados) |
+| `POST /` | `institution.enrollments.manage` | `{ academicYearId, items: [{ studentId, sectionId }] }` (máx. 1000) | 200 `{ placedCount, overview }` |
+
+La ubicación es todo o nada en una transacción con bloqueo comercial: la sección debe ser del año y del grado decidido (`Placement.GradeMismatch`), con cupos (`Enrollment.SectionCapacityExceeded`, contando el propio lote) y año abierto (`AcademicYear.Closed`). Crea `StudentEnrollment` activo con tipo `Returning` (reinscritos, `IsRepeatingGrade` si repite) o `NewAdmission` (con el centro de procedencia de la solicitud) y audita `enrollment.placed`. Estudiantes de otro colegio o ya ubicados devuelven `Placement.NotCandidate`. No crea tablas nuevas.
+
 ## Matrículas por Año Escolar y Cupos de Aula (host `{slug}.*`, `/api/tenant/enrollments/*`)
 
 | Método y ruta | Permiso | Cuerpo | Respuesta |
