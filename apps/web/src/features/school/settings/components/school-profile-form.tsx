@@ -1,13 +1,12 @@
 "use client";
 
-import { useId, useRef } from "react";
-import { Building2, Trash2, Upload } from "lucide-react";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SchoolFormField } from "@/features/school/components/school-form-field";
 import type { InstitutionProfileDto } from "@/lib/api/types";
 import { useSchoolProfile } from "../hooks/use-school-profile";
+import { InstitutionLogoField } from "./institution-logo-field";
 import styles from "./settings-overview.module.css";
 
 interface SchoolProfileFormProps {
@@ -17,8 +16,7 @@ interface SchoolProfileFormProps {
 
 export function SchoolProfileForm({ initialProfile, csrfToken }: SchoolProfileFormProps) {
   const state = useSchoolProfile({ initialProfile, csrfToken });
-  const logoInputId = useId();
-  const logoInputRef = useRef<HTMLInputElement>(null);
+  const logoDisabled = Boolean(state.logoBusy) || state.saving || state.reloading;
 
   return (
     <form
@@ -28,67 +26,33 @@ export function SchoolProfileForm({ initialProfile, csrfToken }: SchoolProfileFo
         void state.handleSubmit();
       }}
       noValidate
-      aria-busy={state.saving || state.reloading || state.logoBusy}
+      aria-busy={state.saving || state.reloading || Boolean(state.logoBusy)}
     >
       {state.problem && <ProblemAlert problem={state.problem} />}
 
-      <div className="border-school-border bg-school-app flex flex-wrap items-center gap-4 rounded-xl border p-4">
-        <div className="border-school-border flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white p-1.5 shadow-xs">
-          {state.logoPreviewUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- Vista previa autenticada vía BFF
-            <img
-              src={state.logoPreviewUrl}
-              alt={`Logo de ${state.profile.name}`}
-              className="size-full object-contain"
-            />
-          ) : (
-            <Building2 className="text-school-secondary size-7" aria-hidden="true" />
-          )}
-        </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <h4 className="text-school-small text-school-ink font-semibold">Logo institucional</h4>
-          <p className="text-school-label text-school-secondary">
-            Se muestra en la barra lateral y en los encabezados de las boletas PDF. Formatos: PNG,
-            JPG o WebP.
-          </p>
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <input
-              ref={logoInputRef}
-              id={logoInputId}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="sr-only"
-              disabled={state.logoBusy || state.saving || state.reloading}
-              onChange={(event) => {
-                const file = event.target.files?.[0] ?? null;
-                event.target.value = "";
-                void state.handleUploadLogo(file);
-              }}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={state.logoBusy || state.saving || state.reloading}
-              onClick={() => logoInputRef.current?.click()}
-            >
-              <Upload aria-hidden="true" />
-              {state.logoBusy ? "Subiendo…" : "Subir logo (PNG/JPG/WebP)"}
-            </Button>
-            {state.logoPreviewUrl && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={state.logoBusy || state.saving || state.reloading}
-                onClick={() => void state.handleDeleteLogo()}
-              >
-                <Trash2 aria-hidden="true" />
-                Quitar logo
-              </Button>
-            )}
-          </div>
-        </div>
+      <div className="grid gap-3">
+        <InstitutionLogoField
+          variant="full"
+          title="Logo grande"
+          description="Se muestra arriba en la barra lateral del portal."
+          schoolName={state.profile.name}
+          previewUrl={state.logoPreviewUrls.full}
+          busy={state.logoBusy === "full"}
+          disabled={logoDisabled}
+          onUpload={(file) => void state.handleUploadLogo("full", file)}
+          onDelete={() => void state.handleDeleteLogo("full")}
+        />
+        <InstitutionLogoField
+          variant="compact"
+          title="Logo del menú compacto"
+          description="Se muestra cuando la barra lateral está contraída (solo íconos)."
+          schoolName={state.profile.name}
+          previewUrl={state.logoPreviewUrls.compact}
+          busy={state.logoBusy === "compact"}
+          disabled={logoDisabled}
+          onUpload={(file) => void state.handleUploadLogo("compact", file)}
+          onDelete={() => void state.handleDeleteLogo("compact")}
+        />
       </div>
 
       <div className={styles.formGrid}>

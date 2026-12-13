@@ -10,6 +10,8 @@ import styles from "./account-menu.module.css";
 interface AccountMenuProps {
   user: AppSidebarProps["user"];
   variant?: "school" | "platform";
+  /** Sidebar en modo compacto: solo el avatar. */
+  compact?: boolean;
   onNavigate?: () => void;
 }
 
@@ -29,7 +31,12 @@ function formatPlatformRole(role: string): string {
   return role;
 }
 
-export function AccountMenu({ user, variant = "school", onNavigate }: AccountMenuProps) {
+export function AccountMenu({
+  user,
+  variant = "school",
+  compact = false,
+  onNavigate,
+}: AccountMenuProps) {
   const { open, toggle, close, menuId, containerRef, triggerRef } = useAccountMenu();
   const initials = getInitials(user.name);
   const isSchool = variant === "school";
@@ -50,7 +57,8 @@ export function AccountMenu({ user, variant = "school", onNavigate }: AccountMen
         data-open={open}
         className={cn(
           styles.popover,
-          "absolute right-0 bottom-full left-0 z-40 mb-2 rounded-xl border border-neutral-200 bg-white p-1.5 text-neutral-900",
+          "absolute bottom-full left-0 z-40 mb-2 rounded-xl border border-neutral-200 bg-white p-1.5 text-neutral-900",
+          compact ? "w-60" : "right-0",
         )}
       >
         <div className="px-2.5 py-2">
@@ -84,9 +92,12 @@ export function AccountMenu({ user, variant = "school", onNavigate }: AccountMen
         aria-expanded={open}
         aria-controls={menuId}
         onClick={toggle}
+        aria-label={compact ? `Cuenta de ${user.name}` : undefined}
+        title={compact ? user.name : undefined}
         className={cn(
           styles.trigger,
           "flex w-full min-w-0 items-center gap-3 rounded-xl border text-left",
+          compact && "justify-center",
           isSchool
             ? cn(
                 "border-transparent px-2 py-1.5 hover:bg-neutral-100/80",
@@ -114,7 +125,7 @@ export function AccountMenu({ user, variant = "school", onNavigate }: AccountMen
           </span>
         )}
 
-        <div className="min-w-0 flex-1">
+        <div className={cn("min-w-0 flex-1", compact && "hidden")}>
           <p
             className={cn(
               "truncate font-semibold",
@@ -152,6 +163,7 @@ export function AccountMenu({ user, variant = "school", onNavigate }: AccountMen
         <ChevronsUpDown
           className={cn(
             "size-4 shrink-0 transition-colors",
+            compact && "hidden",
             isSchool ? "text-school-muted" : "text-slate-400",
           )}
           aria-hidden="true"

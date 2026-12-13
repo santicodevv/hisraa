@@ -21,6 +21,7 @@ export function SchoolShell(props: SchoolPageAccessProps) {
           brandSubtitle: "Portal escolar",
           brandIcon: "building",
           brandLogoUrl: props.brandLogoUrl ?? "/api/bff/tenant/settings/logo",
+          compactBrandLogoUrl: "/api/bff/tenant/settings/logo/compact",
           navItems,
           activeKey,
           navAriaLabel: "Navegación del portal institucional",

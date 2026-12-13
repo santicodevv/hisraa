@@ -9,6 +9,8 @@ export const INSTITUTION_LOGO_UPDATED_EVENT = "hisraa:institution-logo-updated";
 export interface InstitutionLogoUpdatedDetail {
   hasLogo: boolean;
   version: number;
+  /** Logo afectado; si falta, es el logo grande. */
+  variant?: "full" | "compact";
 }
 
 function appendLogoVersion(baseUrl: string, version: number): string {
@@ -34,7 +36,7 @@ export function useSchoolNavigation(
   useEffect(() => {
     function handleLogoUpdated(event: Event) {
       const detail = (event as CustomEvent<InstitutionLogoUpdatedDetail>).detail;
-      if (!detail) return;
+      if (!detail || (detail.variant ?? "full") !== "full") return;
       setLogoOverride(detail);
       setFailedLogoUrl(null);
     }

@@ -164,19 +164,29 @@ export async function updateInstitutionProfile(
   });
 }
 
-export function institutionLogoUrl(version?: number | string): string {
-  return version
-    ? `/api/bff/tenant/settings/logo?v=${encodeURIComponent(String(version))}`
-    : "/api/bff/tenant/settings/logo";
+/** Logo grande (horizontal) o logo del menú compacto (cuadrado). */
+export type InstitutionLogoVariant = "full" | "compact";
+
+function institutionLogoPath(variant: InstitutionLogoVariant): string {
+  return variant === "compact" ? "tenant/settings/logo/compact" : "tenant/settings/logo";
+}
+
+export function institutionLogoUrl(
+  version?: number | string,
+  variant: InstitutionLogoVariant = "full",
+): string {
+  const base = `/api/bff/${institutionLogoPath(variant)}`;
+  return version ? `${base}?v=${encodeURIComponent(String(version))}` : base;
 }
 
 export async function uploadInstitutionLogo(
   file: File,
   csrfToken: string,
+  variant: InstitutionLogoVariant = "full",
 ): Promise<ApiResult<InstitutionProfileDto>> {
   const formData = new FormData();
   formData.append("file", file, file.name);
-  return bffFetch<InstitutionProfileDto>("tenant/settings/logo", {
+  return bffFetch<InstitutionProfileDto>(institutionLogoPath(variant), {
     method: "POST",
     body: formData,
     csrfToken,
@@ -185,8 +195,9 @@ export async function uploadInstitutionLogo(
 
 export async function deleteInstitutionLogo(
   csrfToken: string,
+  variant: InstitutionLogoVariant = "full",
 ): Promise<ApiResult<InstitutionProfileDto>> {
-  return bffFetch<InstitutionProfileDto>("tenant/settings/logo", {
+  return bffFetch<InstitutionProfileDto>(institutionLogoPath(variant), {
     method: "DELETE",
     csrfToken,
   });

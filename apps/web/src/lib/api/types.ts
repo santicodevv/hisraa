@@ -164,6 +164,7 @@ export interface InstitutionProfileDto {
   address: string | null;
   version: number;
   logoUrl?: string | null;
+  compactLogoUrl?: string | null;
 }
 
 export type TenantSettingsProfileDto = InstitutionProfileDto;

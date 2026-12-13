@@ -1,142 +1,186 @@
 "use client";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
-import { MenuItem } from "@/components/ui/menu-item";
+import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useInstitutionLogo } from "@/features/school/hooks/use-institution-logo";
 import { useSchoolNavigation } from "@/features/school/hooks/use-school-navigation";
-import { SCHOOL_NAV_GROUPS } from "@/features/school/navigation/school-navigation";
+import {
+  SCHOOL_NAV_GROUPS,
+  SCHOOL_NAV_SECTIONS,
+} from "@/features/school/navigation/school-navigation";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "./account-menu";
+import { SidebarBrandLogo } from "./sidebar-brand-logo";
 import { APP_SIDEBAR_ICONS, type AppSidebarProps } from "./sidebar-types";
 import styles from "./school-sidebar-content.module.css";
+
+export interface SchoolSidebarContentProps extends AppSidebarProps {
+  onNavigate?: () => void;
+  /** Solo íconos (escritorio). */
+  compact?: boolean;
+  /** Alterna el modo compacto; si no se pasa, no se muestra el botón. */
+  onToggleCompact?: () => void;
+}
+
 export function SchoolSidebarContent({
   brandName,
-  brandSubtitle,
   brandLogoUrl,
+  compactBrandLogoUrl,
   navItems,
   activeKey,
   user,
   footer,
   navAriaLabel,
   onNavigate,
-}: AppSidebarProps & { onNavigate?: () => void }) {
-  const navigation = useSchoolNavigation(navItems, activeKey, brandLogoUrl);
-  const Building = APP_SIDEBAR_ICONS.building;
+  compact = false,
+  onToggleCompact,
+}: SchoolSidebarContentProps) {
+  const navigation = useSchoolNavigation(navItems, activeKey);
+  const fullLogo = useInstitutionLogo(brandLogoUrl, "full");
+  const compactLogo = useInstitutionLogo(compactBrandLogoUrl, "compact");
+  const topLevel = navItems.filter((item) => !item.group);
+  const sections = [
+    SCHOOL_NAV_SECTIONS.main,
+    SCHOOL_NAV_SECTIONS.management,
+    SCHOOL_NAV_SECTIONS.administration,
+  ];
+
+  function openGroup(label: string) {
+    // En modo compacto, pulsar un grupo expande el menú y lo deja abierto.
+    if (compact) {
+      onToggleCompact?.();
+      if (navigation.expandedGroup !== label) navigation.toggleGroup(label);
+      return;
+    }
+    navigation.toggleGroup(label);
+  }
+
   return (
-    <div className="bg-school-surface text-school-secondary flex h-full flex-col">
-      <div className="border-school-border flex min-h-22 items-center gap-3 border-b px-5 py-5">
-        {navigation.showBrandLogo && navigation.resolvedBrandLogoUrl ? (
-          <span className="border-school-border flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white p-1 shadow-xs">
-            {/* eslint-disable-next-line @next/next/no-img-element -- Logo autenticado vía BFF */}
-            <img
-              src={navigation.resolvedBrandLogoUrl}
-              alt={`Logo de ${brandName}`}
-              className="size-full object-contain"
-              onError={navigation.markBrandLogoFailed}
-            />
-          </span>
-        ) : (
-          <span className="bg-school-ink text-school-surface flex size-11 shrink-0 items-center justify-center rounded-xl">
-            <Building className="size-5.5" strokeWidth={2} aria-hidden="true" />
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="text-school-ink line-clamp-2 text-sm leading-tight font-semibold tracking-tight">
-            {brandName}
-          </p>
-          {brandSubtitle ? (
-            <p className="text-school-secondary text-school-label mt-0.5 truncate">
-              {brandSubtitle}
-            </p>
-          ) : null}
-        </div>
+    <div className={styles.root} data-compact={compact}>
+      <div className={styles.header}>
+        <Link
+          href="/"
+          onClick={onNavigate}
+          className={styles.brand}
+          aria-label={`${brandName} · Inicio`}
+        >
+          <SidebarBrandLogo
+            variant={compact ? "compact" : "full"}
+            schoolName={brandName}
+            schoolLogo={compact ? compactLogo : fullLogo}
+          />
+        </Link>
+        {onToggleCompact ? (
+          <button
+            type="button"
+            onClick={onToggleCompact}
+            className={styles.toggle}
+            aria-label={compact ? "Expandir menú" : "Contraer menú"}
+            title={compact ? "Expandir menú" : "Contraer menú"}
+          >
+            {compact ? (
+              <PanelLeftOpen className="size-[18px]" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="size-[18px]" aria-hidden="true" />
+            )}
+          </button>
+        ) : null}
       </div>
-      <nav aria-label={navAriaLabel} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        {navItems
-          .filter((item) => !item.group)
-          .map((item) => {
-            const Icon = APP_SIDEBAR_ICONS[item.icon];
-            return (
-              <MenuItem
-                key={item.key}
-                href={item.href}
-                active={navigation.activeKey === item.key}
-                icon={<Icon />}
-                className="ui-button"
-                onClick={onNavigate}
-              >
-                {item.label}
-              </MenuItem>
-            );
-          })}
-        {SCHOOL_NAV_GROUPS.map((group) => {
-          const items = navItems.filter((item) => item.group === group.label);
-          if (!items.length) return null;
-          const expanded = navigation.expandedGroup === group.label;
-          const Icon = APP_SIDEBAR_ICONS[group.icon];
-          const groupId = navigation.idPrefix + "-school-nav-" + group.icon;
+
+      <nav aria-label={navAriaLabel} className={styles.nav}>
+        {sections.map((section) => {
+          const groups = SCHOOL_NAV_GROUPS.filter(
+            (group) =>
+              group.section === section && navItems.some((item) => item.group === group.label),
+          );
+          const items = section === SCHOOL_NAV_SECTIONS.main ? topLevel : [];
+          if (!groups.length && !items.length) return null;
           return (
-            <div key={group.label}>
-              <button
-                type="button"
-                aria-expanded={expanded}
-                aria-controls={groupId}
-                onClick={() => navigation.toggleGroup(group.label)}
-                className={cn(
-                  "ui-button text-school-body hover:bg-school-subtle rounded-school-control flex min-h-11 w-full items-center gap-3 px-3.5 text-left",
-                  expanded && "text-school-ink font-semibold",
-                )}
-              >
-                <Icon className="size-5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                <span className="flex-1">{group.label}</span>
-                <ChevronDown
-                  className={cn("size-4 shrink-0", styles.chevron)}
-                  data-expanded={expanded}
-                  aria-hidden="true"
-                />
-              </button>
-              <div
-                id={groupId}
-                inert={!expanded}
-                aria-hidden={!expanded}
-                data-expanded={expanded}
-                className={styles.group}
-              >
-                <div className={styles.groupContent}>
-                  <div className="space-y-1 pt-1">
-                    {items.map((item) => {
-                      const ItemIcon = APP_SIDEBAR_ICONS[item.icon];
-                      const active = navigation.activeKey === item.key;
-                      return (
-                        <Link
-                          key={item.key}
-                          href={item.href}
-                          aria-current={active ? "page" : undefined}
-                          onClick={onNavigate}
-                          className={cn(
-                            "ui-button text-school-button hover:bg-school-subtle rounded-school-control flex min-h-10 items-center gap-3 py-2.5 pr-3.5 pl-9.5",
-                            active &&
-                              "bg-school-ink text-school-surface hover:bg-school-ink font-semibold",
-                          )}
-                        >
-                          <ItemIcon
-                            className="size-4.5 shrink-0"
-                            strokeWidth={2}
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 flex-1">{item.label}</span>
-                        </Link>
-                      );
-                    })}
+            <section key={section} className={styles.section}>
+              <h2 className={styles.sectionTitle}>{section}</h2>
+
+              {items.map((item) => {
+                const Icon = APP_SIDEBAR_ICONS[item.icon];
+                const active = navigation.activeKey === item.key;
+                return (
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    title={compact ? item.label : undefined}
+                    className={styles.item}
+                  >
+                    <Icon className={styles.icon} strokeWidth={1.9} aria-hidden="true" />
+                    <span className={styles.label}>{item.label}</span>
+                    {item.badge !== undefined ? (
+                      <em className={styles.badge}>{item.badge}</em>
+                    ) : null}
+                  </Link>
+                );
+              })}
+
+              {groups.map((group) => {
+                const groupItems = navItems.filter((item) => item.group === group.label);
+                const expanded = !compact && navigation.expandedGroup === group.label;
+                const containsActive = groupItems.some((item) => item.key === navigation.activeKey);
+                const Icon = APP_SIDEBAR_ICONS[group.icon];
+                const groupId = navigation.idPrefix + "-school-nav-" + group.icon;
+                return (
+                  <div key={group.label}>
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls={groupId}
+                      onClick={() => openGroup(group.label)}
+                      title={compact ? group.label : undefined}
+                      data-contains-active={containsActive}
+                      className={styles.item}
+                    >
+                      <Icon className={styles.icon} strokeWidth={1.9} aria-hidden="true" />
+                      <span className={styles.label}>{group.label}</span>
+                      <ChevronDown
+                        className={cn(styles.chevron, "size-4")}
+                        data-expanded={expanded}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <div
+                      id={groupId}
+                      inert={!expanded}
+                      aria-hidden={!expanded}
+                      data-expanded={expanded}
+                      className={styles.group}
+                    >
+                      <div className={styles.groupContent}>
+                        <div className={styles.subList}>
+                          {groupItems.map((item) => {
+                            const active = navigation.activeKey === item.key;
+                            return (
+                              <Link
+                                key={item.key}
+                                href={item.href}
+                                aria-current={active ? "page" : undefined}
+                                onClick={onNavigate}
+                                className={styles.subItem}
+                              >
+                                {item.label}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </div>
+                );
+              })}
+            </section>
           );
         })}
       </nav>
-      <div className="border-school-border border-t p-4">
-        <AccountMenu user={user} variant="school" onNavigate={onNavigate} />
-        {footer}
+
+      <div className={styles.footer}>
+        <AccountMenu user={user} variant="school" compact={compact} onNavigate={onNavigate} />
+        {compact ? null : footer}
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import {
   institutionLogoUrl,
   updateInstitutionProfile,
   uploadInstitutionLogo,
+  type InstitutionLogoVariant,
 } from "@/features/school/api/school-api";
 import { useSchoolFeedback } from "@/features/school/hooks/use-school-feedback";
 import {
@@ -21,6 +22,12 @@ import {
   toUpdateInstitutionProfileRequest,
   type InstitutionProfileFormValues,
 } from "../schemas/settings-profile-schemas";
+import { readImageSize, validateInstitutionLogoSize } from "../lib/institution-logo-rules";
+
+const LOGO_LABELS: Record<InstitutionLogoVariant, string> = {
+  full: "Logo grande",
+  compact: "Logo del menú compacto",
+};
 
 interface UseSchoolProfileParams {
   initialProfile: InstitutionProfileDto;
@@ -37,8 +44,11 @@ export function useSchoolProfile({ initialProfile, csrfToken }: UseSchoolProfile
     Partial<Record<keyof InstitutionProfileFormValues, string>>
   >({});
   const [saving, setSaving] = useState(false);
-  const [logoBusy, setLogoBusy] = useState(false);
-  const [logoVersion, setLogoVersion] = useState<number>(initialProfile.version);
+  const [logoBusy, setLogoBusy] = useState<InstitutionLogoVariant | null>(null);
+  const [logoVersions, setLogoVersions] = useState<Record<InstitutionLogoVariant, number>>({
+    full: initialProfile.version,
+    compact: initialProfile.version,
+  });
   const [reloading, setReloading] = useState(false);
   const [problem, setProblem] = useState<ProblemDetails | null>(null);
   const [feedback, setFeedback] = useState<Parameters<typeof useSchoolFeedback>[0]>(null);
@@ -124,13 +134,41 @@ export function useSchoolProfile({ initialProfile, csrfToken }: UseSchoolProfile
     router.refresh();
   }
 
-  async function handleUploadLogo(file: File | null) {
+  function announceLogo(variant: InstitutionLogoVariant, hasLogo: boolean) {
+    const nextVersion = Date.now();
+    setLogoVersions((current) => ({ ...current, [variant]: nextVersion }));
+    window.dispatchEvent(
+      new CustomEvent<InstitutionLogoUpdatedDetail>(INSTITUTION_LOGO_UPDATED_EVENT, {
+        detail: { hasLogo, version: nextVersion, variant },
+      }),
+    );
+  }
+
+  async function handleUploadLogo(variant: InstitutionLogoVariant, file: File | null) {
     if (!file || logoBusy) return;
     setFeedback(null);
     setProblem(null);
-    setLogoBusy(true);
-    const result = await uploadInstitutionLogo(file, csrfToken);
-    setLogoBusy(false);
+
+    // Se revisan las medidas antes de subir; el backend vuelve a validarlas.
+    let sizeError: string | null;
+    try {
+      const { width, height } = await readImageSize(file);
+      sizeError = validateInstitutionLogoSize(variant, width, height);
+    } catch {
+      sizeError = "No se pudo leer la imagen. Usa un archivo PNG o JPG.";
+    }
+    if (sizeError) {
+      setFeedback({
+        tone: "error",
+        title: `${LOGO_LABELS[variant]}: imagen no válida`,
+        detail: sizeError,
+      });
+      return;
+    }
+
+    setLogoBusy(variant);
+    const result = await uploadInstitutionLogo(file, csrfToken, variant);
+    setLogoBusy(null);
 
     if (!result.ok) {
       setProblem(result.problem);
@@ -138,25 +176,20 @@ export function useSchoolProfile({ initialProfile, csrfToken }: UseSchoolProfile
       return;
     }
 
-    const nextVersion = Date.now();
     setProfile(result.data);
-    setLogoVersion(nextVersion);
-    window.dispatchEvent(
-      new CustomEvent<InstitutionLogoUpdatedDetail>(INSTITUTION_LOGO_UPDATED_EVENT, {
-        detail: { hasLogo: true, version: nextVersion },
-      }),
-    );
-    setFeedback({ tone: "success", title: "Logo institucional actualizado." });
+    announceLogo(variant, true);
+    setFeedback({ tone: "success", title: `${LOGO_LABELS[variant]} actualizado.` });
     router.refresh();
   }
 
-  async function handleDeleteLogo() {
-    if (logoBusy || !profile.logoUrl) return;
+  async function handleDeleteLogo(variant: InstitutionLogoVariant) {
+    const current = variant === "compact" ? profile.compactLogoUrl : profile.logoUrl;
+    if (logoBusy || !current) return;
     setFeedback(null);
     setProblem(null);
-    setLogoBusy(true);
-    const result = await deleteInstitutionLogo(csrfToken);
-    setLogoBusy(false);
+    setLogoBusy(variant);
+    const result = await deleteInstitutionLogo(csrfToken, variant);
+    setLogoBusy(null);
 
     if (!result.ok) {
       setProblem(result.problem);
@@ -164,15 +197,9 @@ export function useSchoolProfile({ initialProfile, csrfToken }: UseSchoolProfile
       return;
     }
 
-    const nextVersion = Date.now();
     setProfile(result.data);
-    setLogoVersion(nextVersion);
-    window.dispatchEvent(
-      new CustomEvent<InstitutionLogoUpdatedDetail>(INSTITUTION_LOGO_UPDATED_EVENT, {
-        detail: { hasLogo: false, version: nextVersion },
-      }),
-    );
-    setFeedback({ tone: "success", title: "Logo institucional eliminado." });
+    announceLogo(variant, false);
+    setFeedback({ tone: "success", title: `${LOGO_LABELS[variant]} eliminado.` });
     router.refresh();
   }
 
@@ -183,7 +210,10 @@ export function useSchoolProfile({ initialProfile, csrfToken }: UseSchoolProfile
     isDirty,
     saving,
     logoBusy,
-    logoPreviewUrl: profile.logoUrl ? institutionLogoUrl(logoVersion) : null,
+    logoPreviewUrls: {
+      full: profile.logoUrl ? institutionLogoUrl(logoVersions.full, "full") : null,
+      compact: profile.compactLogoUrl ? institutionLogoUrl(logoVersions.compact, "compact") : null,
+    } satisfies Record<InstitutionLogoVariant, string | null>,
     reloading,
     problem,
     updateField,

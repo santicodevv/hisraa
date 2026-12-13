@@ -24,12 +24,17 @@ export interface SchoolNavItem {
   requiredRole?: string;
   description?: string;
 }
+export const SCHOOL_NAV_SECTIONS = {
+  main: "Principal",
+  management: "Gestión escolar",
+  administration: "Administración",
+} as const;
 export const SCHOOL_NAV_GROUPS = [
-  { label: "Estudiantes", icon: "userRound" },
-  { label: "Académico", icon: "graduationCap" },
-  { label: "Actividad", icon: "calendarDays" },
-  { label: "Ajustes", icon: "sliders" },
-] as const satisfies readonly { label: string; icon: AppSidebarIconName }[];
+  { label: "Estudiantes", icon: "userRound", section: SCHOOL_NAV_SECTIONS.management },
+  { label: "Académico", icon: "graduationCap", section: SCHOOL_NAV_SECTIONS.management },
+  { label: "Actividad", icon: "calendarDays", section: SCHOOL_NAV_SECTIONS.management },
+  { label: "Ajustes", icon: "sliders", section: SCHOOL_NAV_SECTIONS.administration },
+] as const satisfies readonly { label: string; icon: AppSidebarIconName; section: string }[];
 export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   { tab: "overview", href: "/", label: "Inicio", icon: "home" },
   {

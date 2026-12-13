@@ -2864,6 +2864,18 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasDefaultValue("")
                         .HasColumnName("center_code");
 
+                    b.Property<Guid?>("CompactLogoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("compact_logo_file_id");
+
+                    b.Property<string>("CompactLogoUrl")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasDefaultValue("")
+                        .HasColumnName("compact_logo_url");
+
                     b.Property<string>("ContactEmail")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

@@ -60,6 +60,8 @@ export interface AppSidebarProps {
   brandSubtitle?: string;
   brandIcon: AppSidebarIconName;
   brandLogoUrl?: string | null;
+  /** Logo cuadrado del colegio para el menú compacto (solo portal escolar). */
+  compactBrandLogoUrl?: string | null;
   navItems: AppSidebarNavItem[];
   activeKey: string;
   user: {

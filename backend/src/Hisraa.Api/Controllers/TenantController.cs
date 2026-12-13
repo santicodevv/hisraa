@@ -191,9 +191,50 @@ public sealed class TenantController(
 
     [HttpGet("settings/logo")]
     [Authorize(Policy = PermissionCatalog.InstitutionContextRead)]
-    public async Task<IActionResult> GetInstitutionLogo(CancellationToken cancellationToken)
+    public Task<IActionResult> GetInstitutionLogo(CancellationToken cancellationToken)
+        => DownloadLogoAsync(InstitutionLogoVariant.Full, cancellationToken);
+
+    /// <summary>Logo cuadrado del menú compacto del portal escolar.</summary>
+    [HttpGet("settings/logo/compact")]
+    [Authorize(Policy = PermissionCatalog.InstitutionContextRead)]
+    public Task<IActionResult> GetInstitutionCompactLogo(CancellationToken cancellationToken)
+        => DownloadLogoAsync(InstitutionLogoVariant.Compact, cancellationToken);
+
+    [HttpPost("settings/logo")]
+    [Authorize(Policy = PermissionCatalog.InstitutionSettingsManage)]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
+    public Task<ActionResult<TenantSettingsProfileDto>> UploadInstitutionLogo(
+        IFormFile? file,
+        CancellationToken cancellationToken)
+        => UploadLogoAsync(file, InstitutionLogoVariant.Full, cancellationToken);
+
+    [HttpPost("settings/logo/compact")]
+    [Authorize(Policy = PermissionCatalog.InstitutionSettingsManage)]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
+    public Task<ActionResult<TenantSettingsProfileDto>> UploadInstitutionCompactLogo(
+        IFormFile? file,
+        CancellationToken cancellationToken)
+        => UploadLogoAsync(file, InstitutionLogoVariant.Compact, cancellationToken);
+
+    [HttpDelete("settings/logo")]
+    [Authorize(Policy = PermissionCatalog.InstitutionSettingsManage)]
+    public Task<ActionResult<TenantSettingsProfileDto>> DeleteInstitutionLogo(
+        CancellationToken cancellationToken)
+        => DeleteLogoAsync(InstitutionLogoVariant.Full, cancellationToken);
+
+    [HttpDelete("settings/logo/compact")]
+    [Authorize(Policy = PermissionCatalog.InstitutionSettingsManage)]
+    public Task<ActionResult<TenantSettingsProfileDto>> DeleteInstitutionCompactLogo(
+        CancellationToken cancellationToken)
+        => DeleteLogoAsync(InstitutionLogoVariant.Compact, cancellationToken);
+
+    private async Task<IActionResult> DownloadLogoAsync(
+        InstitutionLogoVariant variant,
+        CancellationToken cancellationToken)
     {
-        var result = await institutionProfileService.DownloadCurrentTenantLogoAsync(cancellationToken);
+        var result = await institutionProfileService.DownloadCurrentTenantLogoAsync(variant, cancellationToken);
         if (result.IsFailure)
         {
             return this.ToProblemResult(result.Error);
@@ -204,12 +245,9 @@ public sealed class TenantController(
         return File(result.Value.Content, result.Value.ContentType);
     }
 
-    [HttpPost("settings/logo")]
-    [Authorize(Policy = PermissionCatalog.InstitutionSettingsManage)]
-    [RequestSizeLimit(6 * 1024 * 1024)]
-    [RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
-    public async Task<ActionResult<TenantSettingsProfileDto>> UploadInstitutionLogo(
+    private async Task<ActionResult<TenantSettingsProfileDto>> UploadLogoAsync(
         IFormFile? file,
+        InstitutionLogoVariant variant,
         CancellationToken cancellationToken)
     {
         if (file is null || file.Length == 0)
@@ -228,18 +266,19 @@ public sealed class TenantController(
             HttpContext.GetAuthenticatedUserId(),
             file.FileName,
             stream,
+            variant,
             cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 
-    [HttpDelete("settings/logo")]
-    [Authorize(Policy = PermissionCatalog.InstitutionSettingsManage)]
-    public async Task<ActionResult<TenantSettingsProfileDto>> DeleteInstitutionLogo(
+    private async Task<ActionResult<TenantSettingsProfileDto>> DeleteLogoAsync(
+        InstitutionLogoVariant variant,
         CancellationToken cancellationToken)
     {
         var result = await institutionProfileService.DeleteCurrentTenantLogoAsync(
             HttpContext.GetAuthenticatedUserId(),
+            variant,
             cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
