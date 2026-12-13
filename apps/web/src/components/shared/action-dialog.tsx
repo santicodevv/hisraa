@@ -25,12 +25,13 @@ export function ActionDialog({
   return (
     <dialog
       ref={ref}
+      data-ui="dialog"
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) onClose();
       }}
-      className="fixed m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-[460px] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/45 backdrop:backdrop-blur-sm"
+      className="fixed m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-[460px] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:backdrop-blur-sm"
     >
       <div className="flex items-center justify-between px-6 pt-[22px] pb-0">
         <h2 id={id} className="text-[17px] font-bold tracking-tight">
