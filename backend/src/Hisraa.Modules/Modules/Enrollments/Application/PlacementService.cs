@@ -38,9 +38,9 @@ internal sealed class PlacementService(
             return Result.Failure<PlaceStudentsResultDto>(TenantRequired());
         }
 
-        if (items.Count == 0 || items.Select(x => x.StudentId).Distinct().Count() != items.Count)
+        if (items.Count == 0 || items.Count > 1000 || items.Select(x => x.StudentId).Distinct().Count() != items.Count)
         {
-            return Result.Failure<PlaceStudentsResultDto>(Error.Validation("Placement.InvalidBatch", "Incluye al menos un estudiante y no lo repitas."));
+            return Result.Failure<PlaceStudentsResultDto>(Error.Validation("Placement.InvalidBatch", "Incluye entre 1 y 1000 estudiantes, sin repetirlos."));
         }
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);

@@ -6,7 +6,6 @@ export type SchoolNavigationTab =
   | "students"
   | "admissions"
   | "reinscriptions"
-  | "enrollments"
   | "guardians"
   | "attendance"
   | "grading"
@@ -89,6 +88,14 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   },
   {
     tab: "academic",
+    href: "/academic/courses",
+    label: "Cursos",
+    icon: "users",
+    group: "Académico",
+    permission: "institution.academic.courses.read",
+  },
+  {
+    tab: "academic",
     href: "/academic/subjects",
     label: "Materias",
     icon: "book",
@@ -102,14 +109,6 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     icon: "users",
     group: "Académico",
     permission: "institution.academic.assignments.read",
-  },
-  {
-    tab: "enrollments",
-    href: "/enrollments",
-    label: "Ubicación en cursos",
-    icon: "clipboardCheck",
-    group: "Académico",
-    permission: "institution.enrollments.read",
   },
   {
     tab: "attendance",

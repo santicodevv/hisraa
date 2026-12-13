@@ -81,13 +81,7 @@ export async function SchoolStudentsPage({ path = [] }: { path?: string[] } = {}
       rawHost={rawHost}
       slug={slug}
       returnTo={"/" + path.join("/")}
-      activeTab={
-        path[0] === "enrollments"
-          ? "enrollments"
-          : path[0] === "guardians"
-            ? "guardians"
-            : "students"
-      }
+      activeTab={path[0] === "guardians" ? "guardians" : "students"}
       contextResult={contextResult}
     >
       {session && contextResult?.ok ? (

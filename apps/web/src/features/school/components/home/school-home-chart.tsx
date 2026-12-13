@@ -83,7 +83,7 @@ export function SchoolHomeChart({
             </p>
           </div>
           {available && canEnroll && (
-            <ButtonLink variant="outline" href="/enrollments" className={styles.outlineAction}>
+            <ButtonLink variant="outline" href="/academic/courses" className={styles.outlineAction}>
               <Plus aria-hidden="true" />
               Matricular estudiante
             </ButtonLink>

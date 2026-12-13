@@ -367,3 +367,14 @@ GET `/api/platform/institution-management/dashboard`: contexto Platform y permis
 - Subida y revisión documental comprueban que el estudiante existe y que la matrícula anual pertenece a ese estudiante y colegio antes de subir archivos o crear exoneraciones. Si se omite la matrícula anual se resuelve la última matrícula igual que en la consulta de checklist.
 
 Ver criterios y evidencia en [seguimiento del MVP](../product/mvp-correction-progress.md).
+
+## Cursos (`/api/tenant/courses`)
+
+Un curso es una sección concreta de un grado en un año («1.º de Primaria A»). Permiso de pestaña: `institution.academic.courses.read`.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/tenant/courses?academicYearId=` | Lista de cursos del año (por defecto el abierto). Con `institution.enrollments.read` o `institution.academic.grades.read` se ven todos; si no, solo los cursos donde el usuario imparte clase o es tutor. |
+| GET | `/api/tenant/courses/{sectionId}` | Detalle: lista de estudiantes, materias y docentes, candidatos por ubicar y destinos de traslado (estos dos solo con `institution.enrollments.manage`). Para docentes, `admissionType` e `isRepeatingGrade` vienen en `null`. `404 Course.NotFound` si no existe, es de otro colegio o está fuera del alcance. |
+
+Agregar estudiantes a un curso usa `POST /api/tenant/placements` con el `sectionId` del curso (máx. 1000 por lote).

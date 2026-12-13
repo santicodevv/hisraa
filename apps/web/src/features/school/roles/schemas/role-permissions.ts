@@ -38,6 +38,7 @@ export const TAB_VISIBILITY_PERMISSIONS: readonly string[] = [
   "institution.guardians.read",
   "institution.academic.years.read",
   "institution.academic.grades.read",
+  "institution.academic.courses.read",
   "institution.academic.subjects.read",
   "institution.academic.assignments.read",
   "institution.enrollments.read",

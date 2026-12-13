@@ -23,7 +23,7 @@ describe("estados del Inicio escolar", () => {
     );
     expect(markup).toContain(title);
     expect(markup).not.toContain('role="img"');
-    expect(markup).not.toContain('href="/enrollments"');
+    expect(markup).not.toContain('href="/academic/courses"');
     expect(markup).not.toContain('href="/academic/years"');
   });
 
@@ -35,9 +35,9 @@ describe("estados del Inicio escolar", () => {
     const readOnly = renderToStaticMarkup(
       createElement(SchoolHomeChart, { ...props, canEnroll: false }),
     );
-    expect(writable).toContain('href="/enrollments"');
+    expect(writable).toContain('href="/academic/courses"');
     expect(writable).toContain("Matricular estudiante");
-    expect(readOnly).not.toContain('href="/enrollments"');
+    expect(readOnly).not.toContain('href="/academic/courses"');
   });
 
   it("presenta las cifras del gráfico en su alternativa accesible", () => {

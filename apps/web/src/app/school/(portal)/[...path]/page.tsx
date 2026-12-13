@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { SchoolStudentsPage } from "@/features/school/server/students-page";
 import { SchoolAdmissionsPage } from "@/features/school/server/admissions-page";
 import { SchoolReinscriptionsPage } from "@/features/school/server/reinscriptions-page";
-import { SchoolEnrollmentsPage } from "@/features/school/server/enrollments-page";
+import { SchoolCoursesPage } from "@/features/school/server/courses-page";
 import { SchoolAcademicPage } from "@/features/school/server/academic-page";
 import { SchoolEvaluationsPage } from "@/features/school/server/evaluations-page";
 import { SchoolGradingPage } from "@/features/school/server/grading-page";
@@ -29,7 +29,14 @@ async function SchoolRouteContent({ params, searchParams }: RouteProps) {
   if (area === "students" && path.length === 2) return <SchoolStudentsPage path={path} />;
   if (area === "guardians" && (path.length === 1 || (view === "new" && path.length === 2)))
     return <SchoolStudentsPage path={path} />;
-  if (area === "enrollments" && path.length === 1) return <SchoolEnrollmentsPage />;
+  if (area === "academic" && view === "courses" && path.length === 2) return <SchoolCoursesPage />;
+  if (
+    area === "academic" &&
+    view === "courses" &&
+    path.length === 3 &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(action ?? "")
+  )
+    return <SchoolCoursesPage sectionId={action} />;
   if (
     area === "academic" &&
     ["years", "grades", "sections", "subjects", "assignments"].includes(view) &&

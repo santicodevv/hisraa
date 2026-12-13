@@ -37,11 +37,22 @@ describe("navegación escolar", () => {
     );
   });
 
-  it("muestra Ubicación en cursos con el permiso de lectura de matrículas", () => {
-    const items = getSchoolNavigationItems(["institution.enrollments.read"]);
-    const item = items.find((entry) => entry.href === "/enrollments");
-    expect(item?.label).toBe("Ubicación en cursos");
-    expect(items.some((entry) => entry.label === "Matrículas")).toBe(false);
+  it("muestra Cursos con el permiso de la pestaña y retira Ubicación en cursos", () => {
+    const items = getSchoolNavigationItems(["institution.academic.courses.read"]);
+    expect(items.find((entry) => entry.href === "/academic/courses")?.label).toBe("Cursos");
+    expect(items.some((entry) => entry.href === "/enrollments")).toBe(false);
+    expect(getSchoolNavigationItems([]).some((entry) => entry.label === "Cursos")).toBe(false);
+  });
+
+  it("el detalle de un curso mantiene activa la pestaña Cursos y exige su permiso", () => {
+    const items = getSchoolNavigationItems(["institution.academic.courses.read"]);
+    expect(getActiveSchoolNavigationItem(items, "/academic/courses/abc")?.href).toBe(
+      "/academic/courses",
+    );
+    expect(getDeniedSchoolNavItem("/academic/courses/abc", [])?.label).toBe("Cursos");
+    expect(getDeniedSchoolNavItem("/academic/courses", ["institution.academic.courses.read"])).toBe(
+      null,
+    );
   });
 
   it("el docente por defecto solo ve Inicio, Asistencia y Calificaciones", () => {
