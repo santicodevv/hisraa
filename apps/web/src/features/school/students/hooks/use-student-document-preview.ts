@@ -21,7 +21,10 @@ export function useStudentDocumentPreview(studentId: string | null) {
 
   useEffect(() => {
     if (!preview) return;
-    return () => URL.revokeObjectURL(preview.url);
+    // Revoke after the dialog's exit animation, which still shows the file.
+    return () => {
+      setTimeout(() => URL.revokeObjectURL(preview.url), 400);
+    };
   }, [preview]);
 
   useEffect(() => () => request.current?.abort(), []);

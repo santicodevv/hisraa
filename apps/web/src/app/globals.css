@@ -252,3 +252,37 @@ html[data-school-sidebar="mini"] .school-sidebar-aside {
       margin-left 220ms var(--ease-school-out);
   }
 }
+
+/* Diálogos: entrada y salida animadas (fondo y panel) sin JS. Ver regla de animación en apps/web/AGENTS.md. */
+@layer components {
+  [data-ui="dialog"] {
+    transition:
+      opacity 200ms var(--ease-school-out),
+      transform 240ms var(--ease-school-out),
+      overlay 240ms allow-discrete,
+      display 240ms allow-discrete;
+  }
+  [data-ui="dialog"]:not([open]) {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  [data-ui="dialog"]::backdrop {
+    background-color: transparent;
+    transition:
+      background-color 200ms var(--ease-school-out),
+      overlay 240ms allow-discrete,
+      display 240ms allow-discrete;
+  }
+  [data-ui="dialog"][open]::backdrop {
+    background-color: var(--color-school-overlay);
+  }
+  @starting-style {
+    [data-ui="dialog"][open] {
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+    }
+    [data-ui="dialog"][open]::backdrop {
+      background-color: transparent;
+    }
+  }
+}

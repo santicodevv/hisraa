@@ -10,7 +10,7 @@ export function Dialog({ className, ...props }: DialogProps) {
       {...props}
       data-ui="dialog"
       className={cn(
-        "max-w-school-dialog rounded-school-panel bg-school-surface text-school-body text-school-ink backdrop:bg-school-overlay fixed m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] overflow-y-auto border-0 p-7",
+        "max-w-school-dialog rounded-school-panel bg-school-surface text-school-body text-school-ink fixed m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] overflow-y-auto border-0 p-7",
         className,
       )}
     />
