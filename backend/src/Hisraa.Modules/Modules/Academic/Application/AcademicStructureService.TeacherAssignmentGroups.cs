@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Hisraa.Modules.Modules.Academic.Contracts;
 using Hisraa.SharedKernel.Results;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +36,86 @@ internal sealed partial class AcademicStructureService
             return Result.Success(new TeacherAssignmentGroupPageDto([], 0, page, pageSize));
         }
 
+        var rows = QueryAssignmentRows(tenantId.Value, academicYearId, search);
+
+        var teachers = rows
+            .Select(x => new { x.TeacherMembershipId, x.TeacherDisplayName })
+            .Distinct();
+
+        var total = await teachers.CountAsync(cancellationToken);
+        var pageTeachers = await teachers
+            .OrderBy(x => x.TeacherDisplayName)
+            .ThenBy(x => x.TeacherMembershipId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        if (pageTeachers.Count == 0)
+        {
+            return Result.Success(new TeacherAssignmentGroupPageDto([], total, page, pageSize));
+        }
+
+        var teacherIds = pageTeachers.Select(x => x.TeacherMembershipId).ToList();
+        var assignments = await rows
+            .Where(x => teacherIds.Contains(x.TeacherMembershipId))
+            .OrderBy(x => x.GradeLevelName)
+            .ThenBy(x => x.SectionCode)
+            .ThenBy(x => x.SubjectCode)
+            .Select(ToAssignmentDto)
+            .ToListAsync(cancellationToken);
+
+        var byTeacher = assignments.ToLookup(x => x.TeacherMembershipId);
+        var items = pageTeachers
+            .Select(x => new TeacherAssignmentGroupDto(
+                x.TeacherMembershipId,
+                x.TeacherDisplayName,
+                byTeacher[x.TeacherMembershipId].ToList()))
+            .ToList();
+
+        return Result.Success(new TeacherAssignmentGroupPageDto(items, total, page, pageSize));
+    }
+
+    public async Task<Result<TeacherAssignmentPageDto>> ListTeacherAssignmentsPageAsync(
+        Guid? academicYearId,
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1 || pageSize < 1 || pageSize > MaxTeacherGroupPageSize ||
+            (search?.Length ?? 0) > MaxTeacherGroupSearchLength)
+        {
+            return Result.Failure<TeacherAssignmentPageDto>(Error.Validation(
+                "TeacherAssignment.InvalidPage",
+                "Revise los filtros y la paginación."));
+        }
+
+        var tenantId = tenantContextAccessor.Current.TenantId;
+        if (tenantId is null)
+        {
+            return Result.Success(new TeacherAssignmentPageDto([], 0, page, pageSize));
+        }
+
+        var rows = QueryAssignmentRows(tenantId.Value, academicYearId, search);
+        var total = await rows.CountAsync(cancellationToken);
+        var items = await rows
+            .OrderBy(x => x.GradeLevelName)
+            .ThenBy(x => x.SectionCode)
+            .ThenBy(x => x.SubjectCode)
+            .ThenBy(x => x.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(ToAssignmentDto)
+            .ToListAsync(cancellationToken);
+
+        return Result.Success(new TeacherAssignmentPageDto(items, total, page, pageSize));
+    }
+
+    private IQueryable<TeacherAssignmentRow> QueryAssignmentRows(
+        Guid tenantId,
+        Guid? academicYearId,
+        string? search)
+    {
         var rows = from ta in dbContext.TeacherAssignments.AsNoTracking()
                    join y in dbContext.AcademicYears.AsNoTracking()
                        on new { ta.TenantId, Id = ta.AcademicYearId } equals new { y.TenantId, y.Id }
@@ -48,7 +129,7 @@ internal sealed partial class AcademicStructureService
                        on new { ta.TenantId, Id = ta.TeacherMembershipId } equals new { m.TenantId, m.Id }
                    join u in dbContext.Users.AsNoTracking()
                        on m.UserId equals u.Id
-                   where ta.TenantId == tenantId.Value
+                   where ta.TenantId == tenantId
                    select new TeacherAssignmentRow
                    {
                        Id = ta.Id,
@@ -81,55 +162,24 @@ internal sealed partial class AcademicStructureService
                 EF.Functions.ILike(x.SectionCode, pattern, LikeEscape));
         }
 
-        var teachers = rows
-            .Select(x => new { x.TeacherMembershipId, x.TeacherDisplayName })
-            .Distinct();
-
-        var total = await teachers.CountAsync(cancellationToken);
-        var pageTeachers = await teachers
-            .OrderBy(x => x.TeacherDisplayName)
-            .ThenBy(x => x.TeacherMembershipId)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(cancellationToken);
-
-        if (pageTeachers.Count == 0)
-        {
-            return Result.Success(new TeacherAssignmentGroupPageDto([], total, page, pageSize));
-        }
-
-        var teacherIds = pageTeachers.Select(x => x.TeacherMembershipId).ToList();
-        var assignments = await rows
-            .Where(x => teacherIds.Contains(x.TeacherMembershipId))
-            .OrderBy(x => x.GradeLevelName)
-            .ThenBy(x => x.SectionCode)
-            .ThenBy(x => x.SubjectCode)
-            .Select(x => new TeacherAssignmentDto(
-                x.Id,
-                x.AcademicYearId,
-                x.AcademicYearCode,
-                x.SectionId,
-                x.SectionCode,
-                x.GradeLevelName,
-                x.SubjectId,
-                x.SubjectCode,
-                x.SubjectName,
-                x.TeacherMembershipId,
-                x.TeacherDisplayName,
-                x.TeacherEmail,
-                x.CreatedAtUtc))
-            .ToListAsync(cancellationToken);
-
-        var byTeacher = assignments.ToLookup(x => x.TeacherMembershipId);
-        var items = pageTeachers
-            .Select(x => new TeacherAssignmentGroupDto(
-                x.TeacherMembershipId,
-                x.TeacherDisplayName,
-                byTeacher[x.TeacherMembershipId].ToList()))
-            .ToList();
-
-        return Result.Success(new TeacherAssignmentGroupPageDto(items, total, page, pageSize));
+        return rows;
     }
+
+    private static readonly Expression<Func<TeacherAssignmentRow, TeacherAssignmentDto>> ToAssignmentDto =
+        x => new TeacherAssignmentDto(
+            x.Id,
+            x.AcademicYearId,
+            x.AcademicYearCode,
+            x.SectionId,
+            x.SectionCode,
+            x.GradeLevelName,
+            x.SubjectId,
+            x.SubjectCode,
+            x.SubjectName,
+            x.TeacherMembershipId,
+            x.TeacherDisplayName,
+            x.TeacherEmail,
+            x.CreatedAtUtc);
 
     private static string[] SplitSearchTerms(string? search) =>
         string.IsNullOrWhiteSpace(search)
