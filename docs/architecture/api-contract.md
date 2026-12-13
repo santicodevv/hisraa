@@ -192,6 +192,22 @@ Se reutilizan los permisos documentales existentes, sin ampliar plantillas de ro
 
 `guardian_identity_documents` tiene RLS forzado, unicidad por `(tenant_id, guardian_id)`, claves foráneas compuestas hacia responsable/archivos/membresía revisora y concurrencia por `Revision`. El conjunto documental, su revisión y la auditoría se guardan transaccionalmente. Las acciones `guardian.identity_document_replaced` y `guardian.identity_document_verified` registran identificadores y versión, sin nombres, correos, números de cédula ni contenido. El BFF exige Origin y CSRF para las mutaciones, limita multipart y transmite binarios sin entregar tokens al navegador.
 
+## Inscripción de estudiantes nuevos (host `{slug}.*`, `/api/tenant/admissions`)
+
+Diseño y fases: [inscripcion-reinscripcion-rd.md](../product/inscripcion-reinscripcion-rd.md). Una solicitud recoge los datos del estudiante y del tutor principal, el centro de procedencia y los documentos recibidos. Los documentos pendientes no bloquean la solicitud.
+
+| Método y ruta relativa | Permiso | Entrada | Respuesta |
+| --- | --- | --- | --- |
+| `GET /?status=` | `institution.students.read` | `status` opcional: `Pending`, `Accepted`, `Rejected` | `AdmissionApplicationDto[]` (más recientes primero, máx. 500) |
+| `POST /` | `institution.students.manage` | `UpsertAdmissionApplicationRequest` | 201 `AdmissionApplicationDto` |
+| `PUT /{id}` | `institution.students.manage` | `UpsertAdmissionApplicationRequest` | 200; 409 `Admission.NotPending` si ya fue decidida |
+| `POST /{id}/accept` | `institution.students.manage` | `{ "studentCode": "EST-2026-001" }` | 200; crea expediente, tutor y vínculo; 409 `Student.DuplicateCode` |
+| `POST /{id}/reject` | `institution.students.manage` | `{ "reason": "…" }` (5–500) | 200 |
+
+La entrada exige año escolar abierto y grado de la institución (`Admission.InvalidYear`, `Admission.YearClosed`, `Admission.InvalidGrade`), nombres, fecha de nacimiento, nombre y parentesco del tutor y al menos un teléfono o correo del tutor. `receivedRequirementIds` solo admite requisitos activos del catálogo del colegio (`Admission.InvalidDocuments`). Al aceptar se reutiliza un tutor existente con el mismo correo o cédula (hermanos); el vínculo se crea con acceso académico, responsabilidad financiera y autorización de recogida. La aceptación respeta el límite comercial de estudiantes activos y se guarda en una transacción con su auditoría (`admission.created`, `admission.updated`, `admission.accepted`, `admission.rejected`).
+
+`admission_applications` tiene RLS forzado, claves foráneas compuestas hacia año escolar, grado y estudiante, y una restricción que impide estados incoherentes (aceptada sin estudiante, rechazada sin motivo). Recursos de otro colegio devuelven 404 (`Admission.NotFound`).
+
 ## Matrículas por Año Escolar y Cupos de Aula (host `{slug}.*`, `/api/tenant/enrollments/*`)
 
 | Método y ruta | Permiso | Cuerpo | Respuesta |

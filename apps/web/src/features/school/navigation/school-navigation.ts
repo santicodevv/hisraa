@@ -4,6 +4,7 @@ export type SchoolNavigationTab =
   | "overview"
   | "academic"
   | "students"
+  | "admissions"
   | "enrollments"
   | "guardians"
   | "attendance"
@@ -42,6 +43,14 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     href: "/students",
     label: "Estudiantes",
     icon: "userRound",
+    group: "Estudiantes",
+    permission: "institution.students.read",
+  },
+  {
+    tab: "admissions",
+    href: "/students/admissions",
+    label: "Inscripciones",
+    icon: "clipboardCheck",
     group: "Estudiantes",
     permission: "institution.students.read",
   },
