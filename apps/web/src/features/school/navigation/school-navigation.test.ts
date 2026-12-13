@@ -18,12 +18,18 @@ describe("navegación escolar", () => {
     expect(getSchoolNavigationItems(["institution.students.read"]).map((i) => i.href)).toEqual([
       "/",
       "/students",
+      "/students/admissions",
     ]);
     const items = getSchoolNavigationItems([
       "institution.students.read",
       "institution.guardians.read",
     ]);
-    expect(items.map((item) => item.href)).toEqual(["/", "/students", "/guardians"]);
+    expect(items.map((item) => item.href)).toEqual([
+      "/",
+      "/students",
+      "/students/admissions",
+      "/guardians",
+    ]);
     expect(items.filter((item) => item.group).every((item) => item.group === "Estudiantes")).toBe(
       true,
     );

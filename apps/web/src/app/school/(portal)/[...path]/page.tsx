@@ -1,6 +1,7 @@
 import { SchoolRouteBoundary } from "@/features/school/components/school-route-boundary";
 import { notFound } from "next/navigation";
 import { SchoolStudentsPage } from "@/features/school/server/students-page";
+import { SchoolAdmissionsPage } from "@/features/school/server/admissions-page";
 import { SchoolEnrollmentsPage } from "@/features/school/server/enrollments-page";
 import { SchoolAcademicPage } from "@/features/school/server/academic-page";
 import { SchoolEvaluationsPage } from "@/features/school/server/evaluations-page";
@@ -20,6 +21,8 @@ type RouteProps = {
 async function SchoolRouteContent({ params, searchParams }: RouteProps) {
   const { path } = await params;
   const [area, view, action] = path;
+  if (area === "students" && view === "admissions" && path.length === 2)
+    return <SchoolAdmissionsPage />;
   if (area === "students" && path.length === 2) return <SchoolStudentsPage path={path} />;
   if (area === "guardians" && (path.length === 1 || (view === "new" && path.length === 2)))
     return <SchoolStudentsPage path={path} />;

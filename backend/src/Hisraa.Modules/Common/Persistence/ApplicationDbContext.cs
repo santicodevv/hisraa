@@ -77,6 +77,8 @@ public sealed partial class ApplicationDbContext(
     public DbSet<StudentHealthProfile> StudentHealthProfiles => Set<StudentHealthProfile>();
     public DbSet<Guardian> Guardians => Set<Guardian>();
     public DbSet<GuardianIdentityDocument> GuardianIdentityDocuments => Set<GuardianIdentityDocument>();
+
+    public DbSet<AdmissionApplication> AdmissionApplications => Set<AdmissionApplication>();
     public DbSet<StudentGuardianLink> StudentGuardianLinks => Set<StudentGuardianLink>();
     public DbSet<EnrollmentDocumentRequirement> EnrollmentDocumentRequirements => Set<EnrollmentDocumentRequirement>();
     public DbSet<StudentDocumentSubmission> StudentDocumentSubmissions => Set<StudentDocumentSubmission>();

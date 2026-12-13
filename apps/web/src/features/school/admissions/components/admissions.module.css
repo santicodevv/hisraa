@@ -1,0 +1,246 @@
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing-school-unit) * 6);
+  min-height: calc(100dvh - var(--spacing-school-content-y) * 2);
+}
+.directory {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 32rem;
+  overflow: hidden;
+  border-radius: var(--radius-school-card);
+  background: var(--color-school-surface);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--spacing-school-unit) * 3);
+  padding: calc(var(--spacing-school-unit) * 5);
+  border-bottom: 1px solid var(--color-school-border);
+}
+.search {
+  position: relative;
+  flex: 1;
+  min-width: 14rem;
+}
+.searchIcon {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.search input {
+  background: var(--color-school-app);
+  border: 0;
+  height: 3rem;
+  padding-left: 2.75rem;
+  transition:
+    background-color 160ms var(--ease-school-out),
+    box-shadow 160ms var(--ease-school-out);
+}
+.table {
+  border-collapse: collapse;
+  font-size: var(--text-school-button);
+}
+.table th {
+  height: 2.625rem;
+  padding: 0 1.25rem;
+  color: var(--color-school-muted);
+  font-size: var(--text-school-label);
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--color-school-surface);
+}
+.table td {
+  padding: 0.875rem 1.25rem;
+  color: var(--color-school-secondary);
+  vertical-align: middle;
+}
+.row {
+  border-top: 1px solid var(--color-school-border);
+  transition: background-color 160ms var(--ease-school-out);
+}
+.row:hover {
+  background: var(--color-school-app);
+}
+.name {
+  color: var(--color-school-ink);
+  font-weight: 600;
+}
+.meta {
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  line-height: var(--text-school-label--line-height);
+}
+.missing {
+  color: var(--color-school-warning);
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.actions > * {
+  transition:
+    background-color 160ms var(--ease-school-out),
+    opacity 160ms var(--ease-school-out),
+    transform 160ms var(--ease-school-out);
+}
+.actions > *:active {
+  transform: scale(0.97);
+}
+.studentLink {
+  color: var(--color-school-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: opacity 160ms var(--ease-school-out);
+}
+.studentLink:hover {
+  opacity: 0.7;
+}
+.rowEnter {
+  animation: row-enter 220ms var(--ease-school-out) both;
+}
+.sectionTitle {
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  font-weight: 600;
+}
+.checklist {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-app);
+}
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-school-out);
+}
+.checkRow:hover {
+  background: var(--color-school-subtle);
+}
+.checkRow:focus-within {
+  background: var(--color-school-subtle);
+}
+.checkRow + .checkRow {
+  border-top: 1px solid var(--color-school-border);
+}
+.note {
+  padding: 0.875rem;
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-app);
+  color: var(--color-school-secondary);
+  font-size: var(--text-school-label);
+  line-height: 1.5;
+}
+.textarea {
+  min-height: 6rem;
+  width: 100%;
+  resize: vertical;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid var(--color-school-border);
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-surface);
+  font-size: var(--text-school-body);
+  transition:
+    border-color 160ms var(--ease-school-out),
+    box-shadow 160ms var(--ease-school-out);
+}
+.decision {
+  margin-top: 0.25rem;
+  font-size: var(--text-school-label);
+  color: var(--color-school-secondary);
+}
+.banner {
+  animation: row-enter 220ms var(--ease-school-out) both;
+}
+.bannerBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.modal {
+  max-width: 30rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .modal[open] {
+    animation: modal-enter 200ms var(--ease-school-out);
+  }
+  .modal[open]::backdrop {
+    animation: backdrop-enter 180ms var(--ease-school-out);
+  }
+  .modal[open][data-closing="true"] {
+    transform: translateY(6px) scale(0.97);
+    opacity: 0;
+    animation: modal-exit 200ms var(--ease-school-out);
+  }
+  .modal[open][data-closing="true"]::backdrop {
+    opacity: 0;
+    animation: backdrop-exit 180ms var(--ease-school-out);
+  }
+}
+@keyframes row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes modal-enter {
+  from {
+    transform: translateY(6px) scale(0.97);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+@keyframes modal-exit {
+  from {
+    transform: var(--panel-exit-transform, translateY(0) scale(1));
+    opacity: var(--panel-exit-opacity, 1);
+  }
+  to {
+    transform: translateY(6px) scale(0.97);
+    opacity: 0;
+  }
+}
+@keyframes backdrop-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes backdrop-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rowEnter,
+  .banner {
+    animation: none;
+  }
+}
