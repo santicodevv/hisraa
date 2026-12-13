@@ -91,8 +91,7 @@ public sealed record CreateSubjectRequest(
 public sealed record AssignTeacherRequest(
     Guid SectionId,
     Guid SubjectId,
-    Guid TeacherMembershipId,
-    int WeeklyHours);
+    Guid TeacherMembershipId);
 
 public sealed class CreateAcademicYearRequestValidator : AbstractValidator<CreateAcademicYearRequest>
 {
@@ -194,9 +193,6 @@ public sealed class AssignTeacherRequestValidator : AbstractValidator<AssignTeac
         RuleFor(x => x.TeacherMembershipId)
             .NotEmpty().WithMessage("Debe seleccionar un docente miembro del colegio.");
 
-        RuleFor(x => x.WeeklyHours)
-            .InclusiveBetween(1, 40)
-            .WithMessage("Las horas semanales deben estar entre 1 y 40.");
     }
 }
 

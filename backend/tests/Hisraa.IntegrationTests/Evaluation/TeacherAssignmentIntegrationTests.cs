@@ -23,12 +23,12 @@ public sealed class TeacherAssignmentIntegrationTests(PostgresIntegrationDatabas
 
         using var administrator = await EvaluationScenario.SendAsync(client, first.Director, HttpMethod.Post,
             "/api/tenant/academic/teacher-assignments",
-            new AssignTeacherRequest(first.SectionId, first.SubjectId, firstMember.MembershipId, 4));
+            new AssignTeacherRequest(first.SectionId, first.SubjectId, firstMember.MembershipId));
         await EvaluationScenario.AssertProblemAsync(administrator, HttpStatusCode.BadRequest, "TeacherAssignment.NotTeacher");
 
         using var foreign = await EvaluationScenario.SendAsync(client, first.Director, HttpMethod.Post,
             "/api/tenant/academic/teacher-assignments",
-            new AssignTeacherRequest(first.SectionId, first.SubjectId, foreignAssignment.TeacherMembershipId, 4));
+            new AssignTeacherRequest(first.SectionId, first.SubjectId, foreignAssignment.TeacherMembershipId));
         await EvaluationScenario.AssertProblemAsync(foreign, HttpStatusCode.BadRequest, "TeacherAssignment.InactiveOrMissingMember");
 
         using var assignments = await EvaluationScenario.SendAsync(client, first.Director, HttpMethod.Get,
@@ -55,7 +55,7 @@ public sealed class TeacherAssignmentIntegrationTests(PostgresIntegrationDatabas
             "/api/tenant/academic/subjects", new CreateSubjectRequest("LEN", "Lengua española"));
         var teacherOnlyAssignment = await EvaluationScenario.PostAsync<TeacherAssignmentDto>(client, school.Director,
             "/api/tenant/academic/teacher-assignments",
-            new AssignTeacherRequest(school.SectionId, subject.Id, member.MembershipId, 3));
+            new AssignTeacherRequest(school.SectionId, subject.Id, member.MembershipId));
         Assert.Equal(multiRoleAssignment.TeacherMembershipId, teacherOnlyAssignment.TeacherMembershipId);
     }
 
@@ -73,7 +73,7 @@ public sealed class TeacherAssignmentIntegrationTests(PostgresIntegrationDatabas
 
         using var rejected = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post,
             "/api/tenant/academic/teacher-assignments",
-            new AssignTeacherRequest(school.SectionId, school.SubjectId, assignment.TeacherMembershipId, 4));
+            new AssignTeacherRequest(school.SectionId, school.SubjectId, assignment.TeacherMembershipId));
         await EvaluationScenario.AssertProblemAsync(rejected, HttpStatusCode.BadRequest, "TeacherAssignment.InactiveOrMissingMember");
     }
 

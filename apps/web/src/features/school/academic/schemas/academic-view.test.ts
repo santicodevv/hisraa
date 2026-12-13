@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SchoolSectionDto, SubjectDto, TeacherAssignmentDto } from "@/lib/api/types";
 import {
   filterAcademicSubjects,
+  filterTeacherAssignments,
   groupTeacherAssignments,
   selectAcademicSections,
   selectAcademicTeachers,
@@ -22,7 +23,7 @@ function assignment(overrides: Partial<TeacherAssignmentDto> = {}): TeacherAssig
     teacherMembershipId: randomUUID(),
     teacherDisplayName: "Persona de prueba",
     teacherEmail: "qa@example.invalid",
-    weeklyHours: 4,
+
     createdAtUtc: "2026-08-01T00:00:00Z",
     ...overrides,
   };
@@ -43,6 +44,18 @@ function section(yearId: string, gradeId: string): SchoolSectionDto {
   };
 }
 describe("selección y agrupación académica con registros reales", () => {
+  it("busca asignaciones por docente, materia y sección sin distinguir tildes ni mayúsculas", () => {
+    const match = assignment({ teacherDisplayName: "María Pérez", subjectName: "Matemática" });
+    const other = assignment({ teacherDisplayName: "Juan López", sectionCode: "B-42" });
+    const rows = [match, other];
+    expect(filterTeacherAssignments(rows, "  MARIA matematica A ")).toEqual([match]);
+    expect(filterTeacherAssignments(rows, "grado B-42")).toEqual([other]);
+    expect(filterTeacherAssignments(rows, "inexistente")).toEqual([]);
+    expect(filterTeacherAssignments(rows, "   ")).toEqual(rows);
+    expect(groupTeacherAssignments(filterTeacherAssignments(rows, "maria"))[0].assignments).toEqual(
+      [match],
+    );
+  });
   it("selecciona membresías activas con el código Teacher, incluyendo docentes con varios roles", () => {
     const base = {
       membershipId: randomUUID(),
@@ -75,25 +88,23 @@ describe("selección y agrupación académica con registros reales", () => {
     const second = assignment({
       teacherMembershipId: first.teacherMembershipId,
       teacherDisplayName: first.teacherDisplayName,
-      weeklyHours: 6,
     });
     const groups = groupTeacherAssignments([first, otherMembership, second]);
     expect(groups).toHaveLength(2);
     expect(
       groups.find((item) => item.teacherMembershipId === first.teacherMembershipId),
-    ).toMatchObject({ assignments: [first, second], weeklyHours: 10 });
+    ).toMatchObject({ assignments: [first, second] });
     expect(
       groups.find((item) => item.teacherMembershipId === otherMembership.teacherMembershipId)
         ?.assignments,
     ).toEqual([otherMembership]);
   });
 
-  it("conserva cada asignación y sus horas sin inventar historial ni duplicar registros", () => {
+  it("conserva cada asignación sin inventar historial ni duplicar registros", () => {
     const first = assignment();
     const second = assignment({
       teacherMembershipId: first.teacherMembershipId,
       sectionId: first.sectionId,
-      weeklyHours: 2,
     });
     const input = Object.freeze([Object.freeze(first), Object.freeze(second)]);
     const groups = groupTeacherAssignments(input);
@@ -101,7 +112,6 @@ describe("selección y agrupación académica con registros reales", () => {
       first.id,
       second.id,
     ]);
-    expect(groups[0].weeklyHours).toBe(6);
     expect(input).toEqual([first, second]);
   });
 

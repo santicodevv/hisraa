@@ -140,7 +140,6 @@ export function useAcademicWorkspace({
       sectionId: "",
       subjectId: "",
       teacherMembershipId: "",
-      weeklyHours: undefined,
     },
   });
   const gradeStage = useWatch({ control: gradeForm.control, name: "stage" });
@@ -468,7 +467,6 @@ export function useAcademicWorkspace({
     availableSections,
     sectionCapacities: initialSectionCapacities,
     totalSeatCapacity: filteredSections.reduce((sum, item) => sum + item.capacity, 0),
-    totalWeeklyHoursAssigned: filteredAssignments.reduce((sum, item) => sum + item.weeklyHours, 0),
     isPending,
     actionLoadingId: isPending ? (confirmation?.id ?? null) : null,
     handleRefresh,

@@ -86,7 +86,7 @@ Hoy agrupa cuatro vistas dentro de la misma página:
 
 **Carga docente**
 - Asignar un docente que ya sea miembro del colegio a una materia y sección.
-- Registrar horas semanales y consultar las asignaciones.
+- Consultar las asignaciones de docentes a materias y secciones.
 - Relacionar la asignación con el año mediante la sección.
 
 Problema actual: listados, formularios de alta y configuración conviven en vistas densas. Propón separar consulta, creación y detalle donde mejore la operación. No incluyas como existentes un editor de horarios, gestión de aulas físicas o edición completa de todas las entidades si no forman parte de este inventario.

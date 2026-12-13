@@ -312,8 +312,6 @@ public sealed class TeacherAssignment : TenantScopedEntity
 
     public Guid TeacherMembershipId { get; private set; }
 
-    public int WeeklyHours { get; private set; }
-
     private TeacherAssignment()
     {
     }
@@ -323,15 +321,14 @@ public sealed class TeacherAssignment : TenantScopedEntity
         Guid academicYearId,
         Guid sectionId,
         Guid subjectId,
-        Guid teacherMembershipId,
-        int weeklyHours)
+        Guid teacherMembershipId)
     {
         if (tenantId == Guid.Empty || academicYearId == Guid.Empty || sectionId == Guid.Empty ||
-            subjectId == Guid.Empty || teacherMembershipId == Guid.Empty || weeklyHours <= 0)
+            subjectId == Guid.Empty || teacherMembershipId == Guid.Empty)
         {
             return Result.Failure<TeacherAssignment>(Error.Validation(
                 "TeacherAssignment.InvalidData",
-                "Todos los identificadores y las horas semanales positivas son obligatorios."));
+                "Todos los identificadores de la asignación son obligatorios."));
         }
 
         return Result.Success(new TeacherAssignment
@@ -341,8 +338,7 @@ public sealed class TeacherAssignment : TenantScopedEntity
             AcademicYearId = academicYearId,
             SectionId = sectionId,
             SubjectId = subjectId,
-            TeacherMembershipId = teacherMembershipId,
-            WeeklyHours = weeklyHours
+            TeacherMembershipId = teacherMembershipId
         });
     }
 }

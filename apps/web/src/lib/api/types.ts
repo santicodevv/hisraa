@@ -267,7 +267,7 @@ export interface TeacherAssignmentDto {
   teacherMembershipId: string;
   teacherDisplayName: string;
   teacherEmail: string;
-  weeklyHours: number;
+
   createdAtUtc: string;
 }
 
@@ -332,7 +332,6 @@ export interface AssignTeacherRequest {
   sectionId: string;
   subjectId: string;
   teacherMembershipId: string;
-  weeklyHours: number;
 }
 
 export type EnrollmentStatus =

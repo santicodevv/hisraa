@@ -386,10 +386,6 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at_utc");
 
-                    b.Property<int>("WeeklyHours")
-                        .HasColumnType("integer")
-                        .HasColumnName("weekly_hours");
-
                     b.HasKey("Id");
 
                     b.HasAlternateKey("TenantId", "Id")

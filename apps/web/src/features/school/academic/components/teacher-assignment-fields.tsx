@@ -1,6 +1,5 @@
 import { Controller } from "react-hook-form";
 import { Select } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { SchoolFormField } from "../../components/school-form-field";
 import { selectAcademicTeachers, type AcademicMember } from "../schemas/academic-view";
 import type { AcademicState } from "../hooks/use-academic-workspace";
@@ -105,24 +104,6 @@ export function TeacherAssignmentFields({
               }
             />
           )}
-        />
-      </SchoolFormField>
-      <SchoolFormField
-        id="academic-assignment-hours"
-        label="Horas semanales *"
-        error={e.weeklyHours?.message}
-        hint="Horas pedagógicas por semana"
-      >
-        <Input
-          id="academic-assignment-hours"
-          type="number"
-          min={1}
-          max={40}
-          placeholder="1 a 40"
-          disabled={s.isPending}
-          aria-invalid={!!e.weeklyHours}
-          aria-describedby={"academic-assignment-hours-" + (e.weeklyHours ? "error" : "hint")}
-          {...f.register("weeklyHours", { valueAsNumber: true })}
         />
       </SchoolFormField>
     </>

@@ -201,12 +201,10 @@ describe("guardado académico y salida del panel", () => {
       sectionId: "0195b3c4-1111-7000-8000-000000000001",
       subjectId: "0195b3c4-1111-7000-8000-000000000002",
       teacherMembershipId: "0195b3c4-1111-7000-8000-000000000003",
-      weeklyHours: 4,
     };
     s.assignmentForm.setValue("sectionId", values.sectionId);
     s.assignmentForm.setValue("subjectId", values.subjectId);
     s.assignmentForm.setValue("teacherMembershipId", values.teacherMembershipId);
-    s.assignmentForm.setValue("weeklyHours", values.weeklyHours);
     const exit = vi.fn().mockResolvedValue(true);
     s.registerRecordPanelExit(exit);
     const reset = vi.spyOn(s.assignmentForm, "reset");

@@ -150,7 +150,6 @@ internal sealed class TeacherAssignmentConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.SectionId).HasColumnName("section_id").IsRequired();
         builder.Property(x => x.SubjectId).HasColumnName("subject_id").IsRequired();
         builder.Property(x => x.TeacherMembershipId).HasColumnName("teacher_membership_id").IsRequired();
-        builder.Property(x => x.WeeklyHours).HasColumnName("weekly_hours").IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
 
