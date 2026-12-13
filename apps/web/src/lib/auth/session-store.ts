@@ -147,6 +147,103 @@ export async function revokeAllUserSessions(sub: string): Promise<number> {
   return sessionIds.length;
 }
 
+const REFRESH_LOCK_MS = 15_000;
+const REFRESH_WAIT_MS = 8_000;
+const REFRESH_POLL_MS = 100;
+const refreshesInFlight = new Map<string, Promise<StoredSessionRecord | null>>();
+
+/** Single-flight token refresh: one per session in this process, one across instances via Redis. */
+function refreshSessionOnce(
+  sessionId: string,
+  session: StoredSessionRecord,
+): Promise<StoredSessionRecord | null> {
+  const pending = refreshesInFlight.get(sessionId);
+  if (pending) return pending;
+  const run = refreshWithLock(sessionId, session).finally(() =>
+    refreshesInFlight.delete(sessionId),
+  );
+  refreshesInFlight.set(sessionId, run);
+  return run;
+}
+
+async function readSession(key: string): Promise<StoredSessionRecord | null | undefined> {
+  try {
+    const encrypted = await getRedisClient().get(key);
+    return encrypted ? decryptJson<StoredSessionRecord>(encrypted) : null;
+  } catch {
+    return undefined;
+  }
+}
+
+async function refreshWithLock(
+  sessionId: string,
+  session: StoredSessionRecord,
+): Promise<StoredSessionRecord | null> {
+  const redis = getRedisClient();
+  const key = sessionRedisKey(sessionId);
+  const lockKey = `${key}:refresh-lock`;
+  const owner = generateSecureId();
+
+  let locked = false;
+  try {
+    locked = (await redis.set(lockKey, owner, "PX", REFRESH_LOCK_MS, "NX")) === "OK";
+  } catch {
+    locked = false;
+  }
+
+  if (!locked) {
+    // Another request is rotating the tokens: wait for it to store them.
+    const deadline = Date.now() + REFRESH_WAIT_MS;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, REFRESH_POLL_MS));
+      const latest = await readSession(key);
+      if (latest === null) return null;
+      if (latest && latest.tokens.refreshToken !== session.tokens.refreshToken) return latest;
+    }
+    // Keep the current tokens rather than logging the user out.
+    return session;
+  }
+
+  try {
+    // Another instance may have refreshed just before we took the lock.
+    const latest = await readSession(key);
+    if (latest === null) return null;
+    if (latest && latest.tokens.refreshToken !== session.tokens.refreshToken) return latest;
+
+    let refreshed: Awaited<ReturnType<typeof refreshBackendTokens>> = null;
+    try {
+      refreshed = await refreshBackendTokens(session.tokens.refreshToken);
+    } catch {
+      refreshed = null;
+    }
+    if (!refreshed) {
+      await revokeSession(sessionId);
+      return null;
+    }
+    const next: StoredSessionRecord = {
+      ...session,
+      tokens: {
+        accessToken: refreshed.accessToken,
+        refreshToken: refreshed.refreshToken,
+        accessTokenExpiresAt: new Date(refreshed.accessTokenExpiresAtUtc).getTime(),
+      },
+    };
+    try {
+      const ttl = await redis.pttl(key);
+      if (ttl > 0) await redis.set(key, encryptJson(next), "PX", ttl);
+    } catch {
+      // The caller's sliding update stores it as well.
+    }
+    return next;
+  } finally {
+    try {
+      if ((await redis.get(lockKey)) === owner) await redis.del(lockKey);
+    } catch {
+      // The lock expires on its own.
+    }
+  }
+}
+
 export async function getValidSessionById(
   sessionId: string | undefined | null,
 ): Promise<StoredSessionRecord | null> {
@@ -187,29 +284,13 @@ export async function getValidSessionById(
     return null;
   }
 
-  // Refresh access token if <60s remaining and refresh_token is available
+  // Refresh access token if <60s remaining. Concurrent requests (layout, page,
+  // BFF calls) must not each rotate the same refresh token: the losers would
+  // fail and wipe a valid session, showing the login inside the portal.
   if (shouldRefreshAccessToken(session.tokens.accessTokenExpiresAt, now)) {
-    if (!session.tokens.refreshToken) {
-      await revokeSession(sessionId);
-      return null;
-    }
-
-    try {
-      const refreshed = await refreshBackendTokens(session.tokens.refreshToken);
-      if (!refreshed) {
-        await revokeSession(sessionId);
-        return null;
-      }
-
-      session.tokens = {
-        accessToken: refreshed.accessToken,
-        refreshToken: refreshed.refreshToken,
-        accessTokenExpiresAt: new Date(refreshed.accessTokenExpiresAtUtc).getTime(),
-      };
-    } catch {
-      await revokeSession(sessionId);
-      return null;
-    }
+    const refreshed = await refreshSessionOnce(sessionId, session);
+    if (!refreshed) return null;
+    session = refreshed;
   }
 
   // Update sliding idle window
