@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { getStudentDocumentStatusMeta } from "../schemas/students-schemas";
 import type { StudentDocumentsState } from "../hooks/use-student-documents";
+import { StudentDocumentPreviewDialog } from "./student-document-preview-dialog";
 import type { StudentDocumentChecklistItemDto } from "@/lib/api/types";
 
 export function StudentDocumentsPanel({ state: d }: { state: StudentDocumentsState }) {
@@ -46,6 +47,7 @@ export function StudentDocumentsPanel({ state: d }: { state: StudentDocumentsSta
       </header>
 
       {d.problem && <ProblemAlert problem={d.problem} />}
+      {d.preview.problem && <ProblemAlert problem={d.preview.problem} />}
 
       {d.loading ? (
         <p className="text-school-small text-school-secondary">Cargando requisitos documentales…</p>
@@ -62,6 +64,7 @@ export function StudentDocumentsPanel({ state: d }: { state: StudentDocumentsSta
           ))}
         </ul>
       )}
+      <StudentDocumentPreviewDialog preview={d.preview.preview} onClose={d.preview.close} />
     </section>
   );
 }
@@ -105,14 +108,15 @@ function StudentDocumentRow({
 
         <div className="flex flex-wrap items-center gap-2">
           {item.submissionId && item.storedFileId && (
-            <a
-              href={d.getFileUrl(item.submissionId)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ui-button border-school-border text-school-ink inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium hover:bg-neutral-50"
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={d.preview.loadingId === item.requirementId}
+              onClick={() => void d.preview.open(item)}
+              aria-label={`Ver documento: ${item.displayName}`}
             >
-              Ver / Descargar
-            </a>
+              {d.preview.loadingId === item.requirementId ? "Abriendo…" : "Ver documento"}
+            </Button>
           )}
           {d.canManage && (
             <>
