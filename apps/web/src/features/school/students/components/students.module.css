@@ -192,3 +192,21 @@
     bottom: 1rem;
   }
 }
+
+/* The student name link stretches over the whole row so any click opens the profile. */
+.clickableRow {
+  position: relative;
+  cursor: pointer;
+}
+.rowLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.rowLink:focus-visible {
+  outline: none;
+}
+.clickableRow:has(.rowLink:focus-visible) {
+  outline: 2px solid var(--color-school-ink);
+  outline-offset: -2px;
+}
