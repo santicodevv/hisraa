@@ -58,7 +58,12 @@ function list(input: AcademicState) {
 beforeEach(() => {
   mocks.page = "1";
   vi.stubGlobal("window", {
-    location: { pathname: "/academic/assignments", search: "?page=3&context=qa" },
+    location: {
+      origin: "http://colegio-a.localhost:3000",
+      href: "http://colegio-a.localhost:3000/academic/assignments?page=3&context=qa",
+      pathname: "/academic/assignments",
+      search: "?page=3&context=qa",
+    },
     history: { replaceState: vi.fn() },
   });
 });
