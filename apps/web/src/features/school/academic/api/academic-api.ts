@@ -15,6 +15,7 @@ import type {
   SubjectDto,
   TeacherAssignmentDto,
   TeacherAssignmentGroupPageDto,
+  TeacherAssignmentPageDto,
   UpdateGradeLevelRequest,
   UpdateSchoolSectionRequest,
   UpdateSubjectRequest,
@@ -146,10 +147,7 @@ export type TeacherAssignmentGroupQuery = {
   pageSize: number;
 };
 
-export async function fetchTeacherAssignmentGroups(
-  query: TeacherAssignmentGroupQuery,
-  signal?: AbortSignal,
-): Promise<ApiResult<TeacherAssignmentGroupPageDto>> {
+function teacherAssignmentParams(query: TeacherAssignmentGroupQuery) {
   const params = new URLSearchParams({
     page: String(query.page),
     pageSize: String(query.pageSize),
@@ -157,8 +155,25 @@ export async function fetchTeacherAssignmentGroups(
   if (query.academicYearId) params.set("academicYearId", query.academicYearId);
   const search = query.search?.trim();
   if (search) params.set("search", search);
+  return params;
+}
+
+export async function fetchTeacherAssignmentGroups(
+  query: TeacherAssignmentGroupQuery,
+  signal?: AbortSignal,
+): Promise<ApiResult<TeacherAssignmentGroupPageDto>> {
   return bffFetch<TeacherAssignmentGroupPageDto>(
-    `tenant/academic/teacher-assignments/by-teacher?${params}`,
+    `tenant/academic/teacher-assignments/by-teacher?${teacherAssignmentParams(query)}`,
+    { signal },
+  );
+}
+
+export async function fetchTeacherAssignmentsPage(
+  query: TeacherAssignmentGroupQuery,
+  signal?: AbortSignal,
+): Promise<ApiResult<TeacherAssignmentPageDto>> {
+  return bffFetch<TeacherAssignmentPageDto>(
+    `tenant/academic/teacher-assignments/paged?${teacherAssignmentParams(query)}`,
     { signal },
   );
 }

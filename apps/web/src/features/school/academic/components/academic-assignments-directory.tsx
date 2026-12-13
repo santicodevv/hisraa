@@ -85,14 +85,14 @@ export function AcademicAssignmentsDirectory({
             }
           />
         </section>
-      ) : s.assignmentView === "teacher" && list.teachers.status === "error" ? (
+      ) : list.pagination.status === "error" ? (
         <section className={styles.surface}>
           <EmptyState
             variant="school"
             title="No se pudo cargar la carga docente"
             description="Revisa tu conexión e inténtalo de nuevo."
             action={
-              <Button variant="outline" onClick={list.teachers.reload}>
+              <Button variant="outline" onClick={list.pagination.reload}>
                 Reintentar
               </Button>
             }

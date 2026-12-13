@@ -277,6 +277,13 @@ export interface TeacherAssignmentGroupDto {
   assignments: TeacherAssignmentDto[];
 }
 
+export interface TeacherAssignmentPageDto {
+  items: TeacherAssignmentDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface TeacherAssignmentGroupPageDto {
   items: TeacherAssignmentGroupDto[];
   total: number;

@@ -314,6 +314,25 @@ public sealed class AcademicController(
         return Ok(assignments);
     }
 
+    [HttpGet("teacher-assignments/paged")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicAssignmentsRead)]
+    public async Task<ActionResult<TeacherAssignmentPageDto>> ListTeacherAssignmentsPage(
+        [FromQuery] Guid? academicYearId,
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await academicStructureService.ListTeacherAssignmentsPageAsync(
+            academicYearId,
+            search,
+            page,
+            pageSize,
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
     [HttpGet("teacher-assignments/by-teacher")]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicAssignmentsRead)]
     public async Task<ActionResult<TeacherAssignmentGroupPageDto>> ListTeacherAssignmentGroups(
