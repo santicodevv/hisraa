@@ -26,6 +26,21 @@ public sealed class BlockCOperationsIntegrationTests(PostgresIntegrationDatabase
 {
     private static readonly byte[] PdfBytes = Encoding.ASCII.GetBytes("%PDF-1.7\nPRIVATE-STUDENT-DOCUMENT\n%%EOF\n");
     private static readonly byte[] PngBytes = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0];
+    private static readonly byte[] WideLogoPng = LogoPng(512, 128);
+    private static readonly byte[] SquareLogoPng = LogoPng(256, 256);
+
+    /// <summary>PNG mínimo con cabecera IHDR, suficiente para validar medidas del logo.</summary>
+    private static byte[] LogoPng(int width, int height)
+    {
+        var data = new byte[33];
+        byte[] signature = [137, 80, 78, 71, 13, 10, 26, 10];
+        signature.CopyTo(data, 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(8), 13);
+        "IHDR"u8.CopyTo(data.AsSpan(12));
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(16), (uint)width);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(20), (uint)height);
+        return data;
+    }
 
     [Fact]
     public async Task AcademicPeriods_ValidateCompleteEffectiveCalendar_AndPreserveItOnInvalidUpdates()
@@ -208,14 +223,14 @@ public sealed class BlockCOperationsIntegrationTests(PostgresIntegrationDatabase
         var first = await scenario.CreateSchoolAsync(client);
         var second = await scenario.CreateSchoolAsync(client);
         const string path = "/api/tenant/settings/logo";
-        using var upload = await UploadAsync(client, first.Director, HttpMethod.Post, path, "escudo.png", PngBytes);
+        using var upload = await UploadAsync(client, first.Director, HttpMethod.Post, path, "escudo.png", WideLogoPng);
         Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
         var settings = Assert.IsType<TenantSettingsProfileDto>(await upload.Content.ReadFromJsonAsync<TenantSettingsProfileDto>());
         Assert.StartsWith("/api/bff/tenant/settings/logo?v=", settings.LogoUrl);
         using (var download = await EvaluationScenario.SendAsync(client, first.Director, HttpMethod.Get, path))
         {
             Assert.Equal(HttpStatusCode.OK, download.StatusCode);
-            Assert.Equal(PngBytes, await download.Content.ReadAsByteArrayAsync());
+            Assert.Equal(WideLogoPng, await download.Content.ReadAsByteArrayAsync());
             Assert.Equal("image/png", download.Content.Headers.ContentType?.MediaType);
             Assert.True(download.Headers.CacheControl?.Private);
         }
@@ -225,7 +240,9 @@ public sealed class BlockCOperationsIntegrationTests(PostgresIntegrationDatabase
             Assert.Equal(HttpStatusCode.Forbidden, spoofed.StatusCode);
         using (var invalid = await UploadAsync(client, first.Director, HttpMethod.Post, path, "fake.png", PdfBytes))
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        using var replacement = await UploadAsync(client, first.Director, HttpMethod.Post, path, "otro.png", PngBytes);
+        using (var wrongShape = await UploadAsync(client, first.Director, HttpMethod.Post, path, "cuadrado.png", SquareLogoPng))
+            Assert.Equal(HttpStatusCode.BadRequest, wrongShape.StatusCode);
+        using var replacement = await UploadAsync(client, first.Director, HttpMethod.Post, path, "otro.png", WideLogoPng);
         Assert.Equal(HttpStatusCode.OK, replacement.StatusCode);
         var replaced = Assert.IsType<TenantSettingsProfileDto>(await replacement.Content.ReadFromJsonAsync<TenantSettingsProfileDto>());
         Assert.NotEqual(settings.LogoUrl, replaced.LogoUrl);
@@ -234,6 +251,46 @@ public sealed class BlockCOperationsIntegrationTests(PostgresIntegrationDatabase
             Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
             var removed = Assert.IsType<TenantSettingsProfileDto>(await deleted.Content.ReadFromJsonAsync<TenantSettingsProfileDto>());
             Assert.Empty(removed.LogoUrl);
+        }
+        using var missing = await EvaluationScenario.SendAsync(client, first.Director, HttpMethod.Get, path);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task InstitutionCompactLogo_RequiresSquareImage_AndStaysWithinTheCurrentTenant()
+    {
+        await using var scenario = new EvaluationScenario(fixture);
+        await using var original = new TestApiFactory(fixture.AppRoleConnectionString);
+        await using var factory = ConfigureStorage(original);
+        using var client = factory.CreateClient();
+        var first = await scenario.CreateSchoolAsync(client);
+        var second = await scenario.CreateSchoolAsync(client);
+        const string path = "/api/tenant/settings/logo/compact";
+
+        using (var wrongShape = await UploadAsync(client, first.Director, HttpMethod.Post, path, "ancho.png", WideLogoPng))
+            Assert.Equal(HttpStatusCode.BadRequest, wrongShape.StatusCode);
+
+        using var upload = await UploadAsync(client, first.Director, HttpMethod.Post, path, "simbolo.png", SquareLogoPng);
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+        var settings = Assert.IsType<TenantSettingsProfileDto>(await upload.Content.ReadFromJsonAsync<TenantSettingsProfileDto>());
+        Assert.StartsWith("/api/bff/tenant/settings/logo/compact?v=", settings.CompactLogoUrl);
+        Assert.Empty(settings.LogoUrl);
+
+        using (var download = await EvaluationScenario.SendAsync(client, first.Director, HttpMethod.Get, path))
+        {
+            Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+            Assert.Equal(SquareLogoPng, await download.Content.ReadAsByteArrayAsync());
+        }
+        using (var foreign = await EvaluationScenario.SendAsync(client, second.Director, HttpMethod.Get, path))
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        using (var spoofed = await EvaluationScenario.SendAsync(client, first.Director with { Host = second.Director.Host }, HttpMethod.Delete, path))
+            Assert.Equal(HttpStatusCode.Forbidden, spoofed.StatusCode);
+
+        using (var deleted = await EvaluationScenario.SendAsync(client, first.Director, HttpMethod.Delete, path))
+        {
+            Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+            var removed = Assert.IsType<TenantSettingsProfileDto>(await deleted.Content.ReadFromJsonAsync<TenantSettingsProfileDto>());
+            Assert.Empty(removed.CompactLogoUrl);
         }
         using var missing = await EvaluationScenario.SendAsync(client, first.Director, HttpMethod.Get, path);
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);

@@ -12,7 +12,7 @@ export function AppShell({ sidebar, topbar, children }: AppShellProps) {
     return (
       <div className="bg-school-app min-h-dvh">
         <AppSidebar {...sidebar} />
-        <main className="md:ml-school-sidebar md:px-school-content-x md:py-school-content-y px-4 pt-18 pb-6">
+        <main className="school-sidebar-main md:px-school-content-x md:py-school-content-y px-4 pt-18 pb-6">
           {children}
         </main>
         <MfaEnrollmentPrompt />

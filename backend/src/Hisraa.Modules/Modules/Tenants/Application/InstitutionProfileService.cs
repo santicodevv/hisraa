@@ -126,6 +126,7 @@ internal sealed class InstitutionProfileService(
         Guid actorUserId,
         string originalFileName,
         Stream content,
+        InstitutionLogoVariant variant = InstitutionLogoVariant.Full,
         CancellationToken cancellationToken = default)
     {
         var scope = tenantContextAccessor.Current;
@@ -140,35 +141,52 @@ internal sealed class InstitutionProfileService(
             return Result.Failure<TenantSettingsProfileDto>(Error.Validation("Institution.InvalidLogoFormat", "El logo debe ser una imagen PNG o JPG."));
         }
 
+        // Se lee completo (el controlador limita a 6 MB) para validar medidas antes de guardar.
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, cancellationToken);
+        var validation = InstitutionLogoImage.Validate(variant, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+        if (validation.IsFailure)
+        {
+            return Result.Failure<TenantSettingsProfileDto>(validation.Error);
+        }
+        buffer.Position = 0;
+
         var institution = await db.Institutions.FirstOrDefaultAsync(x => x.Id == tenantId, cancellationToken);
         if (institution is null)
         {
             return Result.Failure<TenantSettingsProfileDto>(Error.NotFound("Institution.NotFound", "El colegio no existe."));
         }
 
-        var uploadResult = await storedFileService.UploadAsync(actorUserId, originalFileName, content, cancellationToken);
+        var uploadResult = await storedFileService.UploadAsync(actorUserId, originalFileName, buffer, cancellationToken);
         if (uploadResult.IsFailure)
         {
             return Result.Failure<TenantSettingsProfileDto>(uploadResult.Error);
         }
 
-        institution.SetLogoFile(uploadResult.Value.Id, $"/api/bff/tenant/settings/logo?v={uploadResult.Value.Id:N}");
+        var fileId = uploadResult.Value.Id;
+        if (variant == InstitutionLogoVariant.Compact)
+            institution.SetCompactLogoFile(fileId, $"/api/bff/tenant/settings/logo/compact?v={fileId:N}");
+        else
+            institution.SetLogoFile(fileId, $"/api/bff/tenant/settings/logo?v={fileId:N}");
 
         db.AuditLogs.Add(AuditLogEntry.Create(
             tenantId: tenantId,
             actorUserId: actorUserId,
             actorAccessType: scope.AccessType.ToString(),
             supportAccessGrantId: scope.SupportAccessGrantId,
-            action: "institution.logo.updated",
+            action: variant == InstitutionLogoVariant.Compact ? "institution.compact_logo.updated" : "institution.logo.updated",
             resourceType: nameof(Institution),
             resourceId: tenantId.ToString(),
-            summary: "Logo institucional actualizado."));
+            summary: variant == InstitutionLogoVariant.Compact
+                ? "Logo del menú compacto actualizado."
+                : "Logo institucional actualizado."));
 
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success(MapTenantSettings(institution));
     }
 
     public async Task<Result<InstitutionLogoDownloadDto>> DownloadCurrentTenantLogoAsync(
+        InstitutionLogoVariant variant = InstitutionLogoVariant.Full,
         CancellationToken cancellationToken = default)
     {
         var scope = tenantContextAccessor.Current;
@@ -177,11 +195,12 @@ internal sealed class InstitutionProfileService(
             return Result.Failure<InstitutionLogoDownloadDto>(Error.Forbidden("Tenant.NotResolved", "No hay un contexto institucional activo."));
         }
 
-        var logoFileId = await db.Institutions
+        var logos = await db.Institutions
             .AsNoTracking()
             .Where(x => x.Id == tenantId)
-            .Select(x => x.LogoFileId)
+            .Select(x => new { x.LogoFileId, x.CompactLogoFileId })
             .FirstOrDefaultAsync(cancellationToken);
+        var logoFileId = variant == InstitutionLogoVariant.Compact ? logos?.CompactLogoFileId : logos?.LogoFileId;
 
         if (logoFileId is null)
         {
@@ -202,6 +221,7 @@ internal sealed class InstitutionProfileService(
 
     public async Task<Result<TenantSettingsProfileDto>> DeleteCurrentTenantLogoAsync(
         Guid actorUserId,
+        InstitutionLogoVariant variant = InstitutionLogoVariant.Full,
         CancellationToken cancellationToken = default)
     {
         var scope = tenantContextAccessor.Current;
@@ -216,16 +236,20 @@ internal sealed class InstitutionProfileService(
             return Result.Failure<TenantSettingsProfileDto>(Error.NotFound("Institution.NotFound", "El colegio no existe."));
         }
 
-        institution.ClearLogoFile();
+        if (variant == InstitutionLogoVariant.Compact) institution.ClearCompactLogoFile();
+        else institution.ClearLogoFile();
+
         db.AuditLogs.Add(AuditLogEntry.Create(
             tenantId: tenantId,
             actorUserId: actorUserId,
             actorAccessType: scope.AccessType.ToString(),
             supportAccessGrantId: scope.SupportAccessGrantId,
-            action: "institution.logo.deleted",
+            action: variant == InstitutionLogoVariant.Compact ? "institution.compact_logo.deleted" : "institution.logo.deleted",
             resourceType: nameof(Institution),
             resourceId: tenantId.ToString(),
-            summary: "Logo institucional eliminado."));
+            summary: variant == InstitutionLogoVariant.Compact
+                ? "Logo del menú compacto eliminado."
+                : "Logo institucional eliminado."));
 
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success(MapTenantSettings(institution));
@@ -242,5 +266,6 @@ internal sealed class InstitutionProfileService(
         x.Phone,
         x.Address,
         x.Version,
-        x.LogoUrl);
+        x.LogoUrl,
+        x.CompactLogoUrl);
 }

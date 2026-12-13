@@ -61,6 +61,8 @@ public sealed class Institution : Entity
     public string CenterCode { get; private set; } = string.Empty;
     public string LogoUrl { get; private set; } = string.Empty;
     public Guid? LogoFileId { get; private set; }
+    public string CompactLogoUrl { get; private set; } = string.Empty;
+    public Guid? CompactLogoFileId { get; private set; }
     public string OnboardingOwner { get; private set; } = string.Empty;
     public string OnboardingNotes { get; private set; } = string.Empty;
     public bool WelcomeMeetingCompleted { get; private set; }
@@ -199,6 +201,21 @@ public sealed class Institution : Entity
     {
         LogoFileId = null;
         LogoUrl = string.Empty;
+        MarkUpdated();
+    }
+
+    /// <summary>Logo cuadrado que se muestra en el menú compacto del portal escolar.</summary>
+    public void SetCompactLogoFile(Guid fileId, string logoUrl)
+    {
+        CompactLogoFileId = fileId;
+        CompactLogoUrl = logoUrl.Trim();
+        MarkUpdated();
+    }
+
+    public void ClearCompactLogoFile()
+    {
+        CompactLogoFileId = null;
+        CompactLogoUrl = string.Empty;
         MarkUpdated();
     }
 

@@ -20,7 +20,15 @@ public sealed record TenantSettingsProfileDto(
     string Phone,
     string Address,
     uint Version,
-    string LogoUrl = "");
+    string LogoUrl = "",
+    string CompactLogoUrl = "");
+
+/// <summary>Logo grande (horizontal) o logo del menú compacto (cuadrado).</summary>
+public enum InstitutionLogoVariant
+{
+    Full,
+    Compact,
+}
 
 public sealed record InstitutionLogoDownloadDto(
     string OriginalFileName,
@@ -48,10 +56,13 @@ public interface IInstitutionProfileService
         Guid actorUserId,
         string originalFileName,
         Stream content,
+        InstitutionLogoVariant variant = InstitutionLogoVariant.Full,
         CancellationToken cancellationToken = default);
     Task<Result<InstitutionLogoDownloadDto>> DownloadCurrentTenantLogoAsync(
+        InstitutionLogoVariant variant = InstitutionLogoVariant.Full,
         CancellationToken cancellationToken = default);
     Task<Result<TenantSettingsProfileDto>> DeleteCurrentTenantLogoAsync(
         Guid actorUserId,
+        InstitutionLogoVariant variant = InstitutionLogoVariant.Full,
         CancellationToken cancellationToken = default);
 }
