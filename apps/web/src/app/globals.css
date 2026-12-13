@@ -227,28 +227,30 @@ body {
   }
 }
 
-/* Sidebar del portal escolar: ancho normal y modo compacto (data-school-sidebar="mini"). */
-.school-sidebar-aside {
-  width: var(--spacing-school-sidebar);
-}
-@media (min-width: 48rem) {
-  .school-sidebar-main {
-    margin-left: var(--spacing-school-sidebar);
+@layer components {
+  /* Sidebar del portal escolar: ancho normal y modo compacto (data-school-sidebar="mini"). */
+  .school-sidebar-aside {
+    width: var(--spacing-school-sidebar);
   }
-}
-html[data-school-sidebar="mini"] .school-sidebar-aside {
-  width: 78px;
-}
-@media (min-width: 48rem) {
-  html[data-school-sidebar="mini"] .school-sidebar-main {
-    margin-left: 78px;
+  @media (min-width: 48rem) {
+    .school-sidebar-main {
+      margin-left: var(--spacing-school-sidebar);
+    }
   }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .school-sidebar-aside,
-  .school-sidebar-main {
-    transition:
-      width 220ms var(--ease-school-out),
-      margin-left 220ms var(--ease-school-out);
+  html[data-school-sidebar="mini"] .school-sidebar-aside {
+    width: 78px;
+  }
+  @media (min-width: 48rem) {
+    html[data-school-sidebar="mini"] .school-sidebar-main {
+      margin-left: 78px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .school-sidebar-aside,
+    .school-sidebar-main {
+      transition:
+        width 220ms var(--ease-school-out),
+        margin-left 220ms var(--ease-school-out);
+    }
   }
 }
