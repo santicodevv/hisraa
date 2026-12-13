@@ -59,6 +59,53 @@ public sealed class TeacherAssignmentIntegrationTests(PostgresIntegrationDatabas
         Assert.Equal(multiRoleAssignment.TeacherMembershipId, teacherOnlyAssignment.TeacherMembershipId);
     }
 
+    [Fact]
+    public async Task ListTeacherAssignmentGroups_PaginatesByTeacher_FiltersAndIsolatesTenants()
+    {
+        await using var scenario = new EvaluationScenario(fixture);
+        using var client = scenario.CreateClient();
+        var school = await scenario.CreateSchoolAsync(client);
+        var other = await scenario.CreateSchoolAsync(client);
+        await scenario.AssignTeacherAsync(client, other);
+
+        string[] subjects = ["Lengua", "Ciencias", "Quimica"];
+        var teacherIds = new List<Guid>();
+        foreach (var name in subjects)
+        {
+            var teacher = new EvaluationScenario.Actor($"teacher-{Guid.NewGuid():N}", $"teacher-{Guid.NewGuid():N}@example.test", school.Director.Host);
+            var subject = await EvaluationScenario.PostAsync<SubjectDto>(client, school.Director,
+                "/api/tenant/academic/subjects", new CreateSubjectRequest(name[..3].ToUpperInvariant(), name));
+            var assignment = await scenario.AssignTeacherAsync(client, school, teacher, subject.Id);
+            teacherIds.Add(assignment.TeacherMembershipId);
+        }
+
+        var first = await GetGroupsAsync(client, school, $"academicYearId={school.YearId}&page=1&pageSize=2");
+        var second = await GetGroupsAsync(client, school, $"academicYearId={school.YearId}&page=2&pageSize=2");
+        Assert.Equal(3, first.Total);
+        Assert.Equal(2, first.Items.Count);
+        Assert.Single(second.Items);
+        var listed = first.Items.Concat(second.Items).Select(g => g.TeacherMembershipId).ToList();
+        Assert.Equal(teacherIds.OrderBy(x => x), listed.OrderBy(x => x));
+        Assert.All(first.Items.Concat(second.Items), g => Assert.Single(g.Assignments));
+
+        var filtered = await GetGroupsAsync(client, school, "search=quim&page=1&pageSize=5");
+        Assert.Equal(1, filtered.Total);
+        Assert.Equal("Quimica", Assert.Single(Assert.Single(filtered.Items).Assignments).SubjectName);
+
+        using var invalid = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Get,
+            "/api/tenant/academic/teacher-assignments/by-teacher?page=0&pageSize=5");
+        await EvaluationScenario.AssertProblemAsync(invalid, HttpStatusCode.BadRequest, "TeacherAssignment.InvalidPage");
+    }
+
+    private static async Task<TeacherAssignmentGroupPageDto> GetGroupsAsync(
+        HttpClient client, EvaluationScenario.School school, string query)
+    {
+        using var response = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Get,
+            "/api/tenant/academic/teacher-assignments/by-teacher?" + query);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<TeacherAssignmentGroupPageDto>())!;
+    }
+
     [Theory]
     [InlineData("revoke")]
     [InlineData("deactivate")]

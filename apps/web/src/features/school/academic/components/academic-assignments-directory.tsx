@@ -88,8 +88,21 @@ export function AcademicAssignmentsDirectory({
             }
           />
         </section>
+      ) : s.assignmentView === "teacher" && list.teachers.status === "error" ? (
+        <section className={styles.surface}>
+          <EmptyState
+            variant="school"
+            title="No se pudo cargar la carga docente"
+            description="Revisa tu conexión e inténtalo de nuevo."
+            action={
+              <Button variant="outline" onClick={list.teachers.reload}>
+                Reintentar
+              </Button>
+            }
+          />
+        </section>
       ) : s.assignmentView === "teacher" ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3" aria-busy={list.teachers.status === "loading"}>
           {list.teachers.rows.map((group) => (
             <section
               className="bg-school-surface rounded-school-card overflow-hidden"

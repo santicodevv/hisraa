@@ -76,13 +76,13 @@ describe("paginación de carga docente", () => {
     expect(rows.map((row) => row.id)).toEqual(input.filteredAssignments.map((row) => row.id));
   });
 
-  it("pagina docentes completos y conserva sus asignaciones", () => {
+  it("loads the by-teacher view from the API instead of grouping the full workload", () => {
     const input = state(24, "teacher");
     mocks.page = "2";
     const result = list(input);
-    expect(result.pagination).toMatchObject({ total: 12, page: 2, pages: 2 });
-    expect(result.teachers.rows).toEqual(input.teacherGroups.slice(10));
-    expect(result.teachers.rows.every((group) => group.assignments.length === 2)).toBe(true);
+    expect(result.pagination).toBe(result.teachers);
+    expect(result.teachers).toMatchObject({ status: "loading", page: 1, total: 0, rows: [] });
+    expect(result.hasResults).toBe(true);
   });
 
   it("reinicia página al cambiar año o agrupación y conserva otros parámetros", () => {

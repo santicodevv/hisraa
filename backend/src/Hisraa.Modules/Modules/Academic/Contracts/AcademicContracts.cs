@@ -58,6 +58,17 @@ public sealed record TeacherAssignmentDto(
     string TeacherEmail,
     DateTimeOffset CreatedAtUtc);
 
+public sealed record TeacherAssignmentGroupDto(
+    Guid TeacherMembershipId,
+    string TeacherDisplayName,
+    IReadOnlyList<TeacherAssignmentDto> Assignments);
+
+public sealed record TeacherAssignmentGroupPageDto(
+    IReadOnlyList<TeacherAssignmentGroupDto> Items,
+    int Total,
+    int Page,
+    int PageSize);
+
 public sealed record AcademicStructureOverviewDto(
     IReadOnlyList<AcademicYearDto> AcademicYears,
     IReadOnlyList<GradeLevelDto> GradeLevels,
@@ -199,6 +210,13 @@ public interface IAcademicStructureService
     Task<IReadOnlyList<TeacherAssignmentDto>> ListTeacherAssignmentsAsync(
         Guid? academicYearId = null,
         Guid? sectionId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<TeacherAssignmentGroupPageDto>> ListTeacherAssignmentGroupsAsync(
+        Guid? academicYearId,
+        string? search,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken = default);
 
     Task<Result<TeacherAssignmentDto>> AssignTeacherAsync(
