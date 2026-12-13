@@ -60,3 +60,18 @@ export async function reviewStudentDocument(
 export function studentDocumentFileUrl(studentId: string, submissionId: string): string {
   return `/api/bff/tenant/students/${encodeURIComponent(studentId)}/documents/submissions/${encodeURIComponent(submissionId)}/file`;
 }
+
+export function fetchStudentDocumentFile(
+  studentId: string,
+  submissionId: string,
+  signal?: AbortSignal,
+) {
+  return bffFetch<Blob>(
+    `tenant/students/${encodeURIComponent(studentId)}/documents/submissions/${encodeURIComponent(submissionId)}/file`,
+    {
+      responseType: "blob",
+      signal,
+      headers: { Accept: "application/pdf, image/jpeg, image/png, application/problem+json" },
+    },
+  );
+}

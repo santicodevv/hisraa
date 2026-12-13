@@ -8,6 +8,7 @@ import {
   uploadStudentDocument,
 } from "../api/student-documents-api";
 import { validateStudentDocumentFile } from "../schemas/students-schemas";
+import { useStudentDocumentPreview } from "./use-student-document-preview";
 import type {
   ProblemDetails,
   StudentDocumentChecklistDto,
@@ -192,6 +193,8 @@ export function useStudentDocuments({
     setReviewNotesError(null);
   }, []);
 
+  const preview = useStudentDocumentPreview(studentId);
+
   const getFileUrl = useCallback(
     (submissionId: string) => (studentId ? studentDocumentFileUrl(studentId, submissionId) : "#"),
     [studentId],
@@ -217,6 +220,7 @@ export function useStudentDocuments({
     },
     cancelReview,
     getFileUrl,
+    preview,
     reload: load,
   };
 }
