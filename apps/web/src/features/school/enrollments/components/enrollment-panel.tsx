@@ -1,5 +1,7 @@
+import { Controller } from "react-hook-form";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { SchoolIcon } from "@/components/shared/school-icon";
+import { Select } from "@/components/ui/select";
 import { SchoolSidePanel } from "../../components/school-side-panel";
 import { SchoolFormField } from "../../components/school-form-field";
 import {
@@ -19,6 +21,14 @@ export function EnrollmentPanel({ state: s }: { state: EnrollmentsWorkspaceState
   const showPreviousSchool = s.formAdmissionType !== "Returning";
   const showScholarshipNotes =
     s.formScholarshipStatus === "Partial" || s.formScholarshipStatus === "Full";
+  const studentOptions = s.eligibleStudents.map((student) => ({
+    value: student.id,
+    label: enrollmentStudentLabel(student),
+  }));
+  const sectionOptions = s.availableSections.map((section) => ({
+    value: section.sectionId,
+    label: enrollmentSectionLabel(section),
+  }));
 
   return (
     <SchoolSidePanel
@@ -38,29 +48,29 @@ export function EnrollmentPanel({ state: s }: { state: EnrollmentsWorkspaceState
         error={studentError}
         hint="Solo aparecen estudiantes activos sin matrícula en este año."
       >
-        <div className={styles.fieldIcon}>
-          <span>
-            <SchoolIcon name="search" />
-          </span>
-          <Input
-            id={studentId}
-            name="studentSearch"
-            list={s.id + "-students"}
-            autoComplete="off"
-            placeholder="Buscar por nombre, código o SIGERD"
-            value={s.studentQuery}
-            onChange={(event) => s.changeStudent(event.target.value)}
-            disabled={s.busy}
-            aria-invalid={!!studentError}
-            aria-describedby={`${studentId}-hint${studentError ? ` ${studentId}-error` : ""}`}
-          />
-        </div>
-        <input type="hidden" {...s.form.register("studentId")} />
-        <datalist id={s.id + "-students"}>
-          {s.eligibleStudents.map((student) => (
-            <option key={student.id} value={enrollmentStudentLabel(student)} />
-          ))}
-        </datalist>
+        <Controller
+          name="studentId"
+          control={s.form.control}
+          render={({ field }) => (
+            <Select
+              id={studentId}
+              name={field.name}
+              ref={field.ref}
+              value={field.value}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              options={studentOptions}
+              searchable
+              searchPlaceholder="Buscar por nombre, código o SIGERD"
+              placeholder="Seleccionar estudiante"
+              emptyMessage="No hay estudiantes que coincidan."
+              aria-label="Estudiante"
+              disabled={s.busy}
+              aria-invalid={!!studentError}
+              aria-describedby={`${studentId}-hint${studentError ? ` ${studentId}-error` : ""}`}
+            />
+          )}
+        />
       </SchoolFormField>
       {!s.eligibleStudents.length && (
         <p className="text-school-small text-school-secondary">
@@ -77,98 +87,94 @@ export function EnrollmentPanel({ state: s }: { state: EnrollmentsWorkspaceState
             : "Solo se muestran secciones abiertas con cupos."
         }
       >
-        <div className={styles.selectWrap}>
-          <select
-            id={sectionId}
-            className={styles.select}
-            {...s.form.register("sectionId")}
-            disabled={s.busy}
-            aria-invalid={!!s.form.formState.errors.sectionId}
-            aria-describedby={`${sectionId}-hint${s.form.formState.errors.sectionId ? ` ${sectionId}-error` : ""}`}
-          >
-            <option value="">Seleccionar sección</option>
-            {s.availableSections.map((section) => (
-              <option key={section.sectionId} value={section.sectionId}>
-                {enrollmentSectionLabel(section)}
-              </option>
-            ))}
-          </select>
-          <span className={styles.selectIcon}>
-            <EnrollmentIcon name="down" />
-          </span>
-        </div>
+        <Controller
+          name="sectionId"
+          control={s.form.control}
+          render={({ field }) => (
+            <Select
+              id={sectionId}
+              name={field.name}
+              ref={field.ref}
+              value={field.value}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              options={sectionOptions}
+              aria-label="Sección"
+              disabled={s.busy}
+              placeholder="Seleccionar sección"
+              emptyMessage="No hay secciones abiertas con cupos."
+              aria-invalid={!!s.form.formState.errors.sectionId}
+              aria-describedby={`${sectionId}-hint${s.form.formState.errors.sectionId ? ` ${sectionId}-error` : ""}`}
+            />
+          )}
+        />
       </SchoolFormField>
 
       <div className="grid grid-cols-2 gap-4">
         <SchoolFormField id={s.id + "-admission-type"} label="Tipo de ingreso">
-          <div className={styles.selectWrap}>
-            <select
-              id={s.id + "-admission-type"}
-              className={styles.select}
-              disabled={s.busy}
-              {...s.form.register("admissionType")}
-            >
-              {ENROLLMENT_ADMISSION_TYPE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <span className={styles.selectIcon}>
-              <EnrollmentIcon name="down" />
-            </span>
-          </div>
+          <Controller
+            name="admissionType"
+            control={s.form.control}
+            render={({ field }) => (
+              <Select
+                id={s.id + "-admission-type"}
+                name={field.name}
+                ref={field.ref}
+                value={field.value}
+                onValueChange={field.onChange}
+                onBlur={field.onBlur}
+                options={ENROLLMENT_ADMISSION_TYPE_OPTIONS}
+                aria-label="Tipo de ingreso"
+                disabled={s.busy}
+              />
+            )}
+          />
         </SchoolFormField>
         <SchoolFormField id={s.id + "-initial-status"} label="Estado inicial">
-          <div className={styles.selectWrap}>
-            <select
-              id={s.id + "-initial-status"}
-              className={styles.select}
-              disabled={s.busy}
-              {...s.form.register("initialStatus")}
-            >
-              {INITIAL_ENROLLMENT_STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <span className={styles.selectIcon}>
-              <EnrollmentIcon name="down" />
-            </span>
-          </div>
+          <Controller
+            name="initialStatus"
+            control={s.form.control}
+            render={({ field }) => (
+              <Select
+                id={s.id + "-initial-status"}
+                name={field.name}
+                ref={field.ref}
+                value={field.value}
+                onValueChange={field.onChange}
+                onBlur={field.onBlur}
+                options={INITIAL_ENROLLMENT_STATUS_OPTIONS}
+                aria-label="Estado inicial"
+                disabled={s.busy}
+              />
+            )}
+          />
         </SchoolFormField>
       </div>
 
       <label className="text-school-body flex items-center gap-2.5">
-        <input
-          type="checkbox"
-          className="size-4 rounded border-neutral-300"
-          disabled={s.busy}
-          {...s.form.register("isRepeatingGrade")}
-        />
+        <Checkbox disabled={s.busy} {...s.form.register("isRepeatingGrade")} />
         <span>Estudiante repitente del grado</span>
       </label>
 
       <div className="grid grid-cols-2 gap-4">
         <SchoolFormField id={s.id + "-scholarship"} label="Beca">
-          <div className={styles.selectWrap}>
-            <select
-              id={s.id + "-scholarship"}
-              className={styles.select}
-              disabled={s.busy}
-              {...s.form.register("scholarshipStatus")}
-            >
-              {SCHOLARSHIP_STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <span className={styles.selectIcon}>
-              <EnrollmentIcon name="down" />
-            </span>
-          </div>
+          <Controller
+            name="scholarshipStatus"
+            control={s.form.control}
+            render={({ field }) => (
+              <Select
+                id={s.id + "-scholarship"}
+                name={field.name}
+                ref={field.ref}
+                value={field.value}
+                onValueChange={field.onChange}
+                onBlur={field.onBlur}
+                options={SCHOLARSHIP_STATUS_OPTIONS}
+                aria-label="Beca"
+                disabled={s.busy}
+              />
+            )}
+          />
         </SchoolFormField>
         {showScholarshipNotes && (
           <SchoolFormField

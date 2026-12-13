@@ -21,7 +21,6 @@ import {
   selectEligibleEnrollmentStudents,
   selectAvailableEnrollmentSections,
   selectSectionEnrollments,
-  enrollmentStudentLabel,
 } from "../schemas/enrollment-selectors";
 
 const defaultEnrollValues: EnrollStudentFormValues = {
@@ -61,7 +60,6 @@ export function useEnrollmentsWorkspace(data: EnrollmentsWorkspaceData) {
   const [page, setPage] = useState(1);
   const [panelOpen, setPanelOpen] = useState(false);
   const [statusTarget, setStatusTarget] = useState<EnrollmentRecord | null>(null);
-  const [studentQuery, setStudentQuery] = useState("");
   const [formProblem, setFormProblem] = useState<ProblemDetails | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   useSchoolFeedback(
@@ -136,7 +134,6 @@ export function useEnrollmentsWorkspace(data: EnrollmentsWorkspaceData) {
       availableSections.find((item) => item.sectionId === selectedSection?.sectionId) ??
       availableSections[0];
     form.reset({ ...defaultEnrollValues, sectionId: section?.sectionId ?? "" });
-    setStudentQuery("");
     setFormProblem(null);
     setSuccessMessage(null);
     setPanelOpen(true);
@@ -156,11 +153,6 @@ export function useEnrollmentsWorkspace(data: EnrollmentsWorkspaceData) {
   }
   function closeStatusPanel() {
     if (!busy) setStatusTarget(null);
-  }
-  function changeStudent(value: string) {
-    setStudentQuery(value);
-    const student = eligibleStudents.find((item) => enrollmentStudentLabel(item) === value);
-    form.setValue("studentId", student?.id ?? "", { shouldValidate: form.formState.isSubmitted });
   }
   const submit = form.handleSubmit(
     async (values) => {
@@ -273,8 +265,6 @@ export function useEnrollmentsWorkspace(data: EnrollmentsWorkspaceData) {
     canChangeStatus,
     availableSections,
     eligibleStudents,
-    studentQuery,
-    changeStudent,
     form,
     formSection,
     formAdmissionType,

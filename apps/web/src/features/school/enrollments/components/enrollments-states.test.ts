@@ -172,8 +172,9 @@ describe("estados de matrícula sin datos de ejemplo", () => {
       if (reason === "students") input.students = [];
       else input.overview!.sectionCapacities[0].availableSeats = 0;
       const html = panel(input);
-      expect(html.match(/<button[^>]*disabled=""/g)).toHaveLength(1);
       expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
+      // Only the submit and the empty picker are disabled; Cancelar stays usable.
+      expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>[^<]*Cancelar/);
       expect(html).toContain("Cancelar");
     },
   );
