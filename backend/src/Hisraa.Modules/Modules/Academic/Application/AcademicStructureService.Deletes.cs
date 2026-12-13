@@ -22,6 +22,10 @@ internal sealed partial class AcademicStructureService
         }
 
         var tenantId = scope.TenantId.Value;
+        // Misma serialización que las demás escrituras académicas: ninguna fila dependiente
+        // puede aparecer entre la verificación y el borrado (evita un 500 por la FK restrictiva).
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
         var year = await dbContext.AcademicYears
             .SingleOrDefaultAsync(y => y.TenantId == tenantId && y.Id == academicYearId, cancellationToken);
         if (year is null)
@@ -63,6 +67,7 @@ internal sealed partial class AcademicStructureService
         AddDeleteAudit(actorUserId, tenantId, "academic.year_deleted", "AcademicYear", year.Id,
             $"Año escolar '{year.Name}' ({year.Code}) eliminado.");
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Result.Success(year.Id);
     }
 
@@ -78,6 +83,10 @@ internal sealed partial class AcademicStructureService
         }
 
         var tenantId = scope.TenantId.Value;
+        // Misma serialización que las demás escrituras académicas: ninguna fila dependiente
+        // puede aparecer entre la verificación y el borrado (evita un 500 por la FK restrictiva).
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
         var grade = await dbContext.GradeLevels
             .SingleOrDefaultAsync(g => g.TenantId == tenantId && g.Id == gradeLevelId, cancellationToken);
         if (grade is null)
@@ -99,6 +108,7 @@ internal sealed partial class AcademicStructureService
         AddDeleteAudit(actorUserId, tenantId, "academic.grade_level_deleted", "GradeLevel", grade.Id,
             $"Grado '{grade.DisplayName}' ({grade.Code}) eliminado.");
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Result.Success(grade.Id);
     }
 
@@ -114,6 +124,10 @@ internal sealed partial class AcademicStructureService
         }
 
         var tenantId = scope.TenantId.Value;
+        // Misma serialización que las demás escrituras académicas: ninguna fila dependiente
+        // puede aparecer entre la verificación y el borrado (evita un 500 por la FK restrictiva).
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
         var section = await dbContext.SchoolSections
             .SingleOrDefaultAsync(s => s.TenantId == tenantId && s.Id == sectionId, cancellationToken);
         if (section is null)
@@ -158,6 +172,7 @@ internal sealed partial class AcademicStructureService
         AddDeleteAudit(actorUserId, tenantId, "academic.section_deleted", "SchoolSection", section.Id,
             $"Sección '{section.Code}' eliminada.");
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Result.Success(section.Id);
     }
 
