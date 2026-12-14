@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { SchoolPagination } from "../../components/school-pagination";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -201,8 +202,8 @@ export function ReinscriptionTable({ state: s }: { state: ReinscriptionsWorkspac
               )}
             </TableRow>
           </TableHeader>
-          <TableBody>
-            {s.filtered.map((row, index) => {
+          <TableBody key={s.paged.page}>
+            {s.paged.items.map((row, index) => {
               const id = row.sourceEnrollmentId;
               const resolved = s.resolve(row);
               const meta = REINSCRIPTION_RESULT_META[row.computedResult];
@@ -298,6 +299,15 @@ export function ReinscriptionTable({ state: s }: { state: ReinscriptionsWorkspac
             })}
           </TableBody>
         </Table>
+      )}
+      {s.paged.pages > 1 && (
+        <SchoolPagination
+          variant="school"
+          page={s.paged.page}
+          pages={s.paged.pages}
+          total={s.paged.total}
+          onPage={s.setPage}
+        />
       )}
     </section>
   );

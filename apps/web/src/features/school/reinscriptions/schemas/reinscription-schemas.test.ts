@@ -19,6 +19,7 @@ import {
   summarizeReinscriptions,
   type ReinscriptionRowDto,
   type ReinscriptionSubjectDto,
+  paginateReinscriptionRows,
 } from "./reinscription-schemas";
 import type { DocumentRequirementDto } from "../../admissions/schemas/admission-schemas";
 import type { AcademicYearDto } from "@/lib/api/types";
@@ -278,5 +279,16 @@ describe("recuperación de materias", () => {
       localizeReinscriptionProblem({ title: "SubjectRecovery.CompletiveRequired", status: 400 })
         .detail,
     ).toContain("completiva");
+  });
+});
+
+describe("paginateReinscriptionRows", () => {
+  it("pages rows by 20 and clamps the page", () => {
+    const items = Array.from({ length: 45 }, (_, i) => i);
+    expect(paginateReinscriptionRows(items, 1).items).toHaveLength(20);
+    expect(paginateReinscriptionRows(items, 3)).toMatchObject({ page: 3, pages: 3, total: 45 });
+    expect(paginateReinscriptionRows(items, 3).items).toEqual([40, 41, 42, 43, 44]);
+    expect(paginateReinscriptionRows(items, 9).page).toBe(3);
+    expect(paginateReinscriptionRows([], 1)).toMatchObject({ page: 1, pages: 1, total: 0 });
   });
 });

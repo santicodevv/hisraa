@@ -17,6 +17,7 @@ import {
   recoveryDraftKey,
   describeBlockers,
   filterReinscriptionRows,
+  paginateReinscriptionRows,
   listReinscriptionSections,
   localizeReinscriptionProblem,
   pickDefaultYears,
@@ -126,6 +127,16 @@ export function useReinscriptionsWorkspace({
         query,
       }),
     [rows, resultFilter, decisionFilter, sectionFilter, query],
+  );
+  const filterKey = `${resultFilter}|${decisionFilter}|${sectionFilter}|${query}|${overview?.sourceAcademicYearId ?? ""}`;
+  const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
+  const paged = useMemo(
+    () => paginateReinscriptionRows(filtered, pageState.key === filterKey ? pageState.page : 1),
+    [filtered, pageState, filterKey],
+  );
+  const setPage = useCallback(
+    (page: number) => setPageState({ key: filterKey, page }),
+    [filterKey],
   );
   const panelRow = useMemo(
     () => rows.find((row) => row.sourceEnrollmentId === panelRowId) ?? null,
@@ -362,6 +373,8 @@ export function useReinscriptionsWorkspace({
     overview,
     rows,
     filtered,
+    paged,
+    setPage,
     summary,
     requirements,
     academicYears,

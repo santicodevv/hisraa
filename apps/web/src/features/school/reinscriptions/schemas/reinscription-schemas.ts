@@ -493,3 +493,16 @@ export function buildSubjectRecoveryRequest(
     },
   };
 }
+
+export const REINSCRIPTION_PAGE_SIZE = 20;
+
+export function paginateReinscriptionRows<T>(
+  items: readonly T[],
+  page: number,
+  pageSize = REINSCRIPTION_PAGE_SIZE,
+) {
+  const pages = Math.max(1, Math.ceil(items.length / pageSize));
+  const current = Math.min(Math.max(1, page), pages);
+  const start = (current - 1) * pageSize;
+  return { items: items.slice(start, start + pageSize), page: current, pages, total: items.length };
+}
