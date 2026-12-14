@@ -218,6 +218,7 @@ const academicDeletePaths = {
   year: "years",
   grade: "grade-levels",
   section: "sections",
+  subject: "subjects",
 } as const;
 
 export async function deleteAcademicItem(

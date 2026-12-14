@@ -13,6 +13,7 @@ describe("eliminación de estructura académica", () => {
     { kind: "year" as const, path: "years" },
     { kind: "grade" as const, path: "grade-levels" },
     { kind: "section" as const, path: "sections" },
+    { kind: "subject" as const, path: "subjects" },
   ])("envía DELETE de $kind por BFF con CSRF y sin institución", async ({ kind, path }) => {
     const csrf = randomUUID();
     const id = randomUUID();
@@ -57,5 +58,9 @@ describe("eliminación de estructura académica", () => {
     expect(academicDeletionCopy({ kind: "section", id: "2", label: "1.º A" }).success).toBe(
       "Sección 1.º A eliminada",
     );
+    const subject = academicDeletionCopy({ kind: "subject", id: "3", label: "Arte" });
+    expect(subject.title).toBe("Eliminar materia Arte");
+    expect(subject.success).toBe("Materia Arte eliminada");
+    expect(subject.description).toContain("Carga docente");
   });
 });

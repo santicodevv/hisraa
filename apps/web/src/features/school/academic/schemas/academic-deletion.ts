@@ -1,6 +1,6 @@
 import type { ProblemDetails } from "@/lib/api/types";
 
-export type AcademicDeletionKind = "year" | "grade" | "section";
+export type AcademicDeletionKind = "year" | "grade" | "section" | "subject";
 
 export interface AcademicDeletionTarget {
   kind: AcademicDeletionKind;
@@ -12,6 +12,7 @@ const nouns: Record<AcademicDeletionKind, string> = {
   year: "año escolar",
   grade: "grado",
   section: "sección",
+  subject: "materia",
 };
 
 export function academicDeletionCopy(target: AcademicDeletionTarget) {
@@ -23,8 +24,10 @@ export function academicDeletionCopy(target: AcademicDeletionTarget) {
         ? "Solo se puede eliminar un año escolar sin secciones, periodos, matrículas ni asignaciones docentes. Esta acción no se puede deshacer."
         : target.kind === "grade"
           ? "Solo se puede eliminar un grado sin secciones. Esta acción no se puede deshacer."
-          : "Solo se puede eliminar una sección sin matrículas, asignaciones docentes, asistencia ni calificaciones. Esta acción no se puede deshacer.",
-    success: `${noun.charAt(0).toUpperCase()}${noun.slice(1)} ${target.label} ${target.kind === "section" ? "eliminada" : "eliminado"}`,
+          : target.kind === "subject"
+            ? "Solo se puede eliminar una materia sin asignaciones en Carga docente ni calificaciones. Esta acción no se puede deshacer."
+            : "Solo se puede eliminar una sección sin matrículas, asignaciones docentes, asistencia ni calificaciones. Esta acción no se puede deshacer.",
+    success: `${noun.charAt(0).toUpperCase()}${noun.slice(1)} ${target.label} ${target.kind === "section" || target.kind === "subject" ? "eliminada" : "eliminado"}`,
   };
 }
 

@@ -176,6 +176,53 @@ internal sealed partial class AcademicStructureService
         return Result.Success(section.Id);
     }
 
+    public async Task<Result<Guid>> DeleteSubjectAsync(
+        Guid actorUserId,
+        Guid subjectId,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = tenantContextAccessor.Current;
+        if (scope.TenantId is null)
+        {
+            return Result.Failure<Guid>(Error.Forbidden("Tenant.NotResolved", "No existe un contexto institucional activo."));
+        }
+
+        var tenantId = scope.TenantId.Value;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
+        var subject = await dbContext.Subjects
+            .SingleOrDefaultAsync(s => s.TenantId == tenantId && s.Id == subjectId, cancellationToken);
+        if (subject is null)
+        {
+            return Result.Failure<Guid>(Error.NotFound("Subject.NotFound", "La materia no existe en esta institución."));
+        }
+
+        var blockers = new List<string>();
+        if (await dbContext.TeacherAssignments.AnyAsync(a => a.TenantId == tenantId && a.SubjectId == subject.Id, cancellationToken))
+        {
+            blockers.Add("asignaciones docentes");
+        }
+        if (await dbContext.GradeEntries.AnyAsync(g => g.TenantId == tenantId && g.SubjectId == subject.Id, cancellationToken))
+        {
+            blockers.Add("calificaciones");
+        }
+
+        if (blockers.Count > 0)
+        {
+            return Result.Failure<Guid>(Error.Conflict(
+                "Subject.HasDependencies",
+                $"No se puede eliminar la materia '{subject.Name}' porque tiene {JoinSpanish(blockers)}. " +
+                "Retira primero sus asignaciones en Carga docente; si ya tiene calificaciones, el historial se conserva."));
+        }
+
+        dbContext.Subjects.Remove(subject);
+        AddDeleteAudit(actorUserId, tenantId, "academic.subject_deleted", "Subject", subject.Id,
+            $"Materia '{subject.Name}' eliminada.");
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Result.Success(subject.Id);
+    }
+
     private void AddDeleteAudit(Guid actorUserId, Guid tenantId, string action, string resourceType, Guid resourceId, string summary)
     {
         var scope = tenantContextAccessor.Current;

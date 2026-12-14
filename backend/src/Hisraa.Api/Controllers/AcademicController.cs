@@ -421,4 +421,12 @@ public sealed class AcademicController(
         var result = await academicStructureService.DeleteSectionAsync(HttpContext.GetAuthenticatedUserId(), id, cancellationToken);
         return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
     }
+
+    [HttpDelete("subjects/{id:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<IActionResult> DeleteSubject(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await academicStructureService.DeleteSubjectAsync(HttpContext.GetAuthenticatedUserId(), id, cancellationToken);
+        return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
+    }
 }

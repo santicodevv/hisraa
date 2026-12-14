@@ -378,3 +378,7 @@ Un curso es una sección concreta de un grado en un año («1.º de Primaria A»
 | GET | `/api/tenant/courses/{sectionId}` | Detalle: lista de estudiantes, materias y docentes, candidatos por ubicar y destinos de traslado (estos dos solo con `institution.enrollments.manage`). Para docentes, `admissionType` e `isRepeatingGrade` vienen en `null`. `404 Course.NotFound` si no existe, es de otro colegio o está fuera del alcance. |
 
 Agregar estudiantes a un curso usa `POST /api/tenant/placements` con el `sectionId` del curso (máx. 1000 por lote).
+
+### Eliminar materia
+
+`DELETE /api/tenant/academic/subjects/{id}` (permiso `institution.academic.manage`) → `204`. `409 Subject.HasDependencies` si tiene asignaciones en Carga docente o calificaciones; `404 Subject.NotFound` si no existe o es de otro colegio. Queda auditado como `academic.subject_deleted`.
