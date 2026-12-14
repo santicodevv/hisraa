@@ -181,6 +181,51 @@ public sealed class SubjectRecoveryIntegrationTests(PostgresIntegrationDatabaseF
             await EvaluationScenario.AssertProblemAsync(foreign, HttpStatusCode.NotFound, "PendingSubject.NotFound");
     }
 
+    [Fact]
+    public async Task NextYear_ShowsOwedSubject_AndFailedExamMeansRepeatingTheCurrentGrade()
+    {
+        await using var scenario = new EvaluationScenario(fixture);
+        using var client = scenario.CreateClient();
+        var school = await scenario.CreateSchoolAsync(client);
+        await GradeAllPeriodsAsync(scenario, client, school, 60m);
+        var (nextYear, nextGrade) = await ReinscriptionsIntegrationTests.CreateNextYearAsync(client, school);
+        using (var failed = await RecordAsync(client, school, 70m, 65m))
+            Assert.Equal(HttpStatusCode.OK, failed.StatusCode);
+        using (var save = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, "/api/tenant/reinscriptions",
+                   new SaveReinscriptionsRequest(school.YearId, nextYear.Id,
+                       [new ReinscriptionItemRequest(school.EnrollmentId, "Reinscribed", TargetGradeLevelId: nextGrade.Id)])))
+            Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+
+        // Año siguiente: el estudiante cursa el grado nuevo y debe Matemáticas del anterior.
+        var section = await EvaluationScenario.PostAsync<SchoolSectionDto>(client, school.Director, "/api/tenant/academic/sections",
+            new CreateSchoolSectionRequest(nextYear.Id, nextGrade.Id, "A", "Morning", 30));
+        var student = Assert.Single((await ReinscriptionsIntegrationTests.OverviewAsync(client, school, nextYear.Id)).Rows).StudentId;
+        using (var place = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, "/api/tenant/placements",
+                   new PlaceStudentsRequest(nextYear.Id, [new PlacementItemRequest(student, section.Id)])))
+            Assert.True(place.IsSuccessStatusCode, await place.Content.ReadAsStringAsync());
+
+        var burned = await ReadAsync<CarriedSubjectDto>(await SendPendingExamAsync(client, school, 50m));
+        Assert.Equal("Failed", burned.Status);
+
+        using (var close = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, $"/api/tenant/academic/years/{nextYear.Id}/close"))
+            Assert.True(close.IsSuccessStatusCode, await close.Content.ReadAsStringAsync());
+        var thirdYear = await EvaluationScenario.PostAsync<AcademicYearDto>(client, school.Director, "/api/tenant/academic/years",
+            new CreateAcademicYearRequest("2028-2029", "Año Escolar 2028-2029", new DateOnly(2028, 8, 21), new DateOnly(2029, 6, 22)));
+
+        using var response = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Get,
+            $"/api/tenant/reinscriptions?sourceAcademicYearId={nextYear.Id}&targetAcademicYearId={thirdYear.Id}");
+        var overview = (await response.Content.ReadFromJsonAsync<ReinscriptionOverviewDto>())!;
+        var row = Assert.Single(overview.Rows);
+        var owed = Assert.Single(row.CarriedSubjects);
+        Assert.Equal("Matemáticas", owed.SubjectName);
+        Assert.Equal("Failed", owed.Status);
+        Assert.Equal("Repeats", row.ComputedResult);
+        Assert.Equal(nextGrade.Id, row.SuggestedGradeLevelId);
+
+        using (var closedYear = await SendPendingExamAsync(client, school, 90m))
+            await EvaluationScenario.AssertProblemAsync(closedYear, HttpStatusCode.Conflict, "PendingSubject.YearClosed");
+    }
+
     private static Task<HttpResponseMessage> SendPendingExamAsync(HttpClient client, EvaluationScenario.School school, decimal? score) =>
         EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, "/api/tenant/reinscriptions/pending-exams",
             new RecordPendingExamRequest(school.EnrollmentId, school.SubjectId, score));

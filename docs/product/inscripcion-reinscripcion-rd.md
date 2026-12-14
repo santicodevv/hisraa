@@ -12,8 +12,9 @@ de República Dominicana el proceso real es:
    acepta o rechaza la solicitud.
 2. **Reinscripción**: los tutores confirman que un estudiante **que ya estaba** sigue el próximo año y actualizan datos
    (foto, contactos, salud).
-3. **Promoción**: al cerrar el año, según sus calificaciones, el estudiante **pasa de grado** (4.º → 5.º), **queda
-   pendiente** de recuperación o **repite** (se queda en 4.º).
+3. **Promoción**: al cerrar el año, según sus calificaciones y recuperaciones, el estudiante **pasa de grado**
+   (4.º → 5.º), **pasa debiendo asignaturas** (hasta 3, que salda el año siguiente con un examen) o **repite**
+   (se queda en 4.º).
 4. **Ubicación**: el centro asigna a cada estudiante inscrito o reinscrito a una **sección** de su grado (5.º A, 5.º B…).
 
 El formulario actual de «Matricular estudiante» mezcla ubicación en sección con datos de procedencia («nombre del
@@ -81,8 +82,20 @@ flujo y los nombres visibles («Ubicación en curso» en vez de «Matrícula»).
 ### Fase 3 — Promoción de fin de año
 
 - Calcula, por estudiante, asignaturas con nota final < mínimo de la política.
-- Regla configurable: máximo de asignaturas reprobadas para promover con pendientes; convocatorias de recuperación.
-- La dirección revisa y confirma; el resultado alimenta la reinscripción y la ubicación.
+- Toda asignatura reprobada va a recuperación: **completiva** (50 % nota final + 50 % examen) y, si no aprueba,
+  **extraordinaria** (30 % nota final + 70 % examen). Se aprueba con el mínimo de la política. Las recuperaciones se
+  registran con el año de origen ya cerrado.
+- Tras la extraordinaria se cuentan las que siguen reprobadas: ninguna → **Promovido**; hasta el máximo del colegio
+  (3 por defecto, configurable de 0 a 20) → **Promovido con pendientes**, que pasa de grado debiéndolas; más →
+  **Repite**.
+- **Asignaturas pendientes del año anterior**: en el año siguiente el estudiante cursa su grado nuevo de forma normal
+  y, aparte, presenta un **examen** de cada asignatura que debe. El examen solo salda esa deuda; no toca las notas
+  del año en curso. Si reprueba un examen, **repite el grado que está cursando**. Mientras falte algún examen, su
+  resultado de fin de año queda **Pendiente**.
+- Si el estudiante ya tenía decisión guardada, las recuperaciones actualizan su resultado, grado destino y
+  asignaturas pendientes, salvo que la dirección haya corregido el resultado a mano.
+- La dirección revisa y confirma; el resultado alimenta la reinscripción y la ubicación. Implementada en
+  **Reinscripciones** (pestañas «Fin de año» y «Asignaturas pendientes»).
 
 ### Fase 4 — Ubicación en cursos (reemplaza «Matricular») — implementada
 

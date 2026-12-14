@@ -313,7 +313,12 @@ internal sealed class ReinscriptionService(
 
         await dbContext.SaveChangesAsync(cancellationToken);
         var carried = await LoadCarriedSubjectsAsync(tenantId, decision.TargetAcademicYearId, [decision.StudentId], cancellationToken);
-        var result = carried[decision.StudentId].Single(x => x.SubjectId == command.SubjectId);
+        var result = carried.GetValueOrDefault(decision.StudentId)?.SingleOrDefault(x => x.SubjectId == command.SubjectId);
+        if (result is null)
+        {
+            return Result.Failure<CarriedSubjectDto>(Error.NotFound("PendingSubject.NotFound", "El estudiante no debe esa asignatura."));
+        }
+
         AddAudit(tenantId, actorUserId, "reinscription.pending_exam_recorded", nameof(SubjectRecovery), recovery.Id,
             $"Examen de asignatura pendiente {result.SubjectName}: {result.Status}.");
         await dbContext.SaveChangesAsync(cancellationToken);
