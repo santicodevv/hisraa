@@ -178,6 +178,70 @@ internal sealed class ReinscriptionService(
         return Result.Success(new SaveReinscriptionsResultDto(items.Count, refreshed));
     }
 
+    public async Task<Result<SubjectOutcomeDto>> RecordRecoveryAsync(Guid actorUserId, RecordSubjectRecoveryCommand command, CancellationToken cancellationToken = default)
+    {
+        if (RequireTenant() is not { } tenantId)
+        {
+            return Result.Failure<SubjectOutcomeDto>(TenantRequired());
+        }
+
+        var enrollmentInYear = await dbContext.StudentEnrollments.AsNoTracking()
+            .AnyAsync(e => e.TenantId == tenantId && e.Id == command.SourceEnrollmentId && e.AcademicYearId == command.SourceAcademicYearId, cancellationToken);
+        if (!enrollmentInYear)
+        {
+            return Result.Failure<SubjectOutcomeDto>(Error.NotFound("Recovery.EnrollmentNotFound", "El estudiante no pertenece a ese año escolar."));
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
+        var overview = await BuildOverviewAsync(tenantId, command.SourceAcademicYearId, command.SourceAcademicYearId, cancellationToken);
+        var row = overview.Rows.SingleOrDefault(r => r.SourceEnrollmentId == command.SourceEnrollmentId);
+        var subject = row?.Subjects.SingleOrDefault(x => x.SubjectId == command.SubjectId);
+        if (row is null || subject is null || !subject.IsFailed)
+        {
+            return Result.Failure<SubjectOutcomeDto>(Error.Validation("Recovery.SubjectNotFailed", "Solo se recuperan materias reprobadas en el año."));
+        }
+
+        if (row.FailedSubjectsCount >= overview.Rule.RepeatThreshold)
+        {
+            return Result.Failure<SubjectOutcomeDto>(Error.Conflict("Recovery.StudentRepeats",
+                $"El estudiante reprobó {row.FailedSubjectsCount} materias y repite el grado; no hay recuperación."));
+        }
+
+        var recovery = await dbContext.SubjectRecoveries
+            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.EnrollmentId == command.SourceEnrollmentId && x.SubjectId == command.SubjectId, cancellationToken);
+        if (recovery is null)
+        {
+            var created = SubjectRecovery.Create(tenantId, command.SourceEnrollmentId, command.SubjectId, actorUserId);
+            if (created.IsFailure)
+            {
+                return Result.Failure<SubjectOutcomeDto>(created.Error);
+            }
+
+            recovery = created.Value;
+            dbContext.SubjectRecoveries.Add(recovery);
+        }
+
+        var recorded = recovery.Record(command.CompletiveScore, command.ExtraordinaryScore, subject.FinalScore!.Value, overview.MinPassingScore, actorUserId);
+        if (recorded.IsFailure)
+        {
+            return Result.Failure<SubjectOutcomeDto>(recorded.Error);
+        }
+
+        var (status, score) = SubjectRecovery.Resolve(subject.FinalScore!.Value, recovery.CompletiveScore, recovery.ExtraordinaryScore, overview.MinPassingScore);
+        AddAudit(tenantId, actorUserId, "reinscription.recovery_recorded", nameof(SubjectRecovery), recovery.Id,
+            $"Recuperación de {subject.SubjectName} para {row.StudentCode}: {status}.");
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Result.Success(subject with
+        {
+            CompletiveScore = recovery.CompletiveScore,
+            ExtraordinaryScore = recovery.ExtraordinaryScore,
+            RecoveryStatus = status.ToString(),
+            RecoveryScore = score
+        });
+    }
+
     private async Task<ReinscriptionOverviewDto> BuildOverviewAsync(Guid tenantId, Guid sourceYearId, Guid targetYearId, CancellationToken cancellationToken)
     {
         var rule = await LoadRuleAsync(tenantId, cancellationToken);
@@ -227,6 +291,10 @@ internal sealed class ReinscriptionService(
             .Where(x => x.TenantId == tenantId && enrollmentIds.Contains(x.SourceEnrollmentId))
             .ToDictionaryAsync(x => x.SourceEnrollmentId, cancellationToken);
 
+        var recoveries = await dbContext.SubjectRecoveries.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && enrollmentIds.Contains(x.EnrollmentId))
+            .ToDictionaryAsync(x => (x.EnrollmentId, x.SubjectId), cancellationToken);
+
         var rows = enrollments.Select(item =>
         {
             var subjects = assignments.Where(a => a.SectionId == item.SectionId).OrderBy(a => a.SubjectName).Select(a =>
@@ -234,12 +302,23 @@ internal sealed class ReinscriptionService(
                 scoresByEnrollmentAssignment.TryGetValue((item.Enrollment.Id, a.Id), out var periods);
                 var complete = periods is not null && GradingWorkflowRules.Periods.All(periods.ContainsKey);
                 decimal? final = complete ? GradingWorkflowRules.Average(GradingWorkflowRules.Periods.Select(p => periods![p])) : null;
-                return new SubjectOutcomeDto(a.SubjectId, a.SubjectName, final, periods?.Count ?? 0, final is { } f && f < minPassing);
+                var failedSubject = final is { } f && f < minPassing;
+                if (!failedSubject)
+                {
+                    return new SubjectOutcomeDto(a.SubjectId, a.SubjectName, final, periods?.Count ?? 0, false);
+                }
+
+                recoveries.TryGetValue((item.Enrollment.Id, a.SubjectId), out var recovery);
+                var (status, recoveryScore) = SubjectRecovery.Resolve(final!.Value, recovery?.CompletiveScore, recovery?.ExtraordinaryScore, minPassing);
+                return new SubjectOutcomeDto(a.SubjectId, a.SubjectName, final, periods?.Count ?? 0, true,
+                    recovery?.CompletiveScore, recovery?.ExtraordinaryScore, status.ToString(), recoveryScore);
             }).ToList();
             var failed = subjects.Count(x => x.IsFailed);
             var incomplete = subjects.Count(x => x.FinalScore is null);
+            var recoveryStatuses = subjects.Where(x => x.IsFailed)
+                .Select(x => Enum.Parse<RecoveryStatus>(x.RecoveryStatus!)).ToList();
             // Sin materias asignadas no hay base para promover: se trata como notas incompletas.
-            var computed = PromotionRule.Evaluate(failed, subjects.Count == 0 ? 1 : incomplete, rule.RepeatThreshold);
+            var computed = SubjectRecovery.EvaluateWithRecovery(failed, subjects.Count == 0 ? 1 : incomplete, rule.RepeatThreshold, recoveryStatuses);
             var suggested = computed switch
             {
                 PromotionResult.Repeats => item.Grade.Id,

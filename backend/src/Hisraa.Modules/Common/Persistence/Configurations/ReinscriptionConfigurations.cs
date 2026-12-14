@@ -65,3 +65,35 @@ internal sealed class StudentReinscriptionConfiguration : IEntityTypeConfigurati
         builder.Ignore(x => x.DomainEvents);
     }
 }
+
+internal sealed class SubjectRecoveryConfiguration : IEntityTypeConfiguration<SubjectRecovery>
+{
+    public void Configure(EntityTypeBuilder<SubjectRecovery> builder)
+    {
+        builder.ToTable("subject_recoveries", table =>
+        {
+            table.HasCheckConstraint("ck_subject_recoveries_scores",
+                "(completive_score IS NULL OR completive_score BETWEEN 0 AND 100) AND " +
+                "(extraordinary_score IS NULL OR extraordinary_score BETWEEN 0 AND 100) AND " +
+                "(extraordinary_score IS NULL OR completive_score IS NOT NULL)");
+        });
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(x => x.EnrollmentId).HasColumnName("enrollment_id").IsRequired();
+        builder.Property(x => x.SubjectId).HasColumnName("subject_id").IsRequired();
+        builder.Property(x => x.CompletiveScore).HasColumnName("completive_score").HasPrecision(5, 2);
+        builder.Property(x => x.ExtraordinaryScore).HasColumnName("extraordinary_score").HasPrecision(5, 2);
+        builder.Property(x => x.RecordedByUserId).HasColumnName("recorded_by_user_id").IsRequired();
+        builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
+        builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
+        builder.HasIndex(x => new { x.TenantId, x.EnrollmentId, x.SubjectId }).IsUnique().HasDatabaseName("ux_subject_recoveries_tenant_enrollment_subject");
+        builder.HasOne<StudentEnrollment>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.EnrollmentId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Subject>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.SubjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(x => x.DomainEvents);
+    }
+}

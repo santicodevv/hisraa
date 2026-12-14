@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ReinscriptionsWorkspace } from "./reinscriptions-workspace";
-import { row } from "../schemas/reinscription-schemas.test";
+import { row, subject } from "../schemas/reinscription-schemas.test";
 import type { ReinscriptionOverviewDto } from "../schemas/reinscription-schemas";
 import type { AcademicYearDto } from "@/lib/api/types";
 
@@ -104,6 +104,10 @@ describe("estados del workspace de reinscripciones", () => {
           finalScore: 55,
           publishedPeriods: 4,
           isFailed: true,
+          completiveScore: 60,
+          extraordinaryScore: null,
+          recoveryStatus: "PendingExtraordinary",
+          recoveryScore: 57.5,
         },
         {
           subjectId: "s2",
@@ -111,6 +115,10 @@ describe("estados del workspace de reinscripciones", () => {
           finalScore: null,
           publishedPeriods: 2,
           isFailed: false,
+          completiveScore: null,
+          extraordinaryScore: null,
+          recoveryStatus: null,
+          recoveryScore: null,
         },
       ],
     });
@@ -122,6 +130,40 @@ describe("estados del workspace de reinscripciones", () => {
     expect(markup).toContain("55.0");
     expect(markup).toContain("2 de 4 períodos");
     expect(markup).toContain("Pendiente");
+    expect(markup).toContain("Extraordinaria pendiente");
+    expect(markup).toContain("57.5");
+  });
+
+  it("ofrece recuperación solo con permiso de gestión", () => {
+    const failing = row({
+      failedSubjectsCount: 1,
+      computedResult: "PendingRecovery",
+      subjects: [subject()],
+    });
+    const readOnly = renderToStaticMarkup(
+      createElement(ReinscriptionsWorkspace, { ...props(), initialOverview: overview([failing]) }),
+    );
+    expect(readOnly).not.toContain("Registrar recuperación de Ana Pérez");
+    const manage = renderToStaticMarkup(
+      createElement(ReinscriptionsWorkspace, {
+        ...props(),
+        canManage: true,
+        initialOverview: overview([failing]),
+      }),
+    );
+    expect(manage).toContain("Registrar recuperación de Ana Pérez");
+  });
+
+  it("no muestra recuperación para estudiantes que repiten sin recuperación", () => {
+    const repeats = row({ computedResult: "Repeats", failedSubjectsCount: 3 });
+    const markup = renderToStaticMarkup(
+      createElement(ReinscriptionsWorkspace, {
+        ...props(),
+        canManage: true,
+        initialOverview: overview([repeats]),
+      }),
+    );
+    expect(markup).not.toContain("Registrar recuperación");
   });
 
   it("distingue falta de permiso de lectura", () => {

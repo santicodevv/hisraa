@@ -16,12 +16,14 @@ import {
 import { EmptyState } from "@/components/shared/empty-state";
 import { StudentIcon } from "../../students/components/student-icon";
 import {
+  RECOVERY_STATUS_META,
   REINSCRIPTION_DECISION_FILTER_OPTIONS,
   REINSCRIPTION_RESULT_FILTER_OPTIONS,
   REINSCRIPTION_RESULT_META,
   REINSCRIPTION_STATUS_META,
   formatPublishedPeriods,
   formatSubjectScore,
+  hasRecovery,
   type ReinscriptionDecisionFilter,
   type ReinscriptionResultFilter,
   type ReinscriptionRowDto,
@@ -73,6 +75,17 @@ function SubjectsCell({
                   <span>{subject.subjectName}</span>
                   <span>
                     {formatSubjectScore(subject)}
+                    {subject.recoveryStatus && (
+                      <Badge
+                        variant={RECOVERY_STATUS_META[subject.recoveryStatus].variant}
+                        className={styles.recoveryChip}
+                      >
+                        {RECOVERY_STATUS_META[subject.recoveryStatus].label}
+                        {subject.recoveryScore !== null
+                          ? ` · ${subject.recoveryScore.toFixed(1)}`
+                          : ""}
+                      </Badge>
+                    )}
                     {periods && <span className={styles.subjectIncomplete}> · {periods}</span>}
                   </span>
                 </li>
@@ -257,6 +270,17 @@ export function ReinscriptionTable({ state: s }: { state: ReinscriptionsWorkspac
                   {s.canManage && (
                     <TableCell>
                       <div className={styles.actions}>
+                        {hasRecovery(row) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            aria-label={`Registrar recuperación de ${row.studentFullName}`}
+                            onClick={() => s.openRecovery(row)}
+                          >
+                            Recuperación
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"

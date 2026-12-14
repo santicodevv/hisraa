@@ -3,6 +3,8 @@ import type { ApiResult } from "@/lib/api/types";
 import type {
   ReinscriptionOverviewDto,
   ReinscriptionRuleDto,
+  ReinscriptionSubjectDto,
+  SaveSubjectRecoveryRequest,
   SaveReinscriptionsRequest,
   SaveReinscriptionsResultDto,
 } from "../schemas/reinscription-schemas";
@@ -37,4 +39,15 @@ export async function saveReinscriptions(
   csrfToken: string,
 ): Promise<ApiResult<SaveReinscriptionsResultDto>> {
   return bffFetch<SaveReinscriptionsResultDto>(base, { method: "POST", body: payload, csrfToken });
+}
+
+export async function saveSubjectRecovery(
+  payload: SaveSubjectRecoveryRequest,
+  csrfToken: string,
+): Promise<ApiResult<ReinscriptionSubjectDto>> {
+  return bffFetch<ReinscriptionSubjectDto>(`${base}/recoveries`, {
+    method: "PUT",
+    body: payload,
+    csrfToken,
+  });
 }

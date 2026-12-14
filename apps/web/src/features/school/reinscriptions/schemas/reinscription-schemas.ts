@@ -8,6 +8,8 @@ export type ReinscriptionDecisionFilter = "all" | ReinscriptionStatus | "Undecid
 export type ReinscriptionResultFilter = "all" | ReinscriptionResult;
 export type DecidedResult = Exclude<ReinscriptionResult, "Incomplete">;
 
+export type RecoveryStatus = "PendingCompletive" | "PendingExtraordinary" | "Recovered" | "Failed";
+
 export const REINSCRIPTION_PERIODS_TOTAL = 4;
 export const REINSCRIPTION_MAX_ITEMS = 1000;
 
@@ -22,6 +24,10 @@ export interface ReinscriptionSubjectDto {
   finalScore: number | null;
   publishedPeriods: number;
   isFailed: boolean;
+  completiveScore: number | null;
+  extraordinaryScore: number | null;
+  recoveryStatus: RecoveryStatus | null;
+  recoveryScore: number | null;
 }
 
 export interface ReinscriptionRowDto {
@@ -92,6 +98,16 @@ export const REINSCRIPTION_RESULT_META: Record<
   Incomplete: { label: "Incompleto", summaryLabel: "Notas incompletas", variant: "secondary" },
 };
 
+export const RECOVERY_STATUS_META: Record<
+  RecoveryStatus,
+  { label: string; variant: "success" | "warning" | "destructive" | "secondary" }
+> = {
+  PendingCompletive: { label: "Completiva pendiente", variant: "warning" },
+  PendingExtraordinary: { label: "Extraordinaria pendiente", variant: "warning" },
+  Recovered: { label: "Recuperada", variant: "success" },
+  Failed: { label: "Reprobada (repite)", variant: "destructive" },
+};
+
 export const REINSCRIPTION_RESULT_ORDER: ReinscriptionResult[] = [
   "Promoted",
   "PendingRecovery",
@@ -155,6 +171,15 @@ const PROBLEM_MESSAGES: Record<string, string> = {
   "Reinscription.TargetClosed": "El año que empieza está cerrado y no admite reinscripciones.",
   "Reinscription.InvalidGrade": "Alguno de los grados destino seleccionados no es válido.",
   "Reinscription.InvalidDocuments": "Alguno de los documentos marcados ya no es válido.",
+  "SubjectRecovery.CompletiveRequired":
+    "Registra primero la nota de la completiva antes de la extraordinaria.",
+  "SubjectRecovery.ExtraordinaryNotNeeded":
+    "La completiva ya aprobó la materia: borra la nota de la extraordinaria.",
+  "SubjectRecovery.InvalidScore": "Las notas deben estar entre 0 y 100.",
+  "Recovery.SubjectNotFailed": "Esta materia no está reprobada y no necesita recuperación.",
+  "Recovery.StudentRepeats":
+    "El estudiante repite el grado por la cantidad de materias reprobadas y no tiene recuperación.",
+  "Recovery.EnrollmentNotFound": "No se encontró la inscripción del estudiante en ese año.",
 };
 
 /** Traduce los códigos de error de reinscripción a un detalle en español. */
@@ -373,4 +398,98 @@ export function formatPublishedPeriods(subject: ReinscriptionSubjectDto): string
   return subject.publishedPeriods < REINSCRIPTION_PERIODS_TOTAL
     ? `${subject.publishedPeriods} de ${REINSCRIPTION_PERIODS_TOTAL} períodos`
     : null;
+}
+
+/** Fórmulas MINERD mostradas como ayuda en el panel de recuperación. */
+export function describeRecoveryFormulas(minPassingScore: number): string {
+  return `Completiva: 50 % nota final + 50 % examen. Extraordinaria: 30 % nota final + 70 % examen. Se aprueba con ${minPassingScore}.`;
+}
+
+/** Materias que participan en la recuperación (reprobadas, con estado de recuperación). */
+export function listRecoverySubjects(row: ReinscriptionRowDto): ReinscriptionSubjectDto[] {
+  return row.subjects.filter((subject) => subject.recoveryStatus !== null);
+}
+
+export function hasRecovery(row: ReinscriptionRowDto): boolean {
+  return listRecoverySubjects(row).length > 0;
+}
+
+export function canEnterCompletive(subject: ReinscriptionSubjectDto): boolean {
+  return subject.recoveryStatus !== null;
+}
+
+/** La extraordinaria solo aplica si la completiva no aprobó la materia. */
+export function canEnterExtraordinary(subject: ReinscriptionSubjectDto): boolean {
+  return subject.recoveryStatus === "PendingExtraordinary" || subject.recoveryStatus === "Failed";
+}
+
+export interface RecoveryDraft {
+  completive?: string;
+  extraordinary?: string;
+}
+export type RecoveryDrafts = Record<string, RecoveryDraft>;
+
+export const recoveryDraftKey = (enrollmentId: string, subjectId: string) =>
+  `${enrollmentId}:${subjectId}`;
+
+export function formatRecoveryInput(value: number | null): string {
+  return value === null ? "" : String(value);
+}
+
+/** `null` = vacío; `undefined` = inválido; número entre 0 y 100 en otro caso. */
+export function parseRecoveryScore(text: string): number | null | undefined {
+  const value = text.trim().replace(",", ".");
+  if (!value) return null;
+  if (!/^\d+(\.\d+)?$/.test(value)) return undefined;
+  const score = Number(value);
+  return score >= 0 && score <= 100 ? score : undefined;
+}
+
+export function resolveRecoveryInputs(
+  subject: ReinscriptionSubjectDto,
+  draft: RecoveryDraft | undefined,
+): { completive: string; extraordinary: string } {
+  return {
+    completive: draft?.completive ?? formatRecoveryInput(subject.completiveScore),
+    extraordinary: draft?.extraordinary ?? formatRecoveryInput(subject.extraordinaryScore),
+  };
+}
+
+export interface SaveSubjectRecoveryRequest {
+  sourceAcademicYearId: string;
+  sourceEnrollmentId: string;
+  subjectId: string;
+  completiveScore: number | null;
+  extraordinaryScore: number | null;
+}
+
+export type RecoveryBuild =
+  | { ok: true; request: SaveSubjectRecoveryRequest; changed: boolean }
+  | { ok: false; message: string };
+
+export function buildSubjectRecoveryRequest(
+  sourceAcademicYearId: string,
+  sourceEnrollmentId: string,
+  subject: ReinscriptionSubjectDto,
+  draft: RecoveryDraft | undefined,
+): RecoveryBuild {
+  const inputs = resolveRecoveryInputs(subject, draft);
+  const completiveScore = parseRecoveryScore(inputs.completive);
+  const extraordinaryScore = parseRecoveryScore(inputs.extraordinary);
+  if (completiveScore === undefined || extraordinaryScore === undefined) {
+    return { ok: false, message: "Las notas deben estar entre 0 y 100." };
+  }
+  return {
+    ok: true,
+    changed:
+      completiveScore !== subject.completiveScore ||
+      extraordinaryScore !== subject.extraordinaryScore,
+    request: {
+      sourceAcademicYearId,
+      sourceEnrollmentId,
+      subjectId: subject.subjectId,
+      completiveScore,
+      extraordinaryScore,
+    },
+  };
 }

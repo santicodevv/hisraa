@@ -1051,6 +1051,60 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hisraa.Modules.Modules.Enrollments.Domain.SubjectRecovery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("CompletiveScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("completive_score");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("EnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrollment_id");
+
+                    b.Property<decimal?>("ExtraordinaryScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("extraordinary_score");
+
+                    b.Property<Guid>("RecordedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_user_id");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "SubjectId");
+
+                    b.HasIndex("TenantId", "EnrollmentId", "SubjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subject_recoveries_tenant_enrollment_subject");
+
+                    b.ToTable("subject_recoveries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_subject_recoveries_scores", "(completive_score IS NULL OR completive_score BETWEEN 0 AND 100) AND (extraordinary_score IS NULL OR extraordinary_score BETWEEN 0 AND 100) AND (extraordinary_score IS NULL OR completive_score IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Hisraa.Modules.Modules.Entitlements.Domain.InstitutionModuleSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3551,6 +3605,23 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasForeignKey("TenantId", "TargetGradeLevelId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Hisraa.Modules.Modules.Enrollments.Domain.SubjectRecovery", b =>
+                {
+                    b.HasOne("Hisraa.Modules.Modules.Enrollments.Domain.StudentEnrollment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EnrollmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hisraa.Modules.Modules.Academic.Domain.Subject", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SubjectId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Hisraa.Modules.Modules.Entitlements.Domain.InstitutionModuleSettings", b =>

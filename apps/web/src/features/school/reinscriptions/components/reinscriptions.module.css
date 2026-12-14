@@ -327,3 +327,51 @@
     animation: none;
   }
 }
+
+.recoveryList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.recoveryCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border: 1.5px solid var(--color-school-border);
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-surface);
+  animation: row-enter 220ms var(--ease-school-out) both;
+  transition:
+    border-color 160ms var(--ease-school-out),
+    box-shadow 160ms var(--ease-school-out);
+}
+.recoveryCard:hover {
+  border-color: var(--color-school-ink);
+}
+.recoveryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.recoveryInputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.recoveryActions {
+  display: flex;
+  justify-content: flex-end;
+}
+.recoveryChip {
+  display: inline-block;
+  margin-left: 0.375rem;
+  animation: row-enter 200ms var(--ease-school-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .recoveryCard,
+  .recoveryChip {
+    animation: none;
+  }
+}

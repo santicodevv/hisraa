@@ -70,4 +70,23 @@ public sealed class ReinscriptionsController(IReinscriptionService reinscription
             request.SourceAcademicYearId, request.TargetAcademicYearId, items, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
+
+    [HttpPut("recoveries")]
+    [Authorize(Policy = PermissionCatalog.InstitutionStudentsManage)]
+    public async Task<ActionResult<SubjectOutcomeDto>> RecordRecovery(
+        [FromBody] RecordSubjectRecoveryRequest request,
+        [FromServices] IValidator<RecordSubjectRecoveryRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var result = await reinscriptionService.RecordRecoveryAsync(HttpContext.GetAuthenticatedUserId(),
+            new RecordSubjectRecoveryCommand(request.SourceAcademicYearId, request.SourceEnrollmentId, request.SubjectId,
+                request.CompletiveScore, request.ExtraordinaryScore), cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
 }

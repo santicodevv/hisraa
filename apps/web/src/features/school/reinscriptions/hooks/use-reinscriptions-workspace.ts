@@ -7,11 +7,14 @@ import { usePanelExitRegistration } from "../../hooks/use-school-panel-motion";
 import {
   fetchReinscriptionOverview,
   saveReinscriptions,
+  saveSubjectRecovery,
   updateReinscriptionRule,
 } from "../api/reinscriptions-api";
 import {
   REINSCRIPTION_MAX_ITEMS,
   buildReinscriptionItems,
+  buildSubjectRecoveryRequest,
+  recoveryDraftKey,
   describeBlockers,
   filterReinscriptionRows,
   listReinscriptionSections,
@@ -22,6 +25,8 @@ import {
   selectReinscriptionRequirements,
   summarizeReinscriptions,
   toSaveReinscriptionsRequest,
+  type RecoveryDraft,
+  type RecoveryDrafts,
   type ReinscriptionDecisionFilter,
   type ReinscriptionDraft,
   type ReinscriptionDrafts,
@@ -76,6 +81,8 @@ export function useReinscriptionsWorkspace({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [panelRowId, setPanelRowId] = useState<string | null>(null);
+  const [recoveryRowId, setRecoveryRowId] = useState<string | null>(null);
+  const [recoveryDrafts, setRecoveryDrafts] = useState<RecoveryDrafts>({});
   const [ruleEditing, setRuleEditing] = useState(false);
   const [problem, setProblem] = useState<ProblemDetails | null>(initialProblem);
   const [formProblem, setFormProblem] = useState<ProblemDetails | null>(null);
@@ -124,6 +131,10 @@ export function useReinscriptionsWorkspace({
     () => rows.find((row) => row.sourceEnrollmentId === panelRowId) ?? null,
     [rows, panelRowId],
   );
+  const recoveryRow = useMemo(
+    () => rows.find((row) => row.sourceEnrollmentId === recoveryRowId) ?? null,
+    [rows, recoveryRowId],
+  );
   const resolve = useCallback(
     (row: ReinscriptionRowDto) => resolveReinscriptionRow(row, drafts[row.sourceEnrollmentId]),
     [drafts],
@@ -145,6 +156,8 @@ export function useReinscriptionsWorkspace({
     setSelected(new Set());
     setExpanded(new Set());
     setPanelRowId(null);
+    setRecoveryRowId(null);
+    setRecoveryDrafts({});
     setBlockMessage(null);
   };
 
@@ -217,6 +230,55 @@ export function useReinscriptionsWorkspace({
   const closePanel = () => {
     setPanelRowId(null);
     setFormProblem(null);
+  };
+
+  const openRecovery = (row: ReinscriptionRowDto) => {
+    if (!canManage) return;
+    setFormProblem(null);
+    setPanelRowId(null);
+    setRecoveryRowId(row.sourceEnrollmentId);
+  };
+  const closeRecovery = () => {
+    setRecoveryRowId(null);
+    setFormProblem(null);
+  };
+  const updateRecoveryDraft = (enrollmentId: string, subjectId: string, patch: RecoveryDraft) => {
+    setFormProblem(null);
+    const key = recoveryDraftKey(enrollmentId, subjectId);
+    setRecoveryDrafts((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
+  };
+  /** Un PUT por materia; luego recarga la vista general para recalcular el resultado. */
+  const saveRecovery = (subjectId: string) => {
+    if (!canManage || !recoveryRow) return;
+    const subject = recoveryRow.subjects.find((item) => item.subjectId === subjectId);
+    if (!subject) return;
+    const enrollmentId = recoveryRow.sourceEnrollmentId;
+    const key = recoveryDraftKey(enrollmentId, subjectId);
+    const build = buildSubjectRecoveryRequest(
+      sourceYearId,
+      enrollmentId,
+      subject,
+      recoveryDrafts[key],
+    );
+    if (!build.ok) {
+      setFormProblem({ title: "Nota inválida", detail: build.message, status: 400 });
+      return;
+    }
+    setFormProblem(null);
+    startTransition(async () => {
+      const result = await saveSubjectRecovery(build.request, csrfToken);
+      if (!result.ok) {
+        setFormProblem(toProblem(result));
+        return;
+      }
+      setRecoveryDrafts((current) =>
+        Object.fromEntries(Object.entries(current).filter(([item]) => item !== key)),
+      );
+      const refreshed = await fetchReinscriptionOverview(sourceYearId, targetYearId);
+      if (refreshed.ok) setOverview(refreshed.data);
+      else setProblem(toProblem(refreshed));
+      setFeedback({ tone: "success", title: `Recuperación de ${subject.subjectName} guardada` });
+    });
   };
 
   const submit = (targets: readonly ReinscriptionRowDto[], status: ReinscriptionStatus) => {
@@ -339,6 +401,12 @@ export function useReinscriptionsWorkspace({
     closePanel,
     decidePanelRow,
     registerPanelExit: panelExit.register,
+    recoveryRow,
+    recoveryDrafts,
+    openRecovery,
+    closeRecovery,
+    updateRecoveryDraft,
+    saveRecovery,
     reinscribeSelected,
     markSelectedNotReturning,
     ruleEditing,

@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  RECOVERY_STATUS_META,
   buildReinscriptionItems,
+  buildSubjectRecoveryRequest,
+  canEnterCompletive,
+  canEnterExtraordinary,
+  describeRecoveryFormulas,
+  hasRecovery,
+  parseRecoveryScore,
   describeBlockers,
   filterReinscriptionRows,
   localizeReinscriptionProblem,
@@ -11,6 +18,7 @@ import {
   selectReinscriptionRequirements,
   summarizeReinscriptions,
   type ReinscriptionRowDto,
+  type ReinscriptionSubjectDto,
 } from "./reinscription-schemas";
 import type { DocumentRequirementDto } from "../../admissions/schemas/admission-schemas";
 import type { AcademicYearDto } from "@/lib/api/types";
@@ -36,6 +44,20 @@ export function row(over: Partial<ReinscriptionRowDto> = {}): ReinscriptionRowDt
     targetGradeLevelId: null,
     receivedRequirementIds: [],
     notes: null,
+    ...over,
+  };
+}
+export function subject(over: Partial<ReinscriptionSubjectDto> = {}): ReinscriptionSubjectDto {
+  return {
+    subjectId: randomUUID(),
+    subjectName: "Matemática",
+    finalScore: 55,
+    publishedPeriods: 4,
+    isFailed: true,
+    completiveScore: null,
+    extraordinaryScore: null,
+    recoveryStatus: "PendingCompletive",
+    recoveryScore: null,
     ...over,
   };
 }
@@ -182,5 +204,79 @@ describe("esquemas de reinscripción", () => {
     expect(localized.detail).toContain("cerrado");
     const other = { title: "Otro", status: 500 };
     expect(localizeReinscriptionProblem(other)).toBe(other);
+  });
+});
+
+describe("recuperación de materias", () => {
+  it("etiqueta los estados de recuperación", () => {
+    expect(RECOVERY_STATUS_META.PendingCompletive.label).toBe("Completiva pendiente");
+    expect(RECOVERY_STATUS_META.PendingExtraordinary.label).toBe("Extraordinaria pendiente");
+    expect(RECOVERY_STATUS_META.Recovered.label).toBe("Recuperada");
+    expect(RECOVERY_STATUS_META.Failed.label).toContain("Reprobada");
+  });
+
+  it("habilita la extraordinaria solo si la completiva no aprobó", () => {
+    expect(canEnterExtraordinary(subject({ recoveryStatus: "PendingCompletive" }))).toBe(false);
+    expect(canEnterExtraordinary(subject({ recoveryStatus: "Recovered" }))).toBe(false);
+    expect(canEnterExtraordinary(subject({ recoveryStatus: "PendingExtraordinary" }))).toBe(true);
+    expect(canEnterExtraordinary(subject({ recoveryStatus: "Failed" }))).toBe(true);
+    expect(canEnterCompletive(subject({ recoveryStatus: null, isFailed: false }))).toBe(false);
+    expect(canEnterCompletive(subject())).toBe(true);
+  });
+
+  it("detecta filas con recuperación", () => {
+    expect(hasRecovery(row({ subjects: [subject()] }))).toBe(true);
+    expect(hasRecovery(row({ subjects: [subject({ recoveryStatus: null })] }))).toBe(false);
+  });
+
+  it("interpreta las notas escritas", () => {
+    expect(parseRecoveryScore("")).toBeNull();
+    expect(parseRecoveryScore(" 72,5 ")).toBe(72.5);
+    expect(parseRecoveryScore("100")).toBe(100);
+    expect(parseRecoveryScore("101")).toBeUndefined();
+    expect(parseRecoveryScore("-1")).toBeUndefined();
+    expect(parseRecoveryScore("abc")).toBeUndefined();
+  });
+
+  it("arma la solicitud y detecta cambios", () => {
+    const item = subject({ completiveScore: 60 });
+    const unchanged = buildSubjectRecoveryRequest("y1", "e1", item, undefined);
+    expect(unchanged).toMatchObject({ ok: true, changed: false });
+    const changed = buildSubjectRecoveryRequest("y1", "e1", item, {
+      completive: "65",
+      extraordinary: "80",
+    });
+    expect(changed).toEqual({
+      ok: true,
+      changed: true,
+      request: {
+        sourceAcademicYearId: "y1",
+        sourceEnrollmentId: "e1",
+        subjectId: item.subjectId,
+        completiveScore: 65,
+        extraordinaryScore: 80,
+      },
+    });
+    expect(buildSubjectRecoveryRequest("y1", "e1", item, { completive: "x" }).ok).toBe(false);
+    const request = changed.ok ? changed.request : {};
+    expect(request).not.toHaveProperty("tenantId");
+  });
+
+  it("explica las fórmulas con el mínimo", () => {
+    expect(describeRecoveryFormulas(70)).toBe(
+      "Completiva: 50 % nota final + 50 % examen. Extraordinaria: 30 % nota final + 70 % examen. Se aprueba con 70.",
+    );
+  });
+
+  it("traduce los códigos de recuperación", () => {
+    const mapped = localizeReinscriptionProblem({
+      title: "Recovery.StudentRepeats",
+      status: 409,
+    });
+    expect(mapped.detail).toContain("repite el grado");
+    expect(
+      localizeReinscriptionProblem({ title: "SubjectRecovery.CompletiveRequired", status: 400 })
+        .detail,
+    ).toContain("completiva");
   });
 });

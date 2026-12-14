@@ -134,7 +134,7 @@ public sealed class ReinscriptionsIntegrationTests(PostgresIntegrationDatabaseFi
         await scenario.AssertIsolationAsync("promotion_rules", first, second);
     }
 
-    private static async Task<(AcademicYearDto Year, GradeLevelDto Grade)> CreateNextYearAsync(
+    internal static async Task<(AcademicYearDto Year, GradeLevelDto Grade)> CreateNextYearAsync(
         HttpClient client, EvaluationScenario.School school)
     {
         using (var close = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, $"/api/tenant/academic/years/{school.YearId}/close"))
@@ -148,7 +148,7 @@ public sealed class ReinscriptionsIntegrationTests(PostgresIntegrationDatabaseFi
         return (year, next);
     }
 
-    private static async Task<ReinscriptionOverviewDto> OverviewAsync(HttpClient client, EvaluationScenario.School school, Guid targetYearId)
+    internal static async Task<ReinscriptionOverviewDto> OverviewAsync(HttpClient client, EvaluationScenario.School school, Guid targetYearId)
     {
         using var response = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Get,
             $"{BasePath}?sourceAcademicYearId={school.YearId}&targetAcademicYearId={targetYearId}");

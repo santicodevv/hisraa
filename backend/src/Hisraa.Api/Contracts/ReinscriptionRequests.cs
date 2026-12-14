@@ -46,3 +46,24 @@ public sealed class SaveReinscriptionsRequestValidator : AbstractValidator<SaveR
         });
     }
 }
+
+public sealed record RecordSubjectRecoveryRequest(
+    Guid SourceAcademicYearId,
+    Guid SourceEnrollmentId,
+    Guid SubjectId,
+    decimal? CompletiveScore,
+    decimal? ExtraordinaryScore);
+
+public sealed class RecordSubjectRecoveryRequestValidator : AbstractValidator<RecordSubjectRecoveryRequest>
+{
+    public RecordSubjectRecoveryRequestValidator()
+    {
+        RuleFor(x => x.SourceAcademicYearId).NotEmpty().WithMessage("Selecciona el año escolar.");
+        RuleFor(x => x.SourceEnrollmentId).NotEmpty().WithMessage("Selecciona el estudiante.");
+        RuleFor(x => x.SubjectId).NotEmpty().WithMessage("Selecciona la materia.");
+        RuleFor(x => x.CompletiveScore).InclusiveBetween(0, 100).When(x => x.CompletiveScore.HasValue)
+            .WithMessage("La completiva debe estar entre 0 y 100.");
+        RuleFor(x => x.ExtraordinaryScore).InclusiveBetween(0, 100).When(x => x.ExtraordinaryScore.HasValue)
+            .WithMessage("La extraordinaria debe estar entre 0 y 100.");
+    }
+}

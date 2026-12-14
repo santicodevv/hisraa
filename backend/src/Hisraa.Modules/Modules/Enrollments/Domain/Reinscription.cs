@@ -160,3 +160,120 @@ public sealed record ReinscriptionDecision(
     int FailedSubjectsCount,
     IReadOnlyList<Guid> ReceivedRequirementIds,
     string? Notes);
+
+public enum RecoveryStatus
+{
+    PendingCompletive = 1,
+    PendingExtraordinary = 2,
+    Recovered = 3,
+    Failed = 4
+}
+
+/// <summary>
+/// Recuperación de una asignatura reprobada al cierre del año (esquema MINERD):
+/// completiva = 50 % nota final + 50 % examen; si no aprueba, extraordinaria = 30 % nota final + 70 % examen.
+/// Si tampoco aprueba la extraordinaria, el estudiante repite el grado.
+/// </summary>
+public sealed class SubjectRecovery : TenantScopedEntity
+{
+    public const decimal CompletiveFinalWeight = 0.5m;
+    public const decimal ExtraordinaryFinalWeight = 0.3m;
+
+    public Guid EnrollmentId { get; private set; }
+
+    public Guid SubjectId { get; private set; }
+
+    public decimal? CompletiveScore { get; private set; }
+
+    public decimal? ExtraordinaryScore { get; private set; }
+
+    public Guid RecordedByUserId { get; private set; }
+
+    private SubjectRecovery()
+    {
+    }
+
+    public static Result<SubjectRecovery> Create(Guid tenantId, Guid enrollmentId, Guid subjectId, Guid actorUserId)
+    {
+        if (tenantId == Guid.Empty || enrollmentId == Guid.Empty || subjectId == Guid.Empty || actorUserId == Guid.Empty)
+        {
+            return Result.Failure<SubjectRecovery>(Error.Validation("SubjectRecovery.InvalidData", "Faltan datos de la recuperación."));
+        }
+
+        return Result.Success(new SubjectRecovery
+        {
+            Id = Guid.CreateVersion7(),
+            TenantId = tenantId,
+            EnrollmentId = enrollmentId,
+            SubjectId = subjectId,
+            RecordedByUserId = actorUserId
+        });
+    }
+
+    public Result Record(decimal? completiveScore, decimal? extraordinaryScore, decimal finalScore, decimal minPassingScore, Guid actorUserId)
+    {
+        if (completiveScore is < 0 or > 100 || extraordinaryScore is < 0 or > 100)
+        {
+            return Result.Failure(Error.Validation("SubjectRecovery.InvalidScore", "Las notas deben estar entre 0 y 100."));
+        }
+
+        if (extraordinaryScore.HasValue)
+        {
+            if (completiveScore is null)
+            {
+                return Result.Failure(Error.Validation("SubjectRecovery.CompletiveRequired", "Registra primero la completiva."));
+            }
+
+            if (Resolve(finalScore, completiveScore, null, minPassingScore).Status == RecoveryStatus.Recovered)
+            {
+                return Result.Failure(Error.Validation("SubjectRecovery.ExtraordinaryNotNeeded",
+                    "La materia ya se aprobó en la completiva; no lleva extraordinaria."));
+            }
+        }
+
+        CompletiveScore = completiveScore;
+        ExtraordinaryScore = extraordinaryScore;
+        RecordedByUserId = actorUserId;
+        MarkUpdated();
+        return Result.Success();
+    }
+
+    public static (RecoveryStatus Status, decimal? Score) Resolve(decimal finalScore, decimal? completiveScore, decimal? extraordinaryScore, decimal minPassingScore)
+    {
+        if (completiveScore is not { } completive)
+        {
+            return (RecoveryStatus.PendingCompletive, null);
+        }
+
+        var completiveResult = Math.Round(finalScore * CompletiveFinalWeight + completive * (1 - CompletiveFinalWeight), 2, MidpointRounding.AwayFromZero);
+        if (completiveResult >= minPassingScore)
+        {
+            return (RecoveryStatus.Recovered, completiveResult);
+        }
+
+        if (extraordinaryScore is not { } extraordinary)
+        {
+            return (RecoveryStatus.PendingExtraordinary, completiveResult);
+        }
+
+        var extraordinaryResult = Math.Round(finalScore * ExtraordinaryFinalWeight + extraordinary * (1 - ExtraordinaryFinalWeight), 2, MidpointRounding.AwayFromZero);
+        return (extraordinaryResult >= minPassingScore ? RecoveryStatus.Recovered : RecoveryStatus.Failed, extraordinaryResult);
+    }
+
+    /// <summary>Resultado de fin de año teniendo en cuenta las recuperaciones.</summary>
+    public static PromotionResult EvaluateWithRecovery(int failedSubjects, int incompleteSubjects, int repeatThreshold, IReadOnlyCollection<RecoveryStatus> failedSubjectStatuses)
+    {
+        var initial = PromotionRule.Evaluate(failedSubjects, incompleteSubjects, repeatThreshold);
+        if (initial != PromotionResult.PendingRecovery)
+        {
+            return initial;
+        }
+
+        if (failedSubjectStatuses.Any(x => x == RecoveryStatus.Failed))
+        {
+            return PromotionResult.Repeats;
+        }
+
+        return failedSubjectStatuses.All(x => x == RecoveryStatus.Recovered) ? PromotionResult.Promoted : PromotionResult.PendingRecovery;
+    }
+}

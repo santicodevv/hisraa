@@ -9,6 +9,7 @@ import { useReinscriptionsWorkspace } from "../hooks/use-reinscriptions-workspac
 import type { DocumentRequirementDto } from "../../admissions/schemas/admission-schemas";
 import type { ReinscriptionOverviewDto } from "../schemas/reinscription-schemas";
 import type { AcademicYearDto, GradeLevelDto, ProblemDetails } from "@/lib/api/types";
+import { ReinscriptionRecoveryPanel } from "./reinscription-recovery-panel";
 import { ReinscriptionRowPanel } from "./reinscription-row-panel";
 import { ReinscriptionRuleCard } from "./reinscription-rule-card";
 import { ReinscriptionSummary } from "./reinscription-summary";
@@ -145,6 +146,7 @@ export function ReinscriptionsWorkspace({ canRead, ...data }: Props) {
         </>
       )}
       {s.canManage && s.panelRow && <ReinscriptionRowPanel state={s} />}
+      {s.canManage && s.recoveryRow && <ReinscriptionRecoveryPanel state={s} />}
     </div>
   );
 }

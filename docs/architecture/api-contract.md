@@ -221,6 +221,10 @@ Fases 2 y 3 de [inscripcion-reinscripcion-rd.md](../product/inscripcion-reinscri
 
 Resultado calculado: `Repeats` si las reprobadas alcanzan el umbral; `Incomplete` si alguna materia no tiene los cuatro períodos publicados o la sección no tiene materias; `PendingRecovery` con reprobadas por debajo del umbral; `Promoted` sin reprobadas. El grado sugerido es el siguiente número oficial (mismo nivel y modalidad preferidos) o el mismo grado si repite. Cada ítem guarda `Reinscribed` (exige grado destino y un resultado decidido; `finalResult` permite corregir el calculado) o `NotReturning`. Volver a guardar actualiza la decisión (una por matrícula de origen). Errores: `Reinscription.SameYear`, `InvalidYear`, `TargetBeforeSource`, `TargetClosed`, `InvalidEnrollment`, `InvalidGrade`, `InvalidDocuments`, `ResultRequired`, `GradeRequired`.
 
+### Recuperación de materias (completiva y extraordinaria)
+
+`PUT /recoveries` (`institution.students.manage`) con `{ sourceAcademicYearId, sourceEnrollmentId, subjectId, completiveScore, extraordinaryScore }` → `SubjectOutcomeDto`. Solo aplica a materias reprobadas de estudiantes por debajo del umbral de repitencia. Completiva = 50 % nota final + 50 % examen; si no alcanza el mínimo, extraordinaria = 30 % nota final + 70 % examen. El resumen añade a cada materia reprobada `completiveScore`, `extraordinaryScore`, `recoveryStatus` (`PendingCompletive`, `PendingExtraordinary`, `Recovered`, `Failed`) y `recoveryScore`. Con todas recuperadas el resultado pasa a `Promoted`; con una extraordinaria reprobada, a `Repeats`. Tabla `subject_recoveries` con RLS ENABLE + FORCE. Errores: `SubjectRecovery.CompletiveRequired`, `ExtraordinaryNotNeeded`, `InvalidScore`, `Recovery.SubjectNotFailed`, `StudentRepeats` (409), `EnrollmentNotFound` (404).
+
 `promotion_rules` (una fila por colegio) y `student_reinscriptions` tienen RLS forzado y claves foráneas compuestas hacia estudiante, matrícula de origen, año destino y grado. La ubicación en sección (fase 4) se hará sobre las reinscripciones `Reinscribed`.
 
 ## Ubicación en cursos (host `{slug}.*`, `/api/tenant/placements`)
