@@ -9,6 +9,7 @@ import { AcademicDirectory } from "./academic-directory";
 import { AcademicRecordForm } from "./academic-record-form";
 import { AcademicYearConfirmation } from "./academic-year-confirmation";
 import { AcademicDeleteConfirmation } from "./academic-delete-confirmation";
+import { AssignmentTeacherChangeDialog } from "./assignment-teacher-change-dialog";
 import { SectionTutorPanel } from "./section-tutor-panel";
 import { AcademicPeriodsPanel } from "./academic-periods-panel";
 import { useSectionTutor } from "../hooks/use-section-tutor";
@@ -186,6 +187,9 @@ export function AcademicWorkspace({
       )}
       {s.confirmation && manage && <AcademicYearConfirmation state={s} />}
       {s.deletion.target && manage && <AcademicDeleteConfirmation deletion={s.deletion} />}
+      {s.teacherChange.target && manage && (
+        <AssignmentTeacherChangeDialog state={s.teacherChange} members={members} />
+      )}
       {tutor.section && manage && <SectionTutorPanel state={tutor} members={members} />}
       {periods.year && <AcademicPeriodsPanel state={periods} canManage={manage} />}
     </div>

@@ -135,6 +135,7 @@ public interface IAcademicStructureService
     Task<Result<Guid>> DeleteGradeLevelAsync(Guid actorUserId, Guid gradeLevelId, CancellationToken cancellationToken = default);
     Task<Result<Guid>> DeleteSectionAsync(Guid actorUserId, Guid sectionId, CancellationToken cancellationToken = default);
     Task<Result<Guid>> DeleteSubjectAsync(Guid actorUserId, Guid subjectId, CancellationToken cancellationToken = default);
+    Task<Result<Guid>> ChangeAssignmentTeacherAsync(Guid actorUserId, Guid teacherAssignmentId, Guid teacherMembershipId, CancellationToken cancellationToken = default);
     Task<Result<Guid>> DeleteTeacherAssignmentAsync(Guid actorUserId, Guid teacherAssignmentId, CancellationToken cancellationToken = default);
 
     Task<Result<SectionTutorDto?>> GetSectionTutorAsync(Guid sectionId, CancellationToken cancellationToken = default);

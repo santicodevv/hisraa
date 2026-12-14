@@ -386,3 +386,7 @@ Agregar estudiantes a un curso usa `POST /api/tenant/placements` con el `section
 ### Retirar materia a un docente
 
 `DELETE /api/tenant/academic/teacher-assignments/{id}` (permiso `institution.academic.manage`) → `204`. `409 TeacherAssignment.HasRecords` si la asignación ya tiene asistencia o calificaciones (se conserva el historial); `404 TeacherAssignment.NotFound` si no existe o es de otro colegio. Auditado como `academic.teacher_assignment_deleted`.
+
+### Cambiar docente de una asignación
+
+`PUT /api/tenant/academic/teacher-assignments/{id}/teacher` con `{ teacherMembershipId }` (permiso `institution.academic.manage`) → `204`. La asistencia y las notas ya registradas se conservan. Errores: `TeacherAssignment.SameTeacher`, `TeacherAssignment.NotTeacher`, `TeacherAssignment.InactiveOrMissingMember` (400), `AcademicYear.Closed` (409), `TeacherAssignment.NotFound` (404, también para otro colegio). Auditado como `academic.teacher_assignment_teacher_changed`.

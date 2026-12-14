@@ -136,21 +136,38 @@ export function AcademicAssignmentsDirectory({
                     {item.gradeLevelName} {item.sectionCode}
                   </p>
                   {canManage && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={s.isPending || s.deletion.isDeleting}
-                      aria-label={`Retirar ${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${group.teacherDisplayName}`}
-                      onClick={() =>
-                        s.deletion.request({
-                          kind: "assignment",
-                          id: item.id,
-                          label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${group.teacherDisplayName}`,
-                        })
-                      }
-                    >
-                      Retirar
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={s.isPending || s.teacherChange.isSaving}
+                        aria-label={`Cambiar docente de ${item.subjectName} en ${item.gradeLevelName} ${item.sectionCode}`}
+                        onClick={() =>
+                          s.teacherChange.request({
+                            id: item.id,
+                            label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} (hoy: ${group.teacherDisplayName})`,
+                            currentTeacherMembershipId: item.teacherMembershipId,
+                          })
+                        }
+                      >
+                        Cambiar docente
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={s.isPending || s.deletion.isDeleting}
+                        aria-label={`Retirar ${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${group.teacherDisplayName}`}
+                        onClick={() =>
+                          s.deletion.request({
+                            kind: "assignment",
+                            id: item.id,
+                            label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${group.teacherDisplayName}`,
+                          })
+                        }
+                      >
+                        Retirar
+                      </Button>
+                    </div>
                   )}
                 </div>
               ))}
@@ -179,21 +196,38 @@ export function AcademicAssignmentsDirectory({
                     <TableCell>{item.teacherDisplayName}</TableCell>
                     {canManage && (
                       <TableCell className="text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={s.isPending || s.deletion.isDeleting}
-                          aria-label={`Retirar ${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`}
-                          onClick={() =>
-                            s.deletion.request({
-                              kind: "assignment",
-                              id: item.id,
-                              label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`,
-                            })
-                          }
-                        >
-                          Retirar
-                        </Button>
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={s.isPending || s.teacherChange.isSaving}
+                            aria-label={`Cambiar docente de ${item.subjectName} en ${item.gradeLevelName} ${item.sectionCode}`}
+                            onClick={() =>
+                              s.teacherChange.request({
+                                id: item.id,
+                                label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} (hoy: ${item.teacherDisplayName})`,
+                                currentTeacherMembershipId: item.teacherMembershipId,
+                              })
+                            }
+                          >
+                            Cambiar docente
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={s.isPending || s.deletion.isDeleting}
+                            aria-label={`Retirar ${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`}
+                            onClick={() =>
+                              s.deletion.request({
+                                kind: "assignment",
+                                id: item.id,
+                                label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`,
+                              })
+                            }
+                          >
+                            Retirar
+                          </Button>
+                        </div>
                       </TableCell>
                     )}
                   </TableRow>
@@ -211,21 +245,38 @@ export function AcademicAssignmentsDirectory({
                 <p className="text-school-small text-school-secondary">{item.teacherDisplayName}</p>
                 {canManage && (
                   <div className="pt-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={s.isPending || s.deletion.isDeleting}
-                      aria-label={`Retirar ${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`}
-                      onClick={() =>
-                        s.deletion.request({
-                          kind: "assignment",
-                          id: item.id,
-                          label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`,
-                        })
-                      }
-                    >
-                      Retirar
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={s.isPending || s.teacherChange.isSaving}
+                        aria-label={`Cambiar docente de ${item.subjectName} en ${item.gradeLevelName} ${item.sectionCode}`}
+                        onClick={() =>
+                          s.teacherChange.request({
+                            id: item.id,
+                            label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} (hoy: ${item.teacherDisplayName})`,
+                            currentTeacherMembershipId: item.teacherMembershipId,
+                          })
+                        }
+                      >
+                        Cambiar docente
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={s.isPending || s.deletion.isDeleting}
+                        aria-label={`Retirar ${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`}
+                        onClick={() =>
+                          s.deletion.request({
+                            kind: "assignment",
+                            id: item.id,
+                            label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`,
+                          })
+                        }
+                      >
+                        Retirar
+                      </Button>
+                    </div>
                   </div>
                 )}
               </li>
