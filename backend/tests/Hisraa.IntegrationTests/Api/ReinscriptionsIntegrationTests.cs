@@ -57,6 +57,7 @@ public sealed class ReinscriptionsIntegrationTests(PostgresIntegrationDatabaseFi
         Assert.False(strict.Rule.IsDefault);
         var repeats = Assert.Single(strict.Rows);
         Assert.Equal("Repeats", repeats.ComputedResult);
+        Assert.Null(Assert.Single(repeats.Subjects).RecoveryStatus);
         Assert.Equal(repeats.SourceGradeLevelId, repeats.SuggestedGradeLevelId);
     }
 

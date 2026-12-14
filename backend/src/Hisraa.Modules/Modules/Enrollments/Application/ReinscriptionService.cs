@@ -314,8 +314,14 @@ internal sealed class ReinscriptionService(
                     recovery?.CompletiveScore, recovery?.ExtraordinaryScore, status.ToString(), recoveryScore);
             }).ToList();
             var failed = subjects.Count(x => x.IsFailed);
+            if (failed >= rule.RepeatThreshold)
+            {
+                // Repite directo: sin recuperación posible.
+                subjects = subjects.Select(x => x with { CompletiveScore = null, ExtraordinaryScore = null, RecoveryStatus = null, RecoveryScore = null }).ToList();
+            }
+
             var incomplete = subjects.Count(x => x.FinalScore is null);
-            var recoveryStatuses = subjects.Where(x => x.IsFailed)
+            var recoveryStatuses = subjects.Where(x => x.RecoveryStatus is not null)
                 .Select(x => Enum.Parse<RecoveryStatus>(x.RecoveryStatus!)).ToList();
             // Sin materias asignadas no hay base para promover: se trata como notas incompletas.
             var computed = SubjectRecovery.EvaluateWithRecovery(failed, subjects.Count == 0 ? 1 : incomplete, rule.RepeatThreshold, recoveryStatuses);
