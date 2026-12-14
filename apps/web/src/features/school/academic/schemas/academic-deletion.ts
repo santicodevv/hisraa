@@ -1,6 +1,6 @@
 import type { ProblemDetails } from "@/lib/api/types";
 
-export type AcademicDeletionKind = "year" | "grade" | "section" | "subject";
+export type AcademicDeletionKind = "year" | "grade" | "section" | "subject" | "assignment";
 
 export interface AcademicDeletionTarget {
   kind: AcademicDeletionKind;
@@ -13,11 +13,23 @@ const nouns: Record<AcademicDeletionKind, string> = {
   grade: "grado",
   section: "sección",
   subject: "materia",
+  assignment: "asignación",
 };
 
 export function academicDeletionCopy(target: AcademicDeletionTarget) {
   const noun = nouns[target.kind];
+  if (target.kind === "assignment")
+    return {
+      title: `Retirar ${target.label}`,
+      description:
+        "El docente dejará de tener esta materia en ese curso. Solo se puede retirar si aún no tiene asistencia ni calificaciones registradas.",
+      success: `Materia retirada: ${target.label}`,
+      confirm: "Retirar",
+      pending: "Retirando…",
+    };
   return {
+    confirm: "Eliminar",
+    pending: "Eliminando…",
     title: `Eliminar ${noun} ${target.label}`,
     description:
       target.kind === "year"

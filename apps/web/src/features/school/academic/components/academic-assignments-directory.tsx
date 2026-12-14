@@ -135,6 +135,23 @@ export function AcademicAssignmentsDirectory({
                   <p className="text-school-secondary">
                     {item.gradeLevelName} {item.sectionCode}
                   </p>
+                  {canManage && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={s.isPending || s.deletion.isDeleting}
+                      aria-label={`Retirar ${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${group.teacherDisplayName}`}
+                      onClick={() =>
+                        s.deletion.request({
+                          kind: "assignment",
+                          id: item.id,
+                          label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${group.teacherDisplayName}`,
+                        })
+                      }
+                    >
+                      Retirar
+                    </Button>
+                  )}
                 </div>
               ))}
             </section>
@@ -149,6 +166,7 @@ export function AcademicAssignmentsDirectory({
                   <TableHead>Sección</TableHead>
                   <TableHead>Materia</TableHead>
                   <TableHead>Docente</TableHead>
+                  {canManage && <TableHead className="w-0" />}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -159,6 +177,25 @@ export function AcademicAssignmentsDirectory({
                     </TableCell>
                     <TableCell>{item.subjectName}</TableCell>
                     <TableCell>{item.teacherDisplayName}</TableCell>
+                    {canManage && (
+                      <TableCell className="text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={s.isPending || s.deletion.isDeleting}
+                          aria-label={`Retirar ${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`}
+                          onClick={() =>
+                            s.deletion.request({
+                              kind: "assignment",
+                              id: item.id,
+                              label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`,
+                            })
+                          }
+                        >
+                          Retirar
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -172,6 +209,25 @@ export function AcademicAssignmentsDirectory({
                   {item.gradeLevelName} {item.sectionCode}
                 </p>
                 <p className="text-school-small text-school-secondary">{item.teacherDisplayName}</p>
+                {canManage && (
+                  <div className="pt-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={s.isPending || s.deletion.isDeleting}
+                      aria-label={`Retirar ${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`}
+                      onClick={() =>
+                        s.deletion.request({
+                          kind: "assignment",
+                          id: item.id,
+                          label: `${item.subjectName} de ${item.gradeLevelName} ${item.sectionCode} a ${item.teacherDisplayName}`,
+                        })
+                      }
+                    >
+                      Retirar
+                    </Button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

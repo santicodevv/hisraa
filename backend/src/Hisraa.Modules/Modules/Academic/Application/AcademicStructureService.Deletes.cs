@@ -223,6 +223,54 @@ internal sealed partial class AcademicStructureService
         return Result.Success(subject.Id);
     }
 
+    public async Task<Result<Guid>> DeleteTeacherAssignmentAsync(
+        Guid actorUserId,
+        Guid teacherAssignmentId,
+        CancellationToken cancellationToken = default)
+    {
+        var scope = tenantContextAccessor.Current;
+        if (scope.TenantId is null)
+        {
+            return Result.Failure<Guid>(Error.Forbidden("Tenant.NotResolved", "No existe un contexto institucional activo."));
+        }
+
+        var tenantId = scope.TenantId.Value;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
+        var assignment = await dbContext.TeacherAssignments
+            .SingleOrDefaultAsync(a => a.TenantId == tenantId && a.Id == teacherAssignmentId, cancellationToken);
+        if (assignment is null)
+        {
+            return Result.Failure<Guid>(Error.NotFound("TeacherAssignment.NotFound", "La asignación no existe en esta institución."));
+        }
+
+        var blockers = new List<string>();
+        if (await dbContext.CourseAttendanceRecords.AnyAsync(a => a.TenantId == tenantId && a.TeacherAssignmentId == assignment.Id, cancellationToken))
+        {
+            blockers.Add("asistencia registrada");
+        }
+        if (await dbContext.GradeEntries.AnyAsync(g => g.TenantId == tenantId && g.TeacherAssignmentId == assignment.Id, cancellationToken) ||
+            await dbContext.GradePeriodPublications.AnyAsync(p => p.TenantId == tenantId && p.TeacherAssignmentId == assignment.Id, cancellationToken))
+        {
+            blockers.Add("calificaciones");
+        }
+
+        if (blockers.Count > 0)
+        {
+            return Result.Failure<Guid>(Error.Conflict(
+                "TeacherAssignment.HasRecords",
+                $"No se puede retirar esta materia porque ya tiene {JoinSpanish(blockers)}. " +
+                "El historial del docente se conserva para no perder la asistencia ni las notas."));
+        }
+
+        dbContext.TeacherAssignments.Remove(assignment);
+        AddDeleteAudit(actorUserId, tenantId, "academic.teacher_assignment_deleted", "TeacherAssignment", assignment.Id,
+            "Materia retirada de la carga docente.");
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Result.Success(assignment.Id);
+    }
+
     private void AddDeleteAudit(Guid actorUserId, Guid tenantId, string action, string resourceType, Guid resourceId, string summary)
     {
         var scope = tenantContextAccessor.Current;

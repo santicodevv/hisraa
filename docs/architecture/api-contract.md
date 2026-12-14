@@ -382,3 +382,7 @@ Agregar estudiantes a un curso usa `POST /api/tenant/placements` con el `section
 ### Eliminar materia
 
 `DELETE /api/tenant/academic/subjects/{id}` (permiso `institution.academic.manage`) → `204`. `409 Subject.HasDependencies` si tiene asignaciones en Carga docente o calificaciones; `404 Subject.NotFound` si no existe o es de otro colegio. Queda auditado como `academic.subject_deleted`.
+
+### Retirar materia a un docente
+
+`DELETE /api/tenant/academic/teacher-assignments/{id}` (permiso `institution.academic.manage`) → `204`. `409 TeacherAssignment.HasRecords` si la asignación ya tiene asistencia o calificaciones (se conserva el historial); `404 TeacherAssignment.NotFound` si no existe o es de otro colegio. Auditado como `academic.teacher_assignment_deleted`.
