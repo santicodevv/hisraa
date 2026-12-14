@@ -81,8 +81,8 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                 name: "ix_institution_staff_invitations_tenant_email",
                 table: "institution_staff_invitations",
                 columns: new[] { "tenant_id", "email" });
-            migrationBuilder.Sql(PostgresRlsPolicySql.BuildStaffInvitationUpSql());
-        }
+        migrationBuilder.Sql(PostgresRlsPolicySql.BuildStaffInvitationUpSql());
+}
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
