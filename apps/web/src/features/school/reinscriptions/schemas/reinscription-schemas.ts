@@ -420,7 +420,12 @@ export function canEnterCompletive(subject: ReinscriptionSubjectDto): boolean {
 
 /** La extraordinaria solo aplica si la completiva no aprobó la materia. */
 export function canEnterExtraordinary(subject: ReinscriptionSubjectDto): boolean {
-  return subject.recoveryStatus === "PendingExtraordinary" || subject.recoveryStatus === "Failed";
+  return (
+    subject.recoveryStatus === "PendingExtraordinary" ||
+    subject.recoveryStatus === "Failed" ||
+    // Recuperada en la extraordinaria: se puede corregir esa nota.
+    (subject.recoveryStatus === "Recovered" && subject.extraordinaryScore !== null)
+  );
 }
 
 export interface RecoveryDraft {

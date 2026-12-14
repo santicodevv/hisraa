@@ -219,6 +219,9 @@ describe("recuperación de materias", () => {
   it("habilita la extraordinaria solo si la completiva no aprobó", () => {
     expect(canEnterExtraordinary(subject({ recoveryStatus: "PendingCompletive" }))).toBe(false);
     expect(canEnterExtraordinary(subject({ recoveryStatus: "Recovered" }))).toBe(false);
+    expect(
+      canEnterExtraordinary(subject({ recoveryStatus: "Recovered", extraordinaryScore: 75 })),
+    ).toBe(true);
     expect(canEnterExtraordinary(subject({ recoveryStatus: "PendingExtraordinary" }))).toBe(true);
     expect(canEnterExtraordinary(subject({ recoveryStatus: "Failed" }))).toBe(true);
     expect(canEnterCompletive(subject({ recoveryStatus: null, isFailed: false }))).toBe(false);
