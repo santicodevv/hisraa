@@ -13,7 +13,6 @@ import {
   attendanceRoster,
   filterAttendanceRoster,
   isAttendanceDate,
-  type AttendanceView,
   reconcileSavedAttendance,
 } from "../schemas/attendance-view";
 import type { AttendanceDraft, AttendanceWorkspaceData } from "../schemas/attendance-types";
@@ -24,7 +23,6 @@ export function useAttendanceWorkspace(
   data: AttendanceWorkspaceData,
   onDirtyChange?: (dirty: boolean) => void,
 ) {
-  const [view, setView] = useState<AttendanceView>("roll-call");
   const selectedCourse = data.course;
   const teacherAssignmentId = selectedCourse.teacherAssignmentId;
   const [selectedDate, setSelectedDate] = useState(data.attendanceDate);
@@ -41,7 +39,6 @@ export function useAttendanceWorkspace(
   const [loading, setLoading] = useState(data.canRead && !overview);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [summaryVersion, setSummaryVersion] = useState(0);
   const loadOnMount = useRef(data.canRead && !overview);
   const pendingLoad = useRef<AbortController | null>(null);
   const requestVersion = useRef(0);
@@ -106,7 +103,6 @@ export function useAttendanceWorkspace(
       nextOverview.data.selectedTeacherAssignmentId === teacherAssignmentId &&
       nextOverview.data.selectedDate === date;
     setOverview(validOverview ? nextOverview.data : null);
-    setSummaryVersion((version) => version + 1);
     setDrafts({});
     setProblem(
       !nextOverview.ok
@@ -132,10 +128,6 @@ export function useAttendanceWorkspace(
     params.set("date", date);
     window.history.replaceState(null, "", `${window.location.pathname}?${params}`);
     void load(date);
-  }
-
-  function changeView(value: string) {
-    setView(value === "summary" ? "summary" : "roll-call");
   }
 
   function refresh() {
@@ -237,7 +229,6 @@ export function useAttendanceWorkspace(
     }
     const saved = reconcileSavedAttendance(overview, roster);
     setOverview(saved);
-    setSummaryVersion((version) => version + 1);
     setDrafts({});
     setFeedback({
       tone: "success",
@@ -252,7 +243,6 @@ export function useAttendanceWorkspace(
     today,
     selectedCourse,
     overview,
-    summaryVersion,
     problem,
     roster,
     rosterPagination,
@@ -270,8 +260,6 @@ export function useAttendanceWorkspace(
     loading,
     saving,
     feedback,
-    view,
-    changeView,
     changeDate,
     refresh,
     setStudentStatus,

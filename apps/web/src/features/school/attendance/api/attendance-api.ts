@@ -2,19 +2,8 @@ import { bffFetch } from "@/lib/api/bff-client";
 import type { AttendanceBatchRecordResultDto } from "@/lib/api/types";
 import type {
   RecordTeacherAttendanceRequest,
-  CourseAttendanceSummaryDto,
   TeacherAttendanceOverviewDto,
 } from "../schemas/attendance-types";
-
-export function fetchAttendanceSummary(
-  teacherAssignmentId: string,
-  startDate: string,
-  endDate: string,
-  signal?: AbortSignal,
-) {
-  const query = new URLSearchParams({ teacherAssignmentId, startDate, endDate });
-  return bffFetch<CourseAttendanceSummaryDto>(`tenant/attendance/summary?${query}`, { signal });
-}
 
 export function fetchTeacherAttendance(
   teacherAssignmentId: string,

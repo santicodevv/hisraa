@@ -17,12 +17,6 @@ export const ATTENDANCE_OPTIONS: readonly {
   { value: "Excused", label: "Excusa" },
 ];
 
-export const ATTENDANCE_VIEWS = [
-  { value: "roll-call", label: "Pasar lista" },
-  { value: "summary", label: "Resumen" },
-] as const;
-export type AttendanceView = (typeof ATTENDANCE_VIEWS)[number]["value"];
-
 export function getDominicanToday(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en", {
     timeZone: "America/Santo_Domingo",

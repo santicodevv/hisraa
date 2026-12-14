@@ -202,8 +202,7 @@ describe("pestaña Asistencia del curso", () => {
     expect(html).not.toContain('name="attendance-subject"');
     expect(html).not.toContain("Lengua");
     expect(html).toContain('aria-label="Fecha de asistencia"');
-    expect(html).toContain("Pasar lista");
-    expect(html).toContain("Resumen");
+    expect(html).not.toContain("Resumen");
   });
   it("con varias materias propias ofrece selector y respeta ?subject=", () => {
     nav.search = "tab=attendance&subject=t2";

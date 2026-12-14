@@ -4,15 +4,12 @@ import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { useAttendanceWorkspace } from "../hooks/use-attendance-workspace";
 import type { AttendanceWorkspaceData } from "../schemas/attendance-types";
-import { ATTENDANCE_VIEWS } from "../schemas/attendance-view";
 import { AttendanceRoster } from "./attendance-roster";
-import { AttendanceSummary } from "./attendance-summary";
 import styles from "./attendance.module.css";
 
 export interface AttendancePanelProps {
@@ -28,13 +25,6 @@ export function AttendancePanel({ data, leading, onDirtyChange }: AttendancePane
     <div className={styles.workspace} aria-busy={s.loading || s.saving}>
       <div className={styles.toolbar}>
         {leading}
-        <SegmentedControl
-          name="attendance-view"
-          label="Vista de asistencia"
-          value={s.view}
-          onValueChange={s.changeView}
-          options={ATTENDANCE_VIEWS}
-        />
         {data.canRead && (
           <div className={styles.date}>
             <DatePicker
@@ -83,22 +73,11 @@ export function AttendancePanel({ data, leading, onDirtyChange }: AttendancePane
           />
         </section>
       ) : (
-        <div key={s.view} className="animate-fade-in-up">
-          {s.view === "roll-call" ? (
-            <div className="space-y-4">
-              <p className="text-school-small text-school-secondary">
-                Cada materia tiene su propia lista. Un estudiante sin marcar permanece pendiente.
-              </p>
-              <AttendanceRoster state={s} />
-            </div>
-          ) : (
-            <AttendanceSummary
-              key={`${s.selectedCourse.teacherAssignmentId}:${s.selectedDate}:${s.summaryVersion}`}
-              teacherAssignmentId={s.selectedCourse.teacherAssignmentId}
-              initialDate={s.selectedDate}
-              today={s.today}
-            />
-          )}
+        <div className="animate-fade-in-up space-y-4">
+          <p className="text-school-small text-school-secondary">
+            Cada materia tiene su propia lista. Un estudiante sin marcar permanece pendiente.
+          </p>
+          <AttendanceRoster state={s} />
         </div>
       )}
     </div>

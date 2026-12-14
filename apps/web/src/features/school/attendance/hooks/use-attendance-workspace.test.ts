@@ -124,7 +124,6 @@ describe("registro independiente por asignación docente", () => {
     render(data).setStudentStatus("enrollment-01", "Present");
     await render(data).save();
     let state = render(data);
-    expect(state.summaryVersion).toBe(1);
     expect(state.roster[0]).toMatchObject({
       isSaved: true,
       status: "Present",
@@ -145,7 +144,6 @@ describe("registro independiente por asignación docente", () => {
     await render(data).save();
     state = render(data);
     expect(state.roster[11]).toMatchObject({ isSaved: true, status: "Late" });
-    expect(state.summaryVersion).toBe(2);
     expect(state.pendingCount).toBe(21);
     expect(mocks.save.mock.calls[1][0].entries).toEqual([
       { enrollmentId: "enrollment-12", status: "Late", justificationNote: null },

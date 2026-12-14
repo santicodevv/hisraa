@@ -32,7 +32,7 @@ describe("estados de Asistencia del portal", () => {
   it("el pase de lista muestra diez filas, búsqueda accesible y acciones de alcance global", () => {
     const html = render(attendanceDataWithStudents());
     expect(html.match(/<li /g)).toHaveLength(10);
-    expect(html.match(/type="radio"/g)).toHaveLength(42);
+    expect(html.match(/type="radio"/g)).toHaveLength(40);
     expect(html).toContain('aria-label="Buscar estudiantes"');
     expect(html).toContain('aria-controls="attendance-roster-results"');
     expect(html).toContain("Mostrando 1–10 de 23 estudiantes");
@@ -69,8 +69,7 @@ describe("estados de Asistencia del portal", () => {
     const html = render(attendanceData());
     expect(html).toContain("Estudiante de prueba A");
     expect(html).toContain("Asistencia de Estudiante de prueba A");
-    expect(html.match(/type="radio"/g)).toHaveLength(6);
-    expect(html.match(/checked=""/g)).toHaveLength(1);
+    expect(html.match(/type="radio"/g)).toHaveLength(4);
     expect(html).toContain("Guardado");
     expect(html).toContain("Nota guardada");
     expect(html).not.toContain('name="attendance-enrollment-b"');
@@ -111,11 +110,10 @@ describe("estados de Asistencia del portal", () => {
     expect(html).toContain("Sin permiso para consultar asistencia");
     expect(html).not.toContain("Estudiante de prueba");
   });
-  it("ofrece alternar entre pasar lista y resumen sin encabezado propio", () => {
+  it("solo pasa lista: sin vista de resumen ni encabezado propio", () => {
     const html = render(attendanceData());
-    expect(html).toContain("Vista de asistencia");
-    expect(html).toContain("Pasar lista");
-    expect(html).toContain("Resumen");
+    expect(html).not.toContain("Vista de asistencia");
+    expect(html).not.toContain("Resumen");
     expect(html).not.toContain("<h1");
   });
 });

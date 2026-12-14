@@ -27,33 +27,6 @@ export interface AttendanceDraft {
   justificationNote: string;
 }
 
-export interface AttendanceRangeMetrics {
-  recordedCount: number;
-  presentCount: number;
-  absentCount: number;
-  lateCount: number;
-  excusedCount: number;
-  attendancePercentage: number;
-}
-
-export interface CourseAttendanceSummaryDto {
-  teacherAssignmentId: string;
-  academicYearId: string;
-  academicYearName: string;
-  sectionId: string;
-  sectionLabel: string;
-  subjectName: string;
-  startDate: string;
-  endDate: string;
-  metrics: AttendanceRangeMetrics & { studentCount: number; recordedDatesCount: number };
-  students: (AttendanceRangeMetrics & {
-    enrollmentId: string;
-    studentId: string;
-    studentCode: string;
-    studentFullName: string;
-  })[];
-}
-
 export interface AttendanceRosterRow extends SectionAttendanceRosterItemDto {
   isSaved: boolean;
   effectiveStatus: AttendanceStatus | null;
