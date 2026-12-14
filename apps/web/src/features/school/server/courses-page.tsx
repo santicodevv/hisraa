@@ -1,0 +1,113 @@
+import "server-only";
+import { SchoolPageAccess } from "@/components/school/school-page-access";
+import { serverApiFetch } from "@/lib/api/server-api";
+import type { ProblemDetails } from "@/lib/api/types";
+import { CourseDetailWorkspace } from "../courses/components/course-detail-workspace";
+import { CourseListWorkspace } from "../courses/components/course-list-workspace";
+import { courseDetailPath, courseListPath } from "../courses/api/courses-api";
+import {
+  COURSES_HREF,
+  COURSES_PERMISSION,
+  courseHref,
+  localizeCourseProblem,
+  resolveGradingSelection,
+  type CourseGradingInitial,
+  type CourseDetailDto,
+  type CourseListDto,
+} from "../courses/schemas/course-schemas";
+import { getDominicanToday } from "../attendance/schemas/attendance-view";
+import type { TeacherGradingWorkspaceDto } from "../grading/schemas/grading-types";
+import { getAttendanceAccess } from "./attendance-access";
+import { getGradingAccess } from "./grading-access";
+import { getSchoolContext, schoolViewKey } from "./school-context";
+
+export interface SchoolCoursesPageProps {
+  sectionId?: string | null;
+  /** Pestaña, materia y período pedidos en la URL del detalle del curso. */
+  tab?: string;
+  subject?: string;
+  period?: string;
+}
+
+export async function SchoolCoursesPage({
+  sectionId = null,
+  tab,
+  subject,
+  period,
+}: SchoolCoursesPageProps = {}) {
+  const context = await getSchoolContext();
+  const { session, contextResult } = context;
+  const canRead =
+    contextResult?.ok === true && contextResult.data.permissions.includes(COURSES_PERMISSION);
+  const fetchable = canRead && !!session;
+  const attendance = {
+    ...(fetchable && sectionId && contextResult?.ok
+      ? await getAttendanceAccess(contextResult.data.permissions)
+      : { canRead: false, canRecord: false }),
+    today: getDominicanToday(),
+  };
+  const gradingCanRead =
+    fetchable && sectionId && contextResult?.ok
+      ? await getGradingAccess(contextResult.data.permissions)
+      : false;
+  const detailResult =
+    fetchable && sectionId
+      ? await serverApiFetch<CourseDetailDto>(courseDetailPath(sectionId))
+      : null;
+  const selection =
+    gradingCanRead && tab === "grading" && detailResult?.ok
+      ? resolveGradingSelection(detailResult.data.subjects, subject, period)
+      : null;
+  const workspaceResult = selection
+    ? await serverApiFetch<TeacherGradingWorkspaceDto>(
+        `/api/tenant/grading?${new URLSearchParams({ teacherAssignmentId: selection.teacherAssignmentId, periodCode: selection.period })}`,
+      )
+    : null;
+  const grading = {
+    canRead: gradingCanRead,
+    initial:
+      selection && workspaceResult
+        ? ({
+            ...selection,
+            workspace: workspaceResult.ok ? workspaceResult.data : null,
+            problem: workspaceResult.ok
+              ? null
+              : { ...workspaceResult.problem, status: workspaceResult.status },
+          } satisfies CourseGradingInitial)
+        : null,
+  };
+  const listResult =
+    fetchable && !sectionId ? await serverApiFetch<CourseListDto>(courseListPath()) : null;
+  const result = detailResult ?? listResult;
+  const problem: ProblemDetails | null =
+    result && !result.ok
+      ? localizeCourseProblem({ ...result.problem, status: result.status })
+      : null;
+  return (
+    <SchoolPageAccess
+      {...context}
+      returnTo={sectionId ? courseHref(sectionId) : COURSES_HREF}
+      activeTab="academic"
+    >
+      {session && contextResult?.ok ? (
+        sectionId ? (
+          <CourseDetailWorkspace
+            key={schoolViewKey(["courses", sectionId], result, grading)}
+            detail={detailResult?.ok ? detailResult.data : null}
+            problem={problem}
+            csrfToken={session.csrfToken}
+            attendance={attendance}
+            grading={grading}
+          />
+        ) : (
+          <CourseListWorkspace
+            key={schoolViewKey(["courses"], result)}
+            list={listResult?.ok ? listResult.data : null}
+            problem={problem}
+            canRead={canRead}
+          />
+        )
+      ) : null}
+    </SchoolPageAccess>
+  );
+}

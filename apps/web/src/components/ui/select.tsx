@@ -164,12 +164,14 @@ export function Select<Value extends string>({
                 id={`${listId}-${index}`}
                 role="option"
                 aria-selected={option.value === value}
+                aria-disabled={option.disabled || undefined}
                 onPointerMove={() => setActiveIndex(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => select(index)}
                 className={cn(
                   "text-school-button rounded-school-control flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 py-2 font-medium",
-                  index === activeIndex && "bg-school-subtle",
+                  index === activeIndex && !option.disabled && "bg-school-subtle",
+                  option.disabled && "text-school-muted cursor-not-allowed",
                 )}
               >
                 <span className="min-w-0 break-words">{option.label}</span>

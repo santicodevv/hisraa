@@ -1,6 +1,8 @@
 export interface SelectOption<Value extends string = string> {
   value: Value;
   label: string;
+  /** Se muestra pero no puede elegirse (p. ej. una sección sin cupos). */
+  disabled?: boolean;
 }
 
 const normalizeSearch = (value: string) =>

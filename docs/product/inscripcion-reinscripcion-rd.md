@@ -1,6 +1,6 @@
 # Inscripción, reinscripción, promoción y ubicación en cursos (RD)
 
-Fecha: 2026-12-13. Estado: **fase 1 entregada (PR #88); fases 2 y 3 (reinscripción y promoción) en implementación.**
+Fecha: 2026-12-13. Estado: **fases 1 a 3 entregadas; fase 4 (ubicación en cursos) en implementación.**
 Ticket: KNO-60. Este documento es la guía de referencia para no perder el hilo entre entregas.
 
 ## 1. Problema
@@ -84,7 +84,7 @@ flujo y los nombres visibles («Ubicación en curso» en vez de «Matrícula»).
 - Regla configurable: máximo de asignaturas reprobadas para promover con pendientes; convocatorias de recuperación.
 - La dirección revisa y confirma; el resultado alimenta la reinscripción y la ubicación.
 
-### Fase 4 — Ubicación en cursos (reemplaza «Matricular»)
+### Fase 4 — Ubicación en cursos (reemplaza «Matricular») — implementada
 
 - Asignar estudiantes aceptados/reinscritos a una sección del grado que les corresponde, con cupos visibles y
   asignación en lote.
@@ -104,4 +104,11 @@ flujo y los nombres visibles («Ubicación en curso» en vez de «Matrícula»).
 |---|---|---|
 | 2026-12-13 | Documento de diseño + fase 1 (inscripción de nuevos) | #88 |
 | 2026-12-13 | Decisiones de documentos de reinscripción y regla de repetir | #89 |
-| 2026-12-13 | Fases 2 y 3: reinscripción y promoción (regla editable, resultado calculado) | pendiente |
+| 2026-12-13 | Fases 2 y 3: reinscripción y promoción (regla editable, resultado calculado) | #90 |
+| 2026-12-13 | Fase 4: ubicación en cursos (reemplaza «Matricular») | pendiente |
+
+## Cursos (reemplaza «Ubicación en cursos») — 2026-12-13
+
+- Académico → **Cursos**: una card por curso («1.º de Primaria A»). Al entrar: tabs **Estudiantes** (agregar los reinscritos o aceptados del grado, trasladar, retirar) y **Materias**.
+- Los docentes solo ven sus cursos (donde dan clase o son tutores), en solo lectura y sin datos de expediente.
+- Próximo: tabs **Asistencia** y **Calificaciones** dentro del curso; se quitarán del menú (decisión del dueño: todo desde el curso).

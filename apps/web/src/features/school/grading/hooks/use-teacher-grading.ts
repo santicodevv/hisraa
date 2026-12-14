@@ -8,36 +8,41 @@ import { useSchoolFeedback } from "../../hooks/use-school-feedback";
 import { paginateRecords } from "../../students/schemas/student-directory";
 import type { ProblemDetails } from "@/lib/api/types";
 import {
-  getGradingCourses,
   getTeacherGrades,
   publishGradingPeriod,
   reopenGradingPeriod,
   saveTeacherGrades,
 } from "../api/grading-api";
 import {
-  gradingHref,
   gradingPeriod,
   matchesGradingQuery,
   periodCorrectionSchema,
   projectGradeDrafts,
   type PeriodCorrectionValues,
 } from "../schemas/grading-view";
-import type { GradingCourseDto, TeacherGradingWorkspaceDto } from "../schemas/grading-types";
+import type { TeacherGradingWorkspaceDto } from "../schemas/grading-types";
 
 export interface TeacherGradingData {
-  assignmentId: string | null;
+  assignmentId: string;
   period: string;
   page?: number;
-  courses: GradingCourseDto[] | null;
+  /** Null cuando el cuaderno aún debe cargarse desde el navegador. */
   workspace: TeacherGradingWorkspaceDto | null;
   initialProblem: ProblemDetails | null;
   canRead: boolean;
   csrfToken: string;
 }
+export interface TeacherGradingOptions {
+  /** Dirección que se escribe en la URL al cambiar de período. */
+  periodHref?: (period: string) => string;
+  onDirtyChange?: (dirty: boolean) => void;
+}
 type Feedback = { tone: "success" | "error"; title: string; detail?: string; status?: number };
-export function useTeacherGrading(data: TeacherGradingData) {
+export function useTeacherGrading(
+  data: TeacherGradingData,
+  { periodHref, onDirtyChange }: TeacherGradingOptions = {},
+) {
   const router = useRouter();
-  const [courses, setCourses] = useState(data.courses);
   const [workspace, setWorkspace] = useState(data.workspace);
   const [period, setPeriod] = useState(gradingPeriod(data.period));
   const [query, updateQuery] = useState("");
@@ -45,22 +50,17 @@ export function useTeacherGrading(data: TeacherGradingData) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState(data.initialProblem);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(data.canRead && !data.workspace && !data.initialProblem);
   const [action, setAction] = useState<"publish" | "reopen" | null>(null);
   const [studentId, setStudentId] = useState<string | null>(null);
   const inFlight = useRef(false);
   const loadVersion = useRef(0);
   const mounted = useRef(true);
+  const loadOnMount = useRef(busy);
   const correctionForm = useForm<PeriodCorrectionValues>({
     resolver: zodResolver(periodCorrectionSchema),
     defaultValues: { reason: "" },
   });
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   useSchoolFeedback(feedback);
   const validContext =
     workspace?.selectedTeacherAssignmentId === data.assignmentId &&
@@ -68,21 +68,17 @@ export function useTeacherGrading(data: TeacherGradingData) {
   const contextReady = data.canRead && validContext;
   const rows = projectGradeDrafts(contextReady ? (workspace?.gradebookRows ?? []) : [], drafts);
   const dirtyRows = rows.filter((row) => row.isDirty);
-  const confirmLeave = useUnsavedChanges(
-    dirtyRows.length > 0 || (action === "reopen" && correctionForm.formState.isDirty),
-  );
+  const dirty = dirtyRows.length > 0 || (action === "reopen" && correctionForm.formState.isDirty);
+  const confirmLeave = useUnsavedChanges(dirty);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
   const canEdit = data.canRead && Boolean(validContext && workspace?.canRecord) && !busy;
   const filteredRows = rows.filter((row) =>
     matchesGradingQuery(`${row.studentFullName} ${row.studentCode}`, query),
   );
-  const filteredCourses = (courses ?? []).filter((course) =>
-    matchesGradingQuery(
-      `${course.subjectName} ${course.sectionLabel} ${course.academicYearName}`,
-      query,
-    ),
-  );
   const rowList = paginateRecords(filteredRows, page);
-  const courseList = paginateRecords(filteredCourses, page);
   const student =
     rowList.rows.find((row) => row.enrollmentId === studentId && !row.ownershipBlocked) ??
     rowList.rows.find((row) => !row.ownershipBlocked) ??
@@ -94,9 +90,6 @@ export function useTeacherGrading(data: TeacherGradingData) {
   function setPage(value: number) {
     setStudentId(null);
     updatePage(value);
-    const params = new URLSearchParams(window.location.search);
-    params.set("page", String(value));
-    window.history.replaceState(null, "", window.location.pathname + "?" + params);
   }
   function setQuery(value: string) {
     updateQuery(value);
@@ -122,20 +115,28 @@ export function useTeacherGrading(data: TeacherGradingData) {
   async function load(nextPeriod = period) {
     const version = ++loadVersion.current;
     setProblem(null);
-    const result = data.assignmentId
-      ? await getTeacherGrades(data.assignmentId, nextPeriod)
-      : await getGradingCourses();
+    const result = await getTeacherGrades(data.assignmentId, nextPeriod);
     if (!mounted.current || version !== loadVersion.current) return false;
     if (!result.ok) {
       setProblem({ ...result.problem, status: result.status });
-      if (data.assignmentId) setWorkspace(null);
-      else setCourses(null);
+      setWorkspace(null);
       return false;
     }
-    if (data.assignmentId) setWorkspace(result.data as TeacherGradingWorkspaceDto);
-    else setCourses(result.data as GradingCourseDto[]);
+    setWorkspace(result.data);
     return true;
   }
+  useEffect(() => {
+    mounted.current = true;
+    if (loadOnMount.current)
+      void load().finally(() => {
+        if (mounted.current) setBusy(false);
+      });
+    return () => {
+      mounted.current = false;
+    };
+    // Carga inicial única: la materia cambia remontando el panel con otra key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   async function refresh() {
     if (!data.canRead) {
       router.refresh();
@@ -153,14 +154,7 @@ export function useTeacherGrading(data: TeacherGradingData) {
   }
   async function changePeriod(value: string) {
     const next = gradingPeriod(value);
-    if (
-      !data.canRead ||
-      !data.assignmentId ||
-      next === period ||
-      inFlight.current ||
-      !confirmLeave()
-    )
-      return;
+    if (!data.canRead || next === period || inFlight.current || !confirmLeave()) return;
     inFlight.current = true;
     setBusy(true);
     setPeriod(next);
@@ -168,7 +162,7 @@ export function useTeacherGrading(data: TeacherGradingData) {
     updateQuery("");
     updatePage(1);
     setStudentId(null);
-    window.history.replaceState(null, "", gradingHref(data.assignmentId, next));
+    if (periodHref) window.history.replaceState(null, "", periodHref(next));
     try {
       await load(next);
     } finally {
@@ -180,7 +174,6 @@ export function useTeacherGrading(data: TeacherGradingData) {
     if (
       !canEdit ||
       !workspace?.activePolicy ||
-      !data.assignmentId ||
       !workspace.selectedSectionId ||
       !workspace.selectedSubjectId ||
       !dirtyRows.length ||
@@ -244,7 +237,6 @@ export function useTeacherGrading(data: TeacherGradingData) {
       !validContext ||
       !workspace?.canPublish ||
       !workspace.activePolicy ||
-      !data.assignmentId ||
       dirtyRows.length ||
       inFlight.current
     )
@@ -278,14 +270,7 @@ export function useTeacherGrading(data: TeacherGradingData) {
   }
   const submitCorrection = (event?: BaseSyntheticEvent) =>
     correctionForm.handleSubmit(async ({ reason }) => {
-      if (
-        !data.canRead ||
-        !validContext ||
-        !workspace?.canReopen ||
-        !data.assignmentId ||
-        inFlight.current
-      )
-        return;
+      if (!data.canRead || !validContext || !workspace?.canReopen || inFlight.current) return;
       inFlight.current = true;
       setBusy(true);
       setFeedback(null);
@@ -312,13 +297,11 @@ export function useTeacherGrading(data: TeacherGradingData) {
     })(event);
   return {
     data,
-    courses,
     workspace,
     period,
     query,
     setQuery,
     rowList,
-    courseList,
     setPage,
     rows,
     dirtyCount: dirtyRows.length,
@@ -357,9 +340,6 @@ export function useTeacherGrading(data: TeacherGradingData) {
     selectStudent: (id: string) => {
       if (rowList.rows.some((row) => row.enrollmentId === id && !row.ownershipBlocked))
         setStudentId(id);
-    },
-    back: () => {
-      if (!busy && confirmLeave()) router.push("/grading");
     },
   };
 }

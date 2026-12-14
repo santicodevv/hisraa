@@ -1,8 +1,4 @@
-import type {
-  TeacherGradeRowDto,
-  TeacherGradingWorkspaceDto,
-  GradingCourseDto,
-} from "../schemas/grading-types";
+import type { TeacherGradeRowDto, TeacherGradingWorkspaceDto } from "../schemas/grading-types";
 import type { TeacherGradingData } from "../hooks/use-teacher-grading";
 export const gradingAssignmentId = "0195b3c4-1111-7000-8000-000000000001";
 export function gradeRow(index = 1): TeacherGradeRowDto {
@@ -68,25 +64,11 @@ export function gradingWorkspace(count = 23): TeacherGradingWorkspaceDto {
     periodPublications: [],
   };
 }
-export function gradingCourse(): GradingCourseDto {
-  return {
-    teacherAssignmentId: gradingAssignmentId,
-    academicYearId: "year",
-    academicYearName: "2026-2027",
-    sectionId: "section",
-    sectionLabel: "Primero A",
-    subjectId: "subject",
-    subjectName: "Matemáticas",
-    isAcademicYearClosed: false,
-    periodPublications: [],
-  };
-}
 export function gradingData(): TeacherGradingData {
   return {
     assignmentId: gradingAssignmentId,
     period: "P1",
     page: 1,
-    courses: [gradingCourse()],
     workspace: gradingWorkspace(),
     canRead: true,
     csrfToken: "csrf-qa",

@@ -3,16 +3,10 @@
   flex-direction: column;
   gap: 24px;
 }
-.heading {
+.toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
-}
-.headingActions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
   gap: 12px;
 }
 .date {
@@ -29,23 +23,6 @@
   border: 1px solid var(--color-school-border);
   border-radius: var(--radius-school-card);
   background: var(--color-school-surface);
-}
-.coursesSection {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-.sectionHeading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.courses {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 16px;
 }
 .courseSearch {
   position: relative;
@@ -90,63 +67,6 @@
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
-}
-.course {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  min-height: 246px;
-  padding: 24px;
-  border: 1px solid var(--color-school-border);
-  border-radius: var(--radius-school-card);
-  background: var(--color-school-surface);
-  transition:
-    border-color 150ms ease,
-    transform 150ms ease;
-}
-.course:focus-visible {
-  outline: 2px solid var(--color-school-ink);
-  outline-offset: 4px;
-}
-.courseTop,
-.courseBottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.courseIcon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--color-school-app);
-}
-.courseIcon svg {
-  width: 20px;
-  height: 20px;
-}
-.courseTitle {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.courseBottom {
-  margin-top: auto;
-  padding-top: 18px;
-  border-top: 1px solid var(--color-school-border);
-  font-size: var(--text-school-label);
-  line-height: var(--text-school-label--line-height);
-  color: var(--color-school-secondary);
-}
-.courseAction {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-school-ink);
-  font-weight: 600;
-  white-space: nowrap;
 }
 .rosterHeading {
   display: flex;
@@ -310,12 +230,6 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
 }
-@media (hover: hover) and (pointer: fine) {
-  .course:hover {
-    border-color: var(--color-school-ink);
-    transform: translateY(-2px);
-  }
-}
 @media (max-width: 1100px) {
   .rosterColumns {
     display: none;
@@ -331,20 +245,11 @@
   }
 }
 @media (max-width: 640px) {
-  .heading {
-    align-items: flex-start;
-  }
-  .headingActions {
-    width: 100%;
-  }
   .date {
     flex: 1;
   }
   .date [data-ui="date-picker"] {
     width: 100%;
-  }
-  .course {
-    padding: 20px;
   }
   .rosterHeading,
   .rosterToolbar,
@@ -382,13 +287,5 @@
   }
   .loading {
     grid-template-columns: 1fr;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .course {
-    transition: none;
-  }
-  .course:hover {
-    transform: none;
   }
 }

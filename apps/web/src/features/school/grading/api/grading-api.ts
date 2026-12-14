@@ -1,9 +1,7 @@
 import { bffFetch } from "@/lib/api/bff-client";
 import type { GradesBatchRecordResultDto, RecordSectionGradesBatchRequest } from "@/lib/api/types";
-import type { GradingCourseDto, TeacherGradingWorkspaceDto } from "../schemas/grading-types";
+import type { TeacherGradingWorkspaceDto } from "../schemas/grading-types";
 
-export const getGradingCourses = (signal?: AbortSignal) =>
-  bffFetch<GradingCourseDto[]>("tenant/grading/courses", { signal });
 export const getTeacherGrades = (
   teacherAssignmentId: string,
   periodCode: string,

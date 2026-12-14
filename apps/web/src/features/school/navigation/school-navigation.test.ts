@@ -37,7 +37,25 @@ describe("navegación escolar", () => {
     );
   });
 
-  it("el docente por defecto solo ve Inicio, Asistencia y Calificaciones", () => {
+  it("muestra Cursos con el permiso de la pestaña y retira Ubicación en cursos", () => {
+    const items = getSchoolNavigationItems(["institution.academic.courses.read"]);
+    expect(items.find((entry) => entry.href === "/academic/courses")?.label).toBe("Cursos");
+    expect(items.some((entry) => entry.href === "/enrollments")).toBe(false);
+    expect(getSchoolNavigationItems([]).some((entry) => entry.label === "Cursos")).toBe(false);
+  });
+
+  it("el detalle de un curso mantiene activa la pestaña Cursos y exige su permiso", () => {
+    const items = getSchoolNavigationItems(["institution.academic.courses.read"]);
+    expect(getActiveSchoolNavigationItem(items, "/academic/courses/abc")?.href).toBe(
+      "/academic/courses",
+    );
+    expect(getDeniedSchoolNavItem("/academic/courses/abc", [])?.label).toBe("Cursos");
+    expect(getDeniedSchoolNavItem("/academic/courses", ["institution.academic.courses.read"])).toBe(
+      null,
+    );
+  });
+
+  it("el docente por defecto no tiene una pantalla de Calificaciones en el menú", () => {
     const teacher = [
       "institution.context.read",
       "institution.academic.read",
@@ -48,7 +66,9 @@ describe("navegación escolar", () => {
       "institution.grading.publish",
     ];
     const paths = getSchoolNavigationItems(teacher).map((item) => item.href);
-    expect(paths).toEqual(expect.arrayContaining(["/", "/attendance", "/grading"]));
+    expect(paths).toEqual(expect.arrayContaining(["/"]));
+    expect(paths).not.toContain("/grading");
+    expect(paths).not.toContain("/attendance");
     expect(paths).not.toContain("/students");
     expect(paths).not.toContain("/academic/years");
     expect(paths.some((path) => path.startsWith("/academic"))).toBe(false);
@@ -69,7 +89,6 @@ describe("navegación escolar", () => {
     expect(getDeniedSchoolNavItem("/academic/sections/x", teacher)?.label).toBe(
       "Grados y secciones",
     );
-    expect(getDeniedSchoolNavItem("/attendance", teacher)).toBeNull();
     expect(getDeniedSchoolNavItem("/", teacher)).toBeNull();
     expect(getDeniedSchoolNavItem("/roles", ["institution.roles.manage"])?.label).toBe("Roles");
   });
@@ -120,7 +139,7 @@ describe("navegación escolar", () => {
   it.each([
     ["/school", "/"],
     ["/school/academic", "/academic/years"],
-    ["/school/evaluations", "/grading"],
+    ["/school/evaluations", "/academic/courses"],
     ["/academic/sections/section-id", "/academic/grades"],
   ])("normaliza la ruta heredada %s a %s", (path, expected) => {
     expect(normalizeSchoolPath(path)).toBe(expected);
@@ -143,7 +162,7 @@ describe("navegación escolar", () => {
       "institution.report-cards.read",
       "institution.report-cards.review",
     ]).map((item) => item.href);
-    expect(paths).toContain("/grading");
+    expect(paths).not.toContain("/grading");
     expect(paths).not.toContain("/settings/policies");
   });
 

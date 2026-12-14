@@ -14,14 +14,13 @@ import type {
 } from "@/features/school/students/schemas/students-schemas";
 import { EvaluationFilters } from "@/features/school/evaluations/components/evaluation-filters";
 import type { EvaluationsState } from "@/features/school/evaluations/hooks/use-evaluations-workspace";
-import { AttendanceWorkspace } from "@/features/school/attendance/components/attendance-workspace";
+import { AttendancePanel } from "@/features/school/attendance/components/attendance-panel";
 import { attendanceData } from "@/features/school/attendance/tests/attendance-test-data";
 import { SubscriptionForm } from "@/features/subscriptions/components/subscription-form";
 import type { SubscriptionValues } from "@/features/subscriptions/schemas/subscription-schemas";
 
 const mocks = vi.hoisted(() => ({
   pickers: [] as DatePickerProps[],
-  courses: vi.fn(),
   overview: vi.fn(),
 }));
 vi.mock("./date-picker", () => ({
@@ -36,7 +35,6 @@ vi.mock("./date-picker", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/features/school/attendance/api/attendance-api", () => ({
-  fetchAttendanceCourses: mocks.courses,
   fetchTeacherAttendance: mocks.overview,
   saveTeacherAttendance: vi.fn(),
 }));
@@ -153,7 +151,7 @@ describe("integración de calendarios propios", () => {
 
   it("Asistencia conserva fecha seleccionada y máximo recibido del servidor", () => {
     const data = attendanceData();
-    renderToStaticMarkup(createElement(AttendanceWorkspace, { data }));
+    renderToStaticMarkup(createElement(AttendancePanel, { data }));
     expect(picker("Fecha de asistencia")).toMatchObject({
       value: data.attendanceDate,
       max: data.today,

@@ -72,6 +72,7 @@ public static class PermissionCatalog
     public const string InstitutionAcademicGradesRead = "institution.academic.grades.read";
     public const string InstitutionAcademicSubjectsRead = "institution.academic.subjects.read";
     public const string InstitutionAcademicAssignmentsRead = "institution.academic.assignments.read";
+    public const string InstitutionAcademicCoursesRead = "institution.academic.courses.read";
     public const string InstitutionGuardiansRead = "institution.guardians.read";
 
     public static readonly IReadOnlyList<PermissionDefinition> All =
@@ -99,6 +100,7 @@ public static class PermissionCatalog
         new(InstitutionAcademicGradesRead, "Ver pestaña Grados y secciones", "Muestra la pestaña Grados y secciones, con sus tutores.", PermissionScope.Institution, "Academic"),
         new(InstitutionAcademicSubjectsRead, "Ver pestaña Materias", "Muestra la pestaña Materias.", PermissionScope.Institution, "Academic"),
         new(InstitutionAcademicAssignmentsRead, "Ver pestaña Carga docente", "Muestra la pestaña Carga docente con las asignaciones de cada docente.", PermissionScope.Institution, "Academic"),
+        new(InstitutionAcademicCoursesRead, "Ver pestaña Cursos", "Muestra la pestaña Cursos. Los docentes solo ven los cursos donde imparten clase o son tutores.", PermissionScope.Institution, "Academic"),
         new(InstitutionAcademicManage, "Gestionar organización académica", "Permite configurar años escolares, grados, secciones, asignaturas y cargas docentes.", PermissionScope.Institution, "Academic"),
         new(InstitutionEnrollmentsRead, "Consultar matrículas", "Permite consultar matrículas por año escolar y sección.", PermissionScope.Institution, "Enrollments"),
         new(InstitutionEnrollmentsManage, "Gestionar matrículas", "Permite matricular, trasladar o retirar estudiantes en un año escolar.", PermissionScope.Institution, "Enrollments"),
@@ -179,6 +181,7 @@ public static class SystemRoleCatalog
                     PermissionCatalog.InstitutionStudentsRead,
                     PermissionCatalog.InstitutionGuardiansRead,
                     PermissionCatalog.InstitutionAcademicRead,
+                    PermissionCatalog.InstitutionAcademicCoursesRead,
                     PermissionCatalog.InstitutionAcademicYearsRead,
                     PermissionCatalog.InstitutionAcademicGradesRead,
                     PermissionCatalog.InstitutionAcademicSubjectsRead,
@@ -203,6 +206,7 @@ public static class SystemRoleCatalog
                     PermissionCatalog.InstitutionStudentsRead,
                     PermissionCatalog.InstitutionGuardiansRead,
                     PermissionCatalog.InstitutionAcademicRead,
+                    PermissionCatalog.InstitutionAcademicCoursesRead,
                     PermissionCatalog.InstitutionAcademicYearsRead,
                     PermissionCatalog.InstitutionAcademicGradesRead,
                     PermissionCatalog.InstitutionAcademicSubjectsRead,
@@ -230,6 +234,7 @@ public static class SystemRoleCatalog
                     PermissionCatalog.InstitutionGuardiansRead,
                     PermissionCatalog.InstitutionStudentsManage,
                     PermissionCatalog.InstitutionAcademicRead,
+                    PermissionCatalog.InstitutionAcademicCoursesRead,
                     PermissionCatalog.InstitutionAcademicYearsRead,
                     PermissionCatalog.InstitutionAcademicGradesRead,
                     PermissionCatalog.InstitutionAcademicSubjectsRead,
@@ -248,6 +253,7 @@ public static class SystemRoleCatalog
                     // Solo datos académicos para los selectores de asistencia y calificaciones:
                     // el docente no ve las pestañas de Estudiantes ni de organización académica.
                     PermissionCatalog.InstitutionAcademicRead,
+                    PermissionCatalog.InstitutionAcademicCoursesRead,
                     PermissionCatalog.InstitutionAttendanceRead,
                     PermissionCatalog.InstitutionAttendanceRecord,
                     PermissionCatalog.InstitutionGradingRead,

@@ -101,7 +101,7 @@ export function useSelect<Value extends string>(
 
   function select(index: number) {
     const next = visibleOptions[index];
-    if (!next || disabled) return;
+    if (!next || next.disabled || disabled) return;
     onValueChange(next.value);
     close(true);
   }

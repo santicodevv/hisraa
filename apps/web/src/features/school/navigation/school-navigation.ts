@@ -6,9 +6,7 @@ export type SchoolNavigationTab =
   | "students"
   | "admissions"
   | "reinscriptions"
-  | "enrollments"
   | "guardians"
-  | "attendance"
   | "grading"
   | "report-cards"
   | "members"
@@ -89,6 +87,14 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   },
   {
     tab: "academic",
+    href: "/academic/courses",
+    label: "Cursos",
+    icon: "users",
+    group: "Académico",
+    permission: "institution.academic.courses.read",
+  },
+  {
+    tab: "academic",
     href: "/academic/subjects",
     label: "Materias",
     icon: "book",
@@ -102,30 +108,6 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     icon: "users",
     group: "Académico",
     permission: "institution.academic.assignments.read",
-  },
-  {
-    tab: "enrollments",
-    href: "/enrollments",
-    label: "Matrículas",
-    icon: "clipboardCheck",
-    group: "Académico",
-    permission: "institution.enrollments.read",
-  },
-  {
-    tab: "attendance",
-    href: "/attendance",
-    label: "Asistencia",
-    icon: "calendarDays",
-    group: "Actividad",
-    permission: "institution.attendance.read",
-  },
-  {
-    tab: "grading",
-    href: "/grading",
-    label: "Calificaciones",
-    icon: "book",
-    group: "Actividad",
-    permission: "institution.grading.read",
   },
   {
     tab: "report-cards",
@@ -196,7 +178,7 @@ export function getSchoolNavigationItems(
 export function normalizeSchoolPath(pathname: string): string {
   const path = pathname.replace(/^\/school(?=\/|$)/, "") || "/";
   if (path === "/academic") return "/academic/years";
-  if (path === "/evaluations") return "/grading";
+  if (path === "/evaluations") return "/academic/courses";
   if (path.startsWith("/academic/sections")) return "/academic/grades";
   return path;
 }
