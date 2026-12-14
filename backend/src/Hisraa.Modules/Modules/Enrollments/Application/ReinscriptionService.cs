@@ -192,6 +192,14 @@ internal sealed class ReinscriptionService(
             return Result.Failure<SubjectOutcomeDto>(Error.NotFound("Recovery.EnrollmentNotFound", "El estudiante no pertenece a ese año escolar."));
         }
 
+        var yearClosed = await dbContext.AcademicYears.AsNoTracking()
+            .Where(y => y.TenantId == tenantId && y.Id == command.SourceAcademicYearId).Select(y => y.IsClosed).FirstOrDefaultAsync(cancellationToken);
+        if (!yearClosed)
+        {
+            return Result.Failure<SubjectOutcomeDto>(Error.Conflict("Recovery.YearOpen",
+                "Cierra el año escolar antes de registrar recuperaciones: las notas finales aún pueden cambiar."));
+        }
+
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
         var overview = await BuildOverviewAsync(tenantId, command.SourceAcademicYearId, command.SourceAcademicYearId, cancellationToken);
@@ -200,6 +208,12 @@ internal sealed class ReinscriptionService(
         if (row is null || subject is null || !subject.IsFailed)
         {
             return Result.Failure<SubjectOutcomeDto>(Error.Validation("Recovery.SubjectNotFailed", "Solo se recuperan materias reprobadas en el año."));
+        }
+
+        if (subject.RecoveryStatus == nameof(RecoveryStatus.NotRequired))
+        {
+            return Result.Failure<SubjectOutcomeDto>(Error.Conflict("Recovery.NotRequired",
+                "El estudiante ya repite por otra materia reprobada en la extraordinaria; esta recuperación no aplica."));
         }
 
         if (row.FailedSubjectsCount >= overview.Rule.RepeatThreshold)
@@ -232,6 +246,21 @@ internal sealed class ReinscriptionService(
         AddAudit(tenantId, actorUserId, "reinscription.recovery_recorded", nameof(SubjectRecovery), recovery.Id,
             $"Recuperación de {subject.SubjectName} para {row.StudentCode}: {status}.");
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        var reinscription = await dbContext.StudentReinscriptions
+            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.SourceEnrollmentId == command.SourceEnrollmentId, cancellationToken);
+        if (reinscription is not null)
+        {
+            var refreshed = await BuildOverviewAsync(tenantId, command.SourceAcademicYearId, command.SourceAcademicYearId, cancellationToken);
+            var updatedRow = refreshed.Rows.Single(r => r.SourceEnrollmentId == command.SourceEnrollmentId);
+            var computed = Enum.Parse<PromotionResult>(updatedRow.ComputedResult);
+            if (reinscription.ApplyRecoveryOutcome(computed, updatedRow.SuggestedGradeLevelId, updatedRow.FailedSubjectsCount))
+            {
+                AddAudit(tenantId, actorUserId, "reinscription.result_updated_by_recovery", nameof(StudentReinscription), reinscription.Id,
+                    $"Resultado de {row.StudentCode} actualizado por recuperación: {reinscription.FinalResult}.");
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
         await transaction.CommitAsync(cancellationToken);
         return Result.Success(subject with
         {
@@ -321,7 +350,15 @@ internal sealed class ReinscriptionService(
             }
 
             var incomplete = subjects.Count(x => x.FinalScore is null);
-            var recoveryStatuses = subjects.Where(x => x.RecoveryStatus is not null)
+            if (subjects.Any(x => x.RecoveryStatus == nameof(RecoveryStatus.Failed)))
+            {
+                // Ya repite: las recuperaciones aún pendientes dejan de aplicar.
+                subjects = subjects.Select(x => x.RecoveryStatus is nameof(RecoveryStatus.PendingCompletive) or nameof(RecoveryStatus.PendingExtraordinary)
+                    ? x with { RecoveryStatus = nameof(RecoveryStatus.NotRequired), RecoveryScore = null }
+                    : x).ToList();
+            }
+
+            var recoveryStatuses = subjects.Where(x => x.RecoveryStatus is not null and not nameof(RecoveryStatus.NotRequired))
                 .Select(x => Enum.Parse<RecoveryStatus>(x.RecoveryStatus!)).ToList();
             // Sin materias asignadas no hay base para promover: se trata como notas incompletas.
             var computed = SubjectRecovery.EvaluateWithRecovery(failed, subjects.Count == 0 ? 1 : incomplete, rule.RepeatThreshold, recoveryStatuses);

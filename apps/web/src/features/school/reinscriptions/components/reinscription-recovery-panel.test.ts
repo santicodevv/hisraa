@@ -52,7 +52,7 @@ describe("panel de recuperación", () => {
     expect(markup).toContain("Extraordinaria pendiente");
     expect(markup).toContain("Se aprueba con 70.");
     expect(markup).toContain("57.5");
-    expect(markup).toContain("guarda su decisión de nuevo");
+    expect(markup).toContain("se actualizan");
     expect(markup).toContain("Guardar");
   });
 

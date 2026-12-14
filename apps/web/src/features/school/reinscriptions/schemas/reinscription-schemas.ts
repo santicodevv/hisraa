@@ -8,7 +8,8 @@ export type ReinscriptionDecisionFilter = "all" | ReinscriptionStatus | "Undecid
 export type ReinscriptionResultFilter = "all" | ReinscriptionResult;
 export type DecidedResult = Exclude<ReinscriptionResult, "Incomplete">;
 
-export type RecoveryStatus = "PendingCompletive" | "PendingExtraordinary" | "Recovered" | "Failed";
+export type RecoveryStatus =
+  "PendingCompletive" | "PendingExtraordinary" | "Recovered" | "Failed" | "NotRequired";
 
 export const REINSCRIPTION_PERIODS_TOTAL = 4;
 export const REINSCRIPTION_MAX_ITEMS = 1000;
@@ -106,6 +107,7 @@ export const RECOVERY_STATUS_META: Record<
   PendingExtraordinary: { label: "Extraordinaria pendiente", variant: "warning" },
   Recovered: { label: "Recuperada", variant: "success" },
   Failed: { label: "Reprobada (repite)", variant: "destructive" },
+  NotRequired: { label: "No aplica (ya repite)", variant: "secondary" },
 };
 
 export const REINSCRIPTION_RESULT_ORDER: ReinscriptionResult[] = [
@@ -180,6 +182,10 @@ const PROBLEM_MESSAGES: Record<string, string> = {
   "Recovery.StudentRepeats":
     "El estudiante repite el grado por la cantidad de materias reprobadas y no tiene recuperación.",
   "Recovery.EnrollmentNotFound": "No se encontró la inscripción del estudiante en ese año.",
+  "Recovery.YearOpen":
+    "Cierra el año escolar antes de registrar recuperaciones: las notas finales aún pueden cambiar.",
+  "Recovery.NotRequired":
+    "El estudiante ya repite por otra materia reprobada en la extraordinaria; esta recuperación no aplica.",
 };
 
 /** Traduce los códigos de error de reinscripción a un detalle en español. */
@@ -415,7 +421,7 @@ export function hasRecovery(row: ReinscriptionRowDto): boolean {
 }
 
 export function canEnterCompletive(subject: ReinscriptionSubjectDto): boolean {
-  return subject.recoveryStatus !== null;
+  return subject.recoveryStatus !== null && subject.recoveryStatus !== "NotRequired";
 }
 
 /** La extraordinaria solo aplica si la completiva no aprobó la materia. */

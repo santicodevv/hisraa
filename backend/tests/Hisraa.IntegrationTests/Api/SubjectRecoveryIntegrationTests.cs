@@ -2,6 +2,7 @@ using System.Net;
 using Hisraa.Api.Contracts;
 using Hisraa.IntegrationTests.Evaluation;
 using Hisraa.IntegrationTests.Infrastructure;
+using Hisraa.Modules.Modules.Academic.Contracts;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
 using Hisraa.Modules.Modules.Grading.Contracts;
 
@@ -88,18 +89,64 @@ public sealed class SubjectRecoveryIntegrationTests(PostgresIntegrationDatabaseF
             await EvaluationScenario.AssertProblemAsync(foreign, HttpStatusCode.NotFound, "Recovery.EnrollmentNotFound");
     }
 
+    [Fact]
+    public async Task Recovery_RequiresClosedSourceYear()
+    {
+        await using var scenario = new EvaluationScenario(fixture);
+        using var client = scenario.CreateClient();
+        var school = await scenario.CreateSchoolAsync(client);
+        await GradeAllPeriodsAsync(scenario, client, school, 60m);
+
+        using var response = await RecordAsync(client, school, 80m, null);
+        await EvaluationScenario.AssertProblemAsync(response, HttpStatusCode.Conflict, "Recovery.YearOpen");
+    }
+
+    [Fact]
+    public async Task FailedExtraordinary_UpdatesSavedDecision_AndClosesOtherRecoveries()
+    {
+        await using var scenario = new EvaluationScenario(fixture);
+        using var client = scenario.CreateClient();
+        var school = await scenario.CreateSchoolAsync(client);
+        var policy = await EvaluationScenario.CreatePolicyAsync(client, school);
+        var science = await EvaluationScenario.PostAsync<SubjectDto>(client, school.Director, "/api/tenant/academic/subjects",
+            new CreateSubjectRequest("CIE-S5", "Ciencias"));
+        await GradeAllPeriodsAsync(scenario, client, school, 60m, policy);
+        await GradeAllPeriodsAsync(scenario, client, school, 60m, policy, science.Id);
+        var (targetYear, nextGrade) = await ReinscriptionsIntegrationTests.CreateNextYearAsync(client, school);
+
+        using (var save = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, "/api/tenant/reinscriptions",
+                   new SaveReinscriptionsRequest(school.YearId, targetYear.Id,
+                       [new ReinscriptionItemRequest(school.EnrollmentId, "Reinscribed", TargetGradeLevelId: nextGrade.Id)])))
+            Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+
+        // Completiva 65 y extraordinaria 63,5 en Matemáticas: reprueba y repite.
+        using (var failed = await RecordAsync(client, school, 70m, 65m))
+            Assert.Equal(HttpStatusCode.OK, failed.StatusCode);
+
+        var row = Assert.Single((await ReinscriptionsIntegrationTests.OverviewAsync(client, school, targetYear.Id)).Rows);
+        Assert.Equal("Repeats", row.ComputedResult);
+        Assert.Equal("Repeats", row.FinalResult);
+        Assert.Equal(row.SourceGradeLevelId, row.TargetGradeLevelId);
+        Assert.Equal("NotRequired", row.Subjects.Single(x => x.SubjectId == science.Id).RecoveryStatus);
+
+        using var notRequired = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, RecoveryPath,
+            new RecordSubjectRecoveryRequest(school.YearId, school.EnrollmentId, science.Id, 90m, null));
+        await EvaluationScenario.AssertProblemAsync(notRequired, HttpStatusCode.Conflict, "Recovery.NotRequired");
+    }
+
     private static Task<HttpResponseMessage> RecordAsync(HttpClient client, EvaluationScenario.School school, decimal? completive, decimal? extraordinary) =>
         EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, RecoveryPath,
             new RecordSubjectRecoveryRequest(school.YearId, school.EnrollmentId, school.SubjectId, completive, extraordinary));
 
-    private static async Task GradeAllPeriodsAsync(EvaluationScenario scenario, HttpClient client, EvaluationScenario.School school, decimal score)
+    private static async Task GradeAllPeriodsAsync(EvaluationScenario scenario, HttpClient client, EvaluationScenario.School school, decimal score,
+        EvaluationPolicyVersionDto? policy = null, Guid? subjectId = null)
     {
-        var policy = await EvaluationScenario.CreatePolicyAsync(client, school);
-        var assignment = await scenario.AssignTeacherAsync(client, school);
+        policy ??= await EvaluationScenario.CreatePolicyAsync(client, school);
+        var assignment = await scenario.AssignTeacherAsync(client, school, subjectId: subjectId);
         foreach (var period in GradingWorkflowRules.Periods)
         {
             await EvaluationScenario.PostAsync<GradesBatchRecordResultDto>(client, school.Director, "/api/tenant/grading/entries/batch",
-                new RecordSectionGradesBatchRequest(school.SectionId, school.SubjectId, policy.Id, period,
+                new RecordSectionGradesBatchRequest(school.SectionId, subjectId ?? school.SubjectId, policy.Id, period,
                     [new StudentGradeItemRequest(school.EnrollmentId, score)], assignment.Id), HttpStatusCode.OK);
             await EvaluationScenario.PostAsync<PeriodPublicationDto>(client, school.Director,
                 $"/api/tenant/grading/courses/{assignment.Id}/periods/{period}/publish", new PublishGradePeriodRequest(policy.Id), HttpStatusCode.OK);

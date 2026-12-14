@@ -123,6 +123,33 @@ public sealed class StudentReinscription : TenantScopedEntity
         return applied;
     }
 
+    /// <summary>
+    /// Actualiza la decisión guardada cuando cambia el resultado por una recuperación. Si el resultado final no
+    /// fue corregido a mano, sigue al calculado y, al reinscribir, también el grado sugerido.
+    /// </summary>
+    public bool ApplyRecoveryOutcome(PromotionResult computed, Guid? suggestedGradeLevelId, int failedSubjectsCount)
+    {
+        if (computed == ComputedResult || computed == PromotionResult.Incomplete)
+        {
+            return false;
+        }
+
+        var followsComputed = FinalResult == ComputedResult;
+        ComputedResult = computed;
+        FailedSubjectsCount = Math.Max(0, failedSubjectsCount);
+        if (followsComputed)
+        {
+            FinalResult = computed;
+            if (Status == ReinscriptionStatus.Reinscribed && suggestedGradeLevelId is { } grade && grade != Guid.Empty)
+            {
+                TargetGradeLevelId = grade;
+            }
+        }
+
+        MarkUpdated();
+        return true;
+    }
+
     private Result Apply(Guid targetAcademicYearId, ReinscriptionDecision decision, Guid actorUserId)
     {
         if (decision.Status == ReinscriptionStatus.Reinscribed)
@@ -166,7 +193,8 @@ public enum RecoveryStatus
     PendingCompletive = 1,
     PendingExtraordinary = 2,
     Recovered = 3,
-    Failed = 4
+    Failed = 4,
+    NotRequired = 5
 }
 
 /// <summary>

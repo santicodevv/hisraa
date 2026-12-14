@@ -78,7 +78,13 @@ function RecoverySubjectCard({
         <StudentFormField
           id={extraId}
           label="Extraordinaria (0–100)"
-          hint={extraEnabled ? undefined : "Se habilita si la completiva no aprueba."}
+          hint={
+            extraEnabled
+              ? undefined
+              : subject.recoveryStatus === "NotRequired"
+                ? "No aplica: el estudiante ya repite."
+                : "Se habilita si la completiva no aprueba."
+          }
         >
           <Input
             id={extraId}
@@ -96,7 +102,7 @@ function RecoverySubjectCard({
           />
         </StudentFormField>
       </div>
-      {s.canManage && (
+      {s.canManage && subject.recoveryStatus !== "NotRequired" && (
         <div className={styles.recoveryActions}>
           <Button
             type="button"
@@ -150,10 +156,10 @@ export function ReinscriptionRecoveryPanel({ state: s }: { state: Reinscriptions
           />
         ))}
       </ul>
-      {row.status === "Reinscribed" && (
+      {row.status !== null && (
         <p className={styles.note}>
-          Este estudiante ya fue reinscrito: guarda su decisión de nuevo para actualizar el
-          resultado final.
+          Este estudiante ya tiene una decisión guardada: al registrar la recuperación se actualizan
+          su resultado y el grado destino, salvo que hayas corregido el resultado a mano.
         </p>
       )}
     </StudentSidePanel>
