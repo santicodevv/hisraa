@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { SchoolPagination } from "../../components/school-pagination";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,13 +17,19 @@ import {
 import { EmptyState } from "@/components/shared/empty-state";
 import { StudentIcon } from "../../students/components/student-icon";
 import {
+  RECOVERY_STATUS_META,
   REINSCRIPTION_DECISION_FILTER_OPTIONS,
   REINSCRIPTION_RESULT_FILTER_OPTIONS,
   REINSCRIPTION_RESULT_META,
   REINSCRIPTION_STATUS_META,
   formatPublishedPeriods,
+  describeCarriedCount,
   formatSubjectScore,
+  hasCarriedSubjects,
+  hasRecovery,
+  listCarryOverSubjects,
   type ReinscriptionDecisionFilter,
+  type ReinscriptionResult,
   type ReinscriptionResultFilter,
   type ReinscriptionRowDto,
 } from "../schemas/reinscription-schemas";
@@ -31,13 +38,16 @@ import styles from "./reinscriptions.module.css";
 
 function SubjectsCell({
   row,
+  result,
   open,
   onToggle,
 }: {
   row: ReinscriptionRowDto;
+  result: ReinscriptionResult;
   open: boolean;
   onToggle: () => void;
 }) {
+  const carried = listCarryOverSubjects(row, result);
   const detailId = `reinscription-subjects-${row.sourceEnrollmentId}`;
   const label =
     row.failedSubjectsCount === 0
@@ -73,12 +83,28 @@ function SubjectsCell({
                   <span>{subject.subjectName}</span>
                   <span>
                     {formatSubjectScore(subject)}
+                    {subject.recoveryStatus && (
+                      <Badge
+                        variant={RECOVERY_STATUS_META[subject.recoveryStatus].variant}
+                        className={styles.recoveryChip}
+                      >
+                        {RECOVERY_STATUS_META[subject.recoveryStatus].label}
+                        {subject.recoveryScore !== null
+                          ? ` · ${subject.recoveryScore.toFixed(1)}`
+                          : ""}
+                      </Badge>
+                    )}
                     {periods && <span className={styles.subjectIncomplete}> · {periods}</span>}
                   </span>
                 </li>
               );
             })}
           </ul>
+          {carried.length > 0 && (
+            <p className={styles.carryNote}>
+              Pasaría debiendo: {carried.map((subject) => subject.subjectName).join(", ")}
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -162,7 +188,7 @@ export function ReinscriptionTable({ state: s }: { state: ReinscriptionsWorkspac
           }
         />
       ) : (
-        <Table className={styles.table}>
+        <Table className={`${styles.table} ${styles.responsiveTable}`}>
           <TableHeader className="school:bg-school-surface school:border-t-0">
             <TableRow>
               {s.canManage && (
@@ -188,8 +214,8 @@ export function ReinscriptionTable({ state: s }: { state: ReinscriptionsWorkspac
               )}
             </TableRow>
           </TableHeader>
-          <TableBody>
-            {s.filtered.map((row, index) => {
+          <TableBody key={s.paged.page}>
+            {s.paged.items.map((row, index) => {
               const id = row.sourceEnrollmentId;
               const resolved = s.resolve(row);
               const meta = REINSCRIPTION_RESULT_META[row.computedResult];
@@ -214,19 +240,25 @@ export function ReinscriptionTable({ state: s }: { state: ReinscriptionsWorkspac
                   <TableCell>
                     <span className={styles.name}>{row.studentFullName}</span>
                     <p className={styles.meta}>{row.studentCode}</p>
+                    {hasCarriedSubjects(row) && (
+                      <Badge variant="warning" className={styles.debtChip}>
+                        {describeCarriedCount(row.carriedSubjects.length)}
+                      </Badge>
+                    )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Curso actual">
                     <span className={styles.name}>{row.sourceGradeLevelName}</span>
                     <p className={styles.meta}>{row.sourceSectionLabel}</p>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Materias reprobadas">
                     <SubjectsCell
                       row={row}
+                      result={resolved.result}
                       open={s.expanded.has(id)}
                       onToggle={() => s.toggleExpanded(id)}
                     />
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Resultado">
                     <Badge variant={meta.variant}>{meta.label}</Badge>
                     {resolved.override && (
                       <p className={styles.meta}>
@@ -234,7 +266,7 @@ export function ReinscriptionTable({ state: s }: { state: ReinscriptionsWorkspac
                       </p>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Grado destino">
                     {s.canManage ? (
                       <Select
                         className={styles.gradeSelect}
@@ -251,12 +283,23 @@ export function ReinscriptionTable({ state: s }: { state: ReinscriptionsWorkspac
                       <span>{s.gradeNames.get(resolved.gradeLevelId) ?? "—"}</span>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Estado">
                     <Badge variant={status.variant}>{status.label}</Badge>
                   </TableCell>
                   {s.canManage && (
                     <TableCell>
                       <div className={styles.actions}>
+                        {hasRecovery(row) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            aria-label={`Registrar recuperación de ${row.studentFullName}`}
+                            onClick={() => s.openRecovery(row)}
+                          >
+                            Recuperación
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"
@@ -274,6 +317,15 @@ export function ReinscriptionTable({ state: s }: { state: ReinscriptionsWorkspac
             })}
           </TableBody>
         </Table>
+      )}
+      {s.paged.pages > 1 && (
+        <SchoolPagination
+          variant="school"
+          page={s.paged.page}
+          pages={s.paged.pages}
+          total={s.paged.total}
+          onPage={s.setPage}
+        />
       )}
     </section>
   );

@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ReinscriptionsWorkspace } from "./reinscriptions-workspace";
-import { row } from "../schemas/reinscription-schemas.test";
+import { carried, row, subject } from "../schemas/reinscription-schemas.test";
 import type { ReinscriptionOverviewDto } from "../schemas/reinscription-schemas";
 import type { AcademicYearDto } from "@/lib/api/types";
 
@@ -41,7 +41,7 @@ function overview(rows = [row()]): ReinscriptionOverviewDto {
     sourceAcademicYearId: years[0]!.id,
     targetAcademicYearId: years[1]!.id,
     minPassingScore: 70,
-    rule: { repeatThreshold: 3, isDefault: true },
+    rule: { maxPendingSubjects: 2, isDefault: true },
     rows,
   };
 }
@@ -104,6 +104,10 @@ describe("estados del workspace de reinscripciones", () => {
           finalScore: 55,
           publishedPeriods: 4,
           isFailed: true,
+          completiveScore: 60,
+          extraordinaryScore: null,
+          recoveryStatus: "PendingExtraordinary",
+          recoveryScore: 57.5,
         },
         {
           subjectId: "s2",
@@ -111,6 +115,10 @@ describe("estados del workspace de reinscripciones", () => {
           finalScore: null,
           publishedPeriods: 2,
           isFailed: false,
+          completiveScore: null,
+          extraordinaryScore: null,
+          recoveryStatus: null,
+          recoveryScore: null,
         },
       ],
     });
@@ -122,6 +130,40 @@ describe("estados del workspace de reinscripciones", () => {
     expect(markup).toContain("55.0");
     expect(markup).toContain("2 de 4 períodos");
     expect(markup).toContain("Pendiente");
+    expect(markup).toContain("Extraordinaria pendiente");
+    expect(markup).toContain("57.5");
+  });
+
+  it("ofrece recuperación solo con permiso de gestión", () => {
+    const failing = row({
+      failedSubjectsCount: 1,
+      computedResult: "PendingRecovery",
+      subjects: [subject()],
+    });
+    const readOnly = renderToStaticMarkup(
+      createElement(ReinscriptionsWorkspace, { ...props(), initialOverview: overview([failing]) }),
+    );
+    expect(readOnly).not.toContain("Registrar recuperación de Ana Pérez");
+    const manage = renderToStaticMarkup(
+      createElement(ReinscriptionsWorkspace, {
+        ...props(),
+        canManage: true,
+        initialOverview: overview([failing]),
+      }),
+    );
+    expect(manage).toContain("Registrar recuperación de Ana Pérez");
+  });
+
+  it("no muestra recuperación para estudiantes que repiten sin recuperación", () => {
+    const repeats = row({ computedResult: "Repeats", failedSubjectsCount: 3 });
+    const markup = renderToStaticMarkup(
+      createElement(ReinscriptionsWorkspace, {
+        ...props(),
+        canManage: true,
+        initialOverview: overview([repeats]),
+      }),
+    );
+    expect(markup).not.toContain("Registrar recuperación");
   });
 
   it("distingue falta de permiso de lectura", () => {
@@ -154,5 +196,32 @@ describe("estados del workspace de reinscripciones", () => {
       }),
     );
     expect(markup).toContain("No hay años escolares disponibles");
+  });
+
+  it("muestra las pestañas con el conteo de estudiantes que deben asignaturas", () => {
+    const debtor = row({ carriedSubjects: [carried(), carried({ subjectName: "Química" })] });
+    const markup = renderToStaticMarkup(
+      createElement(ReinscriptionsWorkspace, { ...props(), initialOverview: overview([debtor]) }),
+    );
+    expect(markup).toContain("Fin de año");
+    expect(markup).toContain("Asignaturas pendientes");
+    expect(markup).toContain("Debe 2");
+    expect(markup).toContain("Pasa de grado debiendo hasta 2 asignaturas; con más, repite.");
+  });
+
+  it("detalla las asignaturas que arrastra un promovido con pendientes", () => {
+    const withPending = row({
+      computedResult: "PromotedWithPending",
+      failedSubjectsCount: 1,
+      subjects: [subject({ subjectName: "Biología", recoveryStatus: "Failed" })],
+    });
+    const markup = renderToStaticMarkup(
+      createElement(ReinscriptionsWorkspace, {
+        ...props(),
+        initialOverview: overview([withPending]),
+      }),
+    );
+    expect(markup).toContain("Promovido con pendientes");
+    expect(markup).toContain("Pasaría debiendo: Biología");
   });
 });

@@ -36,7 +36,7 @@ public sealed class ReinscriptionsController(IReinscriptionService reinscription
             return this.ToValidationProblem(validation);
         }
 
-        var result = await reinscriptionService.UpdateRuleAsync(HttpContext.GetAuthenticatedUserId(), request.RepeatThreshold, cancellationToken);
+        var result = await reinscriptionService.UpdateRuleAsync(HttpContext.GetAuthenticatedUserId(), request.MaxPendingSubjects, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 
@@ -68,6 +68,43 @@ public sealed class ReinscriptionsController(IReinscriptionService reinscription
             x.SourceEnrollmentId, x.Status, x.FinalResult, x.TargetGradeLevelId, x.ReceivedRequirementIds, x.Notes)).ToList();
         var result = await reinscriptionService.SaveAsync(HttpContext.GetAuthenticatedUserId(),
             request.SourceAcademicYearId, request.TargetAcademicYearId, items, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPut("recoveries")]
+    [Authorize(Policy = PermissionCatalog.InstitutionStudentsManage)]
+    public async Task<ActionResult<SubjectOutcomeDto>> RecordRecovery(
+        [FromBody] RecordSubjectRecoveryRequest request,
+        [FromServices] IValidator<RecordSubjectRecoveryRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var result = await reinscriptionService.RecordRecoveryAsync(HttpContext.GetAuthenticatedUserId(),
+            new RecordSubjectRecoveryCommand(request.SourceAcademicYearId, request.SourceEnrollmentId, request.SubjectId,
+                request.CompletiveScore, request.ExtraordinaryScore), cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPut("pending-exams")]
+    [Authorize(Policy = PermissionCatalog.InstitutionStudentsManage)]
+    public async Task<ActionResult<CarriedSubjectDto>> RecordPendingExam(
+        [FromBody] RecordPendingExamRequest request,
+        [FromServices] IValidator<RecordPendingExamRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var result = await reinscriptionService.RecordPendingExamAsync(HttpContext.GetAuthenticatedUserId(),
+            new RecordPendingExamCommand(request.SourceEnrollmentId, request.SubjectId, request.ExamScore), cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 }

@@ -3,20 +3,21 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StudentFormField } from "../../students/components/student-form-field";
+import { describePromotionRule } from "../schemas/reinscription-schemas";
 import type { ReinscriptionsWorkspaceState } from "../hooks/use-reinscriptions-workspace";
 import styles from "./reinscriptions.module.css";
 
 export function ReinscriptionRuleCard({ state: s }: { state: ReinscriptionsWorkspaceState }) {
   const overview = s.overview;
   if (!overview) return null;
-  const error = s.ruleForm.formState.errors.repeatThreshold?.message;
+  const error = s.ruleForm.formState.errors.maxPendingSubjects?.message;
   return (
-    <section className={styles.ruleCard} aria-label="Regla de repitencia">
+    <section className={styles.ruleCard} aria-label="Regla de promoción">
       <div className={styles.ruleHead}>
         <p className={styles.ruleText}>
           <span>
-            Repite con <strong>{overview.rule.repeatThreshold}</strong> o más asignaturas reprobadas
-            (mínima aprobatoria: <strong>{overview.minPassingScore}</strong>)
+            {describePromotionRule(overview.rule.maxPendingSubjects)} (mínima aprobatoria:{" "}
+            <strong>{overview.minPassingScore}</strong>)
           </span>
           {overview.rule.isDefault && <Badge variant="secondary">Valor por defecto</Badge>}
         </p>
@@ -37,18 +38,18 @@ export function ReinscriptionRuleCard({ state: s }: { state: ReinscriptionsWorks
             <div className={styles.ruleForm}>
               <StudentFormField
                 id="reinscription-threshold"
-                label="Asignaturas reprobadas para repetir"
+                label="Máximo de asignaturas pendientes"
                 error={error}
               >
                 <Input
                   id="reinscription-threshold"
                   type="number"
                   inputMode="numeric"
-                  min={1}
+                  min={0}
                   max={20}
                   aria-invalid={!!error}
                   disabled={s.isPending}
-                  {...s.ruleForm.register("repeatThreshold", { valueAsNumber: true })}
+                  {...s.ruleForm.register("maxPendingSubjects", { valueAsNumber: true })}
                 />
               </StudentFormField>
               <Button type="submit" disabled={s.isPending}>
