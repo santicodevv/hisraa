@@ -66,7 +66,8 @@ describe("navegación escolar", () => {
       "institution.grading.publish",
     ];
     const paths = getSchoolNavigationItems(teacher).map((item) => item.href);
-    expect(paths).toEqual(expect.arrayContaining(["/", "/attendance", "/grading"]));
+    expect(paths).toEqual(expect.arrayContaining(["/", "/grading"]));
+    expect(paths).not.toContain("/attendance");
     expect(paths).not.toContain("/students");
     expect(paths).not.toContain("/academic/years");
     expect(paths.some((path) => path.startsWith("/academic"))).toBe(false);
@@ -87,7 +88,6 @@ describe("navegación escolar", () => {
     expect(getDeniedSchoolNavItem("/academic/sections/x", teacher)?.label).toBe(
       "Grados y secciones",
     );
-    expect(getDeniedSchoolNavItem("/attendance", teacher)).toBeNull();
     expect(getDeniedSchoolNavItem("/", teacher)).toBeNull();
     expect(getDeniedSchoolNavItem("/roles", ["institution.roles.manage"])?.label).toBe("Roles");
   });

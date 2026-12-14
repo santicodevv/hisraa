@@ -3,11 +3,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { CourseDetailWorkspace } from "./course-detail-workspace";
 import { CourseListWorkspace } from "./course-list-workspace";
-import type { CourseDetailDto, CourseListDto, CourseSummaryDto } from "../schemas/course-schemas";
+import type {
+  CourseAttendanceAccess,
+  CourseDetailDto,
+  CourseListDto,
+  CourseSummaryDto,
+} from "../schemas/course-schemas";
 
+const nav = vi.hoisted(() => ({ search: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(nav.search),
 }));
 vi.mock("@/lib/api/bff-client", () => ({ bffFetch: vi.fn() }));
 
@@ -63,6 +69,19 @@ const detail = (over: Partial<CourseDetailDto> = {}): CourseDetailDto => ({
   transferTargets: [],
   ...over,
 });
+const access = (over: Partial<CourseAttendanceAccess> = {}): CourseAttendanceAccess => ({
+  canRead: true,
+  canRecord: true,
+  today: "2026-12-01",
+  ...over,
+});
+const subject = (id: string, name: string, isMine: boolean) => ({
+  teacherAssignmentId: id,
+  subjectId: `m-${id}`,
+  subjectName: name,
+  teacherName: "Luis",
+  isMine,
+});
 const render = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(el);
 
 describe("lista de cursos", () => {
@@ -106,7 +125,12 @@ describe("lista de cursos", () => {
 describe("detalle del curso", () => {
   it("el docente ve la lista solo lectura sin acciones ni insignias de ingreso", () => {
     const html = render(
-      createElement(CourseDetailWorkspace, { detail: detail(), problem: null, csrfToken: "c" }),
+      createElement(CourseDetailWorkspace, {
+        detail: detail(),
+        problem: null,
+        csrfToken: "c",
+        attendance: access(),
+      }),
     );
     expect(html).toContain("Ana Pérez");
     expect(html).toContain("Estudiantes");
@@ -121,6 +145,7 @@ describe("detalle del curso", () => {
         detail: detail({ canManageStudents: true }),
         problem: null,
         csrfToken: "c",
+        attendance: access(),
       }),
     );
     expect(html).toContain("Agregar estudiantes");
@@ -128,9 +153,81 @@ describe("detalle del curso", () => {
   });
   it("sin acceso muestra curso no encontrado con vuelta a la lista", () => {
     const html = render(
-      createElement(CourseDetailWorkspace, { detail: null, problem: null, csrfToken: "c" }),
+      createElement(CourseDetailWorkspace, {
+        detail: null,
+        problem: null,
+        csrfToken: "c",
+        attendance: access(),
+      }),
     );
     expect(html).toContain("No encontramos este curso");
     expect(html).toContain('href="/academic/courses"');
+  });
+});
+
+describe("pestaña Asistencia del curso", () => {
+  const open = (d: CourseDetailDto, a = access()) => {
+    nav.search = "tab=attendance";
+    return render(
+      createElement(CourseDetailWorkspace, {
+        detail: d,
+        problem: null,
+        csrfToken: "c",
+        attendance: a,
+      }),
+    );
+  };
+  it("con permiso y capacidad aparece como pestaña", () => {
+    nav.search = "";
+    const html = render(
+      createElement(CourseDetailWorkspace, {
+        detail: detail(),
+        problem: null,
+        csrfToken: "c",
+        attendance: access(),
+      }),
+    );
+    expect(html).toContain("Asistencia");
+  });
+  it("sin permiso o capacidad se oculta y la URL cae a Estudiantes", () => {
+    const html = open(detail(), access({ canRead: false, canRecord: false }));
+    expect(html).not.toContain("Asistencia");
+    expect(html).toContain("Ana Pérez");
+  });
+  it("con una sola materia propia la selecciona sin selector y abre el pase de lista", () => {
+    const html = open(
+      detail({ subjects: [subject("t1", "Matemática", true), subject("t2", "Lengua", false)] }),
+    );
+    expect(html).toContain("Matemática");
+    expect(html).not.toContain('name="attendance-subject"');
+    expect(html).not.toContain("Lengua");
+    expect(html).toContain('aria-label="Fecha de asistencia"');
+    expect(html).toContain("Pasar lista");
+    expect(html).toContain("Resumen");
+  });
+  it("con varias materias propias ofrece selector y respeta ?subject=", () => {
+    nav.search = "tab=attendance&subject=t2";
+    const html = render(
+      createElement(CourseDetailWorkspace, {
+        detail: detail({
+          subjects: [subject("t1", "Matemática", true), subject("t2", "Lengua", true)],
+        }),
+        problem: null,
+        csrfToken: "c",
+        attendance: access(),
+      }),
+    );
+    expect(html).toContain('name="attendance-subject"');
+    expect(html).toMatch(/value="t2"[^>]*checked|checked[^>]*value="t2"/);
+    expect(html).not.toMatch(/value="t1"[^>]*checked|checked[^>]*value="t1"/);
+  });
+  it("sin materias propias muestra el estado vacío y no permite registrar", () => {
+    const html = open(
+      detail({ subjects: [subject("t1", "Matemática", false)] }),
+      access({ canRecord: false }),
+    );
+    expect(html).toContain("Solo los docentes de este curso pasan asistencia de sus materias.");
+    expect(html).not.toContain('aria-label="Fecha de asistencia"');
+    expect(html).not.toContain("Guardar");
   });
 });

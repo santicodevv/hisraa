@@ -8,7 +8,6 @@ import { SchoolAcademicPage } from "@/features/school/server/academic-page";
 import { SchoolEvaluationsPage } from "@/features/school/server/evaluations-page";
 import { SchoolGradingPage } from "@/features/school/server/grading-page";
 import { SchoolFinalReviewPage } from "@/features/school/server/final-review-page";
-import { SchoolAttendancePage } from "@/features/school/server/attendance-page";
 import { SchoolSettingsPage } from "@/features/school/server/settings-page";
 type RouteProps = {
   params: Promise<{ path: string[] }>;
@@ -43,20 +42,6 @@ async function SchoolRouteContent({ params, searchParams }: RouteProps) {
     (path.length === 2 || (action === "new" && path.length === 3))
   )
     return <SchoolAcademicPage path={path} />;
-  if (
-    area === "attendance" &&
-    (path.length === 1 ||
-      (path.length === 2 &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(view)))
-  ) {
-    const search = await searchParams;
-    return (
-      <SchoolAttendancePage
-        teacherAssignmentId={view ?? null}
-        attendanceDate={typeof search?.date === "string" ? search.date : undefined}
-      />
-    );
-  }
   if (
     ["grading", "report-cards"].includes(area) &&
     (path.length === 1 ||

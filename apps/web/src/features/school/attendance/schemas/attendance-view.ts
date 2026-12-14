@@ -2,7 +2,6 @@ import type { AttendanceStatus } from "@/lib/api/types";
 import type {
   AttendanceDraft,
   AttendanceRosterRow,
-  TeacherAttendanceCourseDto,
   TeacherAttendanceOverviewDto,
 } from "./attendance-types";
 
@@ -17,6 +16,12 @@ export const ATTENDANCE_OPTIONS: readonly {
   { value: "Late", label: "Tardanza" },
   { value: "Excused", label: "Excusa" },
 ];
+
+export const ATTENDANCE_VIEWS = [
+  { value: "roll-call", label: "Pasar lista" },
+  { value: "summary", label: "Resumen" },
+] as const;
+export type AttendanceView = (typeof ATTENDANCE_VIEWS)[number]["value"];
 
 export function getDominicanToday(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en", {
@@ -34,10 +39,6 @@ export function isAttendanceDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + "T12:00:00Z");
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
-export function attendanceHref(assignmentId: string | null, date: string) {
-  return `/attendance${assignmentId ? "/" + encodeURIComponent(assignmentId) : ""}?date=${encodeURIComponent(date)}`;
 }
 
 const normalizeAttendanceSearch = (value: string) =>
@@ -58,28 +59,6 @@ export function filterAttendanceRoster<T extends AttendanceRosterRow>(
     );
     return terms.every((term) => text.includes(term));
   });
-}
-
-export function filterAttendanceCourses(
-  courses: readonly TeacherAttendanceCourseDto[],
-  query: string,
-) {
-  const terms = normalizeAttendanceSearch(query).trim().split(/\s+/).filter(Boolean);
-  if (!terms.length) return courses;
-  return courses.filter((course) => {
-    const text = normalizeAttendanceSearch(
-      `${course.subjectName} ${course.sectionLabel} ${course.academicYearName}`,
-    );
-    return terms.every((term) => text.includes(term));
-  });
-}
-
-export function courseAttendanceState(course: TeacherAttendanceCourseDto) {
-  if (!course.activeStudentCount) return { label: "Sin estudiantes", tone: "secondary" as const };
-  if (!course.recordedCount) return { label: "Pendiente", tone: "secondary" as const };
-  if (course.recordedCount < course.activeStudentCount)
-    return { label: "Parcial", tone: "warning" as const };
-  return { label: "Registrada", tone: "success" as const };
 }
 
 export function attendanceRoster(

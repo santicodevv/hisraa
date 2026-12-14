@@ -6,7 +6,10 @@ import {
   courseTutorLabel,
   emptyCoursesCopy,
   filterCourses,
+  attendanceCourseFor,
+  courseTabsFor,
   filterRoster,
+  ownCourseSubjects,
   groupCoursesByGrade,
   parseCourseTab,
   studentBadges,
@@ -139,5 +142,40 @@ describe("paginateRoster", () => {
     expect(paginateRoster(items, 3).items).toEqual([20, 21, 22]);
     expect(paginateRoster(items, 9).page).toBe(3);
     expect(paginateRoster([], 1)).toMatchObject({ page: 1, pages: 1, items: [] });
+  });
+});
+
+describe("asistencia en el curso", () => {
+  const base = {
+    sectionId: "s",
+    label: "1.º A",
+    academicYearId: "y",
+    academicYearCode: "2026-2027",
+    isClosed: true,
+    activeCount: 20,
+  } as CourseSummaryDto;
+  const subject = {
+    teacherAssignmentId: "t",
+    subjectId: "m",
+    subjectName: "Mat",
+    teacherName: "L",
+  };
+  it("la pestaña solo existe con acceso de lectura", () => {
+    expect(courseTabsFor(true).map((tab) => tab.value)).toContain("attendance");
+    expect(courseTabsFor(false).map((tab) => tab.value)).not.toContain("attendance");
+    expect(parseCourseTab("attendance", courseTabsFor(false))).toBe("students");
+    expect(parseCourseTab("attendance", courseTabsFor(true))).toBe("attendance");
+  });
+  it("solo las materias propias sirven para pasar lista", () => {
+    const mine = { ...subject, isMine: true };
+    expect(
+      ownCourseSubjects([mine, { ...subject, teacherAssignmentId: "x", isMine: false }]),
+    ).toEqual([mine]);
+    expect(attendanceCourseFor(base, mine)).toMatchObject({
+      teacherAssignmentId: "t",
+      sectionId: "s",
+      isAcademicYearClosed: true,
+      subjectName: "Mat",
+    });
   });
 });

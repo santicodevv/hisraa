@@ -15,12 +15,9 @@ const mocks = vi.hoisted(() => ({
   refs: [] as { current: unknown }[],
   stateIndex: 0,
   refIndex: 0,
-  courses: vi.fn(),
   overview: vi.fn(),
   save: vi.fn(),
   confirm: vi.fn(),
-  push: vi.fn(),
-  refresh: vi.fn(),
   replaceHistory: vi.fn(),
 }));
 vi.mock("react", async (importOriginal) => ({
@@ -43,15 +40,11 @@ vi.mock("react", async (importOriginal) => ({
   },
   useEffect: () => {},
 }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
-}));
 vi.mock("@/features/platform/hooks/use-unsaved-changes", () => ({
   useUnsavedChanges: (dirty: boolean) => () => !dirty || mocks.confirm(),
 }));
 vi.mock("../../hooks/use-school-feedback", () => ({ useSchoolFeedback: () => {} }));
 vi.mock("../api/attendance-api", () => ({
-  fetchAttendanceCourses: mocks.courses,
   fetchTeacherAttendance: mocks.overview,
   saveTeacherAttendance: mocks.save,
 }));
@@ -85,9 +78,11 @@ beforeEach(() => {
   mocks.refs.length = 0;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
-  vi.stubGlobal("window", { history: { replaceState: mocks.replaceHistory } });
+  vi.stubGlobal("window", {
+    history: { replaceState: mocks.replaceHistory },
+    location: { pathname: "/academic/courses/s1", search: "?tab=attendance" },
+  });
   mocks.confirm.mockReturnValue(true);
-  mocks.courses.mockResolvedValue({ ok: true, data: [course] });
   mocks.overview.mockImplementation(async (_: string, date: string) => ({
     ok: true,
     data: { ...attendanceOverview(), selectedDate: date },
@@ -239,7 +234,7 @@ describe("registro independiente por asignación docente", () => {
     let state = render(data);
     expect(state.rosterPagination.page).toBe(1);
     expect(state.selectedDate).toBe(data.attendanceDate);
-    expect(state.selectedCourse?.teacherAssignmentId).toBe(data.teacherAssignmentId);
+    expect(state.selectedCourse?.teacherAssignmentId).toBe(data.course.teacherAssignmentId);
     state.setRosterSearchQuery("");
     render(data).setRosterPage(3);
     render(data).changeDate("2026-11-29");
@@ -247,7 +242,7 @@ describe("registro independiente por asignación docente", () => {
     state = render(data);
     expect(state.rosterPagination.page).toBe(1);
     expect(state.selectedDate).toBe("2026-11-29");
-    expect(state.selectedCourse?.teacherAssignmentId).toBe(data.teacherAssignmentId);
+    expect(state.selectedCourse?.teacherAssignmentId).toBe(data.course.teacherAssignmentId);
   });
 
   it("ajusta una página fuera de rango sin presentar una lista vacía", () => {
@@ -256,34 +251,6 @@ describe("registro independiente por asignación docente", () => {
     const state = render(data);
     expect(state.rosterPagination.page).toBe(2);
     expect(state.rosterPagination.rows).toHaveLength(3);
-  });
-  it("filtra cursos localmente, conserva la búsqueda al cambiar fecha y permite limpiarla", async () => {
-    const data = attendanceData();
-    data.teacherAssignmentId = null;
-    data.overview = null;
-    data.courses!.push({
-      ...course,
-      teacherAssignmentId: "language",
-      subjectName: "Lengua Española",
-    });
-    mocks.courses.mockResolvedValue({ ok: true, data: data.courses });
-    render(data).setCourseSearchQuery("  MATEMATICAS ");
-    let state = render(data);
-    expect(state.filteredCourses.map((item) => item.teacherAssignmentId)).toEqual([
-      course.teacherAssignmentId,
-    ]);
-    expect(mocks.courses).not.toHaveBeenCalled();
-    expect(mocks.overview).not.toHaveBeenCalled();
-    state.changeDate("2026-11-29");
-    await flush();
-    state = render(data);
-    expect(state.selectedDate).toBe("2026-11-29");
-    expect(state.courseSearchQuery).toBe("  MATEMATICAS ");
-    expect(state.filteredCourses).toHaveLength(1);
-    state.setCourseSearchQuery("");
-    state = render(data);
-    expect(state.filteredCourses).toEqual(data.courses);
-    expect(state.selectedDate).toBe("2026-11-29");
   });
   it("usa hoy recibido del servidor sin consultar el reloj durante el render", () => {
     const data = attendanceData();
@@ -413,12 +380,10 @@ describe("registro independiente por asignación docente", () => {
     mocks.confirm.mockReturnValue(false);
     const s = render(data);
     s.changeDate("2026-11-29");
-    s.backToCourses();
     s.refresh();
     expect(render(data).selectedDate).toBe(data.attendanceDate);
     expect(render(data).dirtyCount).toBe(1);
-    expect(mocks.courses).not.toHaveBeenCalled();
-    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.overview).not.toHaveBeenCalled();
   });
   it("la respuesta anterior no reemplaza la fecha y la lista más recientes", async () => {
     const data = attendanceData();
@@ -463,7 +428,7 @@ describe("registro independiente por asignación docente", () => {
     "mantiene consulta sin escritura por %s",
     async (mode) => {
       const data = attendanceData();
-      if (mode === "year") data.courses![0].isAcademicYearClosed = true;
+      if (mode === "year") data.course.isAcademicYearClosed = true;
       if (mode === "permission") data.canRecord = false;
       if (mode === "future") data.attendanceDate = "2026-12-02";
       const s = render(data);

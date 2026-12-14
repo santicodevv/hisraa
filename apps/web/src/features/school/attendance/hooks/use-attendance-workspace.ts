@@ -1,50 +1,48 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useUnsavedChanges } from "@/features/platform/hooks/use-unsaved-changes";
 import { useSchoolFeedback } from "../../hooks/use-school-feedback";
 import { paginateRecords } from "../../students/schemas/student-directory";
 import type { AttendanceStatus, ProblemDetails } from "@/lib/api/types";
-import {
-  fetchAttendanceCourses,
-  fetchTeacherAttendance,
-  saveTeacherAttendance,
-} from "../api/attendance-api";
+import { fetchTeacherAttendance, saveTeacherAttendance } from "../api/attendance-api";
 import {
   ATTENDANCE_NOTE_MAX_LENGTH,
   ATTENDANCE_ROSTER_PAGE_SIZE,
   attendanceEntries,
-  attendanceHref,
   attendanceRoster,
-  filterAttendanceCourses,
   filterAttendanceRoster,
   isAttendanceDate,
+  type AttendanceView,
   reconcileSavedAttendance,
 } from "../schemas/attendance-view";
 import type { AttendanceDraft, AttendanceWorkspaceData } from "../schemas/attendance-types";
 
 type Feedback = { tone: "success" | "error"; title: string; detail?: string; status?: number };
 
-export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
-  const router = useRouter();
+export function useAttendanceWorkspace(
+  data: AttendanceWorkspaceData,
+  onDirtyChange?: (dirty: boolean) => void,
+) {
+  const [view, setView] = useState<AttendanceView>("roll-call");
+  const selectedCourse = data.course;
+  const teacherAssignmentId = selectedCourse.teacherAssignmentId;
   const [selectedDate, setSelectedDate] = useState(data.attendanceDate);
-  const [courses, setCourses] = useState(data.courses);
-  const [courseSearchQuery, setCourseSearchQuery] = useState("");
   const [rosterSearchQuery, updateRosterSearchQuery] = useState("");
   const [rosterPage, setRosterPage] = useState(1);
   const [overview, setOverview] = useState(() =>
-    data.overview?.selectedTeacherAssignmentId === data.teacherAssignmentId &&
+    data.overview?.selectedTeacherAssignmentId === teacherAssignmentId &&
     data.overview?.selectedDate === data.attendanceDate
       ? data.overview
       : null,
   );
-  const [problem, setProblem] = useState<ProblemDetails | null>(data.initialProblem);
+  const [problem, setProblem] = useState<ProblemDetails | null>(null);
   const [drafts, setDrafts] = useState<Record<string, AttendanceDraft>>({});
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(data.canRead && !overview);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [summaryVersion, setSummaryVersion] = useState(0);
+  const loadOnMount = useRef(data.canRead && !overview);
   const pendingLoad = useRef<AbortController | null>(null);
   const requestVersion = useRef(0);
   const saveInFlight = useRef(false);
@@ -52,11 +50,14 @@ export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
   useSchoolFeedback(feedback);
   useEffect(() => {
     mounted.current = true;
+    if (loadOnMount.current) void load(data.attendanceDate);
     return () => {
       mounted.current = false;
       requestVersion.current += 1;
       pendingLoad.current?.abort();
     };
+    // Carga inicial única: la materia y la fecha cambian remontando el panel con otra key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const roster = attendanceRoster(overview, drafts).map((row) => ({
     ...row,
@@ -68,10 +69,9 @@ export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
   const rosterPagination = paginateRecords(filteredRoster, rosterPage, ATTENDANCE_ROSTER_PAGE_SIZE);
   const rosterStartIndex = (rosterPagination.page - 1) * ATTENDANCE_ROSTER_PAGE_SIZE;
   const confirmLeave = useUnsavedChanges(dirtyCount > 0);
-  const selectedCourse =
-    courses?.find((course) => course.teacherAssignmentId === data.teacherAssignmentId) ?? null;
+  useEffect(() => onDirtyChange?.(dirtyCount > 0), [dirtyCount, onDirtyChange]);
   const today = data.today ?? data.attendanceDate;
-  const readonlyReason = selectedCourse?.isAcademicYearClosed
+  const readonlyReason = selectedCourse.isAcademicYearClosed
     ? "Este año escolar está cerrado. Puedes consultar la asistencia registrada."
     : !data.canRecord
       ? "Tu acceso permite consultar la asistencia. No puedes registrar cambios."
@@ -81,9 +81,8 @@ export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
   const canEdit = Boolean(
     data.canRead &&
     data.canRecord &&
-    selectedCourse &&
     overview &&
-    overview.selectedTeacherAssignmentId === data.teacherAssignmentId &&
+    overview.selectedTeacherAssignmentId === teacherAssignmentId &&
     overview.selectedDate === selectedDate &&
     overview.selectedSectionId === selectedCourse.sectionId &&
     !readonlyReason &&
@@ -92,10 +91,7 @@ export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
   );
 
   async function load(date: string) {
-    if (!data.canRead) {
-      router.refresh();
-      return;
-    }
+    if (!data.canRead) return;
     pendingLoad.current?.abort();
     const controller = new AbortController();
     pendingLoad.current = controller;
@@ -103,32 +99,24 @@ export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
     const version = ++requestVersion.current;
     setLoading(true);
     setProblem(null);
-    const [nextCourses, nextOverview] = await Promise.all([
-      fetchAttendanceCourses(date, signal),
-      data.teacherAssignmentId
-        ? fetchTeacherAttendance(data.teacherAssignmentId, date, signal)
-        : Promise.resolve(null),
-    ]);
+    const nextOverview = await fetchTeacherAttendance(teacherAssignmentId, date, signal);
     if (!mounted.current || version !== requestVersion.current) return;
-    setCourses(nextCourses.ok ? nextCourses.data : null);
     const validOverview =
-      nextOverview?.ok &&
-      nextOverview.data.selectedTeacherAssignmentId === data.teacherAssignmentId &&
+      nextOverview.ok &&
+      nextOverview.data.selectedTeacherAssignmentId === teacherAssignmentId &&
       nextOverview.data.selectedDate === date;
     setOverview(validOverview ? nextOverview.data : null);
     setSummaryVersion((version) => version + 1);
     setDrafts({});
     setProblem(
-      !nextCourses.ok
-        ? { ...nextCourses.problem, status: nextCourses.status }
-        : nextOverview && !nextOverview.ok
-          ? { ...nextOverview.problem, status: nextOverview.status }
-          : nextOverview?.ok && !validOverview
-            ? {
-                title: "La lista recibida no corresponde al curso y la fecha seleccionados",
-                status: 409,
-              }
-            : null,
+      !nextOverview.ok
+        ? { ...nextOverview.problem, status: nextOverview.status }
+        : !validOverview
+          ? {
+              title: "La lista recibida no corresponde al curso y la fecha seleccionados",
+              status: 409,
+            }
+          : null,
     );
     setLoading(false);
   }
@@ -140,12 +128,14 @@ export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
     setRosterPage(1);
     setFeedback(null);
     setDrafts({});
-    window.history.replaceState(null, "", attendanceHref(data.teacherAssignmentId, date));
+    const params = new URLSearchParams(window.location.search);
+    params.set("date", date);
+    window.history.replaceState(null, "", `${window.location.pathname}?${params}`);
     void load(date);
   }
 
-  function backToCourses() {
-    if (!saveInFlight.current && confirmLeave()) router.push(attendanceHref(null, selectedDate));
+  function changeView(value: string) {
+    setView(value === "summary" ? "summary" : "roll-call");
   }
 
   function refresh() {
@@ -200,15 +190,7 @@ export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
   }
 
   async function save() {
-    if (
-      !canEdit ||
-      !overview ||
-      !selectedCourse ||
-      !data.teacherAssignmentId ||
-      saveInFlight.current ||
-      !dirtyCount
-    )
-      return;
+    if (!canEdit || !overview || saveInFlight.current || !dirtyCount) return;
     const missingExcuse = roster.find((row) => row.isDirty && row.excuseReasonMissing);
     if (missingExcuse) {
       setFeedback({
@@ -239,7 +221,7 @@ export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
     setFeedback(null);
     const result = await saveTeacherAttendance(
       {
-        teacherAssignmentId: data.teacherAssignmentId,
+        teacherAssignmentId,
         sectionId: selectedCourse.sectionId,
         attendanceDate: selectedDate,
         entries: attendanceEntries(roster),
@@ -257,14 +239,6 @@ export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
     setOverview(saved);
     setSummaryVersion((version) => version + 1);
     setDrafts({});
-    setCourses(
-      (previous) =>
-        previous?.map((course) =>
-          course.teacherAssignmentId === data.teacherAssignmentId
-            ? { ...course, recordedCount: saved.roster.filter((row) => row.status !== null).length }
-            : course,
-        ) ?? null,
-    );
     setFeedback({
       tone: "success",
       title: "Asistencia guardada",
@@ -276,10 +250,6 @@ export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
     data,
     selectedDate,
     today,
-    courses,
-    filteredCourses: filterAttendanceCourses(courses ?? [], courseSearchQuery),
-    courseSearchQuery,
-    setCourseSearchQuery,
     selectedCourse,
     overview,
     summaryVersion,
@@ -300,8 +270,9 @@ export function useAttendanceWorkspace(data: AttendanceWorkspaceData) {
     loading,
     saving,
     feedback,
+    view,
+    changeView,
     changeDate,
-    backToCourses,
     refresh,
     setStudentStatus,
     setStudentNote,

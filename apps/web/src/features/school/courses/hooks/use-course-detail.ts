@@ -1,7 +1,8 @@
 "use client";
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  courseTabsFor,
   filterRoster,
   paginateRoster,
   parseCourseTab,
@@ -9,10 +10,12 @@ import {
   type CourseTab,
 } from "../schemas/course-schemas";
 
-export function useCourseDetail(detail: CourseDetailDto | null) {
+export function useCourseDetail(detail: CourseDetailDto | null, canReadAttendance = false) {
   const router = useRouter();
   const search = useSearchParams();
-  const [tab, setTab] = useState<CourseTab>(() => parseCourseTab(search.get("tab")));
+  const tabs = useMemo(() => courseTabsFor(canReadAttendance), [canReadAttendance]);
+  const [tab, setTab] = useState<CourseTab>(() => parseCourseTab(search.get("tab"), tabs));
+  const attendanceDirty = useRef(false);
   const [query, setQueryState] = useState("");
   const [page, setPage] = useState(1);
   const [refreshing, startRefresh] = useTransition();
@@ -25,12 +28,26 @@ export function useCourseDetail(detail: CourseDetailDto | null) {
     setQueryState(value);
     setPage(1);
   }
+  const setAttendanceDirty = useCallback((dirty: boolean) => {
+    attendanceDirty.current = dirty;
+  }, []);
+  const confirmDiscard = useCallback(
+    () =>
+      !attendanceDirty.current ||
+      window.confirm("Hay asistencia sin guardar. ¿Desea salir y descartarla?"),
+    [],
+  );
   function changeTab(value: string) {
-    const next = parseCourseTab(value);
+    const next = parseCourseTab(value, tabs);
+    if (next === tab || !confirmDiscard()) return;
     setTab(next);
     const params = new URLSearchParams(window.location.search);
     if (next === "students") params.delete("tab");
     else params.set("tab", next);
+    if (next !== "attendance") {
+      params.delete("subject");
+      params.delete("date");
+    }
     window.history.replaceState(
       null,
       "",
@@ -39,7 +56,10 @@ export function useCourseDetail(detail: CourseDetailDto | null) {
   }
   return {
     tab,
+    tabs,
     changeTab,
+    setAttendanceDirty,
+    confirmDiscard,
     query,
     setQuery,
     students,

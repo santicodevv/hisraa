@@ -1,4 +1,5 @@
 import type { EnrollmentStatus, ProblemDetails, SchoolShift } from "@/lib/api/types";
+import type { TeacherAttendanceCourseDto } from "../../attendance/schemas/attendance-types";
 import type { PlacementCandidateDto } from "../../enrollments/schemas/placement-schemas";
 
 export const COURSES_HREF = "/academic/courses";
@@ -73,15 +74,54 @@ export interface CourseGradeGroup {
   courses: CourseSummaryDto[];
 }
 
-/** Pestañas del detalle del curso. Asistencia y Calificaciones se agregarán aquí. */
+/** Pestañas del detalle del curso. Calificaciones se agregará aquí. */
 export const COURSE_TABS = [
   { value: "students", label: "Estudiantes" },
   { value: "subjects", label: "Materias" },
+  { value: "attendance", label: "Asistencia" },
 ] as const;
 export type CourseTab = (typeof COURSE_TABS)[number]["value"];
 
-export function parseCourseTab(value: string | null | undefined): CourseTab {
-  return COURSE_TABS.find((tab) => tab.value === value)?.value ?? "students";
+/** La pestaña Asistencia solo existe para quien puede consultar la asistencia. */
+export function courseTabsFor(canReadAttendance: boolean) {
+  return COURSE_TABS.filter((tab) => canReadAttendance || tab.value !== "attendance");
+}
+
+export function parseCourseTab(
+  value: string | null | undefined,
+  tabs: readonly { value: CourseTab }[] = COURSE_TABS,
+): CourseTab {
+  return tabs.find((tab) => tab.value === value)?.value ?? "students";
+}
+
+export interface CourseAttendanceAccess {
+  canRead: boolean;
+  canRecord: boolean;
+  /** Fecha de hoy en República Dominicana calculada en el servidor. */
+  today: string;
+}
+
+/** La asistencia se registra por asignación docente: solo las materias propias. */
+export function ownCourseSubjects(subjects: readonly CourseSubjectDto[]) {
+  return subjects.filter((subject) => subject.isMine);
+}
+
+export function attendanceCourseFor(
+  course: CourseSummaryDto,
+  subject: CourseSubjectDto,
+): TeacherAttendanceCourseDto {
+  return {
+    teacherAssignmentId: subject.teacherAssignmentId,
+    academicYearId: course.academicYearId,
+    academicYearName: course.academicYearCode,
+    isAcademicYearClosed: course.isClosed,
+    sectionId: course.sectionId,
+    sectionLabel: course.label,
+    subjectId: subject.subjectId,
+    subjectName: subject.subjectName,
+    activeStudentCount: course.activeCount,
+    recordedCount: 0,
+  };
 }
 
 export function courseHref(sectionId: string) {

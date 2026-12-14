@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { BookOpen, CalendarCheck, GraduationCap, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { COURSES_HREF } from "../../courses/schemas/course-schemas";
 import styles from "./school-home.module.css";
 const tasks = [
   {
     label: "Pasar lista",
-    description: "Elige sección y fecha",
-    href: "/attendance",
+    description: "Abre tu curso y elige la materia",
+    href: COURSES_HREF,
     permission: "institution.attendance.read",
     module: "attendance",
     icon: CalendarCheck,
@@ -56,7 +57,7 @@ export function SchoolHomeActions({
     <nav aria-label="Tareas frecuentes" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {available.map((task) => {
         const Icon = task.icon;
-        const primary = task.href === "/attendance";
+        const primary = task.module === "attendance";
         return (
           <Link
             key={task.href}

@@ -1,6 +1,5 @@
 import type {
   AttendanceStatus,
-  ProblemDetails,
   SectionAttendanceOverviewDto,
   SectionAttendanceRosterItemDto,
 } from "@/lib/api/types";
@@ -63,12 +62,10 @@ export interface AttendanceRosterRow extends SectionAttendanceRosterItemDto {
 }
 
 export interface AttendanceWorkspaceData {
-  teacherAssignmentId: string | null;
+  course: TeacherAttendanceCourseDto;
   attendanceDate: string;
   today?: string;
-  courses: TeacherAttendanceCourseDto[] | null;
   overview: TeacherAttendanceOverviewDto | null;
-  initialProblem: ProblemDetails | null;
   canRead: boolean;
   canRecord: boolean;
   csrfToken: string;

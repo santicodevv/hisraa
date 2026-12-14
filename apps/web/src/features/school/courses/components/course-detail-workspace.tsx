@@ -11,11 +11,12 @@ import { useCoursePlacement } from "../hooks/use-course-placement";
 import { useCourseStudentActions } from "../hooks/use-course-student-actions";
 import {
   COURSES_HREF,
-  COURSE_TABS,
   courseTutorLabel,
+  type CourseAttendanceAccess,
   type CourseDetailDto,
 } from "../schemas/course-schemas";
 import type { ProblemDetails } from "@/lib/api/types";
+import { CourseAttendanceTab } from "./course-attendance-tab";
 import { CourseAddStudentsPanel } from "./course-add-students-panel";
 import { CourseCapacityBar } from "./course-capacity-bar";
 import { CourseStatusPanel } from "./course-status-panel";
@@ -28,10 +29,16 @@ export interface CourseDetailWorkspaceProps {
   detail: CourseDetailDto | null;
   problem: ProblemDetails | null;
   csrfToken: string;
+  attendance: CourseAttendanceAccess;
 }
 
-export function CourseDetailWorkspace({ detail, problem, csrfToken }: CourseDetailWorkspaceProps) {
-  const s = useCourseDetail(detail);
+export function CourseDetailWorkspace({
+  detail,
+  problem,
+  csrfToken,
+  attendance,
+}: CourseDetailWorkspaceProps) {
+  const s = useCourseDetail(detail, attendance.canRead);
   const placement = useCoursePlacement(detail, csrfToken, s.refresh);
   const actions = useCourseStudentActions(detail, csrfToken, s.refresh);
   const back = (
@@ -79,11 +86,19 @@ export function CourseDetailWorkspace({ detail, problem, csrfToken }: CourseDeta
         label="Secciones del curso"
         value={s.tab}
         onValueChange={s.changeTab}
-        options={COURSE_TABS.map(({ value, label }) => ({ value, label }))}
+        options={s.tabs.map(({ value, label }) => ({ value, label }))}
       />
       <div key={s.tab} className="animate-fade-in-up">
         {s.tab === "students" ? (
           <CourseStudentsTab detail={detail} state={s} placement={placement} actions={actions} />
+        ) : s.tab === "attendance" ? (
+          <CourseAttendanceTab
+            detail={detail}
+            access={attendance}
+            csrfToken={csrfToken}
+            onDirtyChange={s.setAttendanceDirty}
+            confirmDiscard={s.confirmDiscard}
+          />
         ) : (
           <CourseSubjectsTab subjects={detail.subjects} />
         )}

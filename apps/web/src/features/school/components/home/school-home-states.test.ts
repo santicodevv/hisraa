@@ -80,7 +80,7 @@ describe("estados del Inicio escolar", () => {
       }),
     );
     expect(markup).toContain('href="/students"');
-    expect(markup).not.toContain('href="/attendance"');
+    expect(markup).not.toContain("Pasar lista");
     expect(markup).not.toContain('href="/grading"');
   });
 });

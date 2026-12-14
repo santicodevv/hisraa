@@ -7,7 +7,6 @@ export type SchoolNavigationTab =
   | "admissions"
   | "reinscriptions"
   | "guardians"
-  | "attendance"
   | "grading"
   | "report-cards"
   | "members"
@@ -109,14 +108,6 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     icon: "users",
     group: "Académico",
     permission: "institution.academic.assignments.read",
-  },
-  {
-    tab: "attendance",
-    href: "/attendance",
-    label: "Asistencia",
-    icon: "calendarDays",
-    group: "Actividad",
-    permission: "institution.attendance.read",
   },
   {
     tab: "grading",

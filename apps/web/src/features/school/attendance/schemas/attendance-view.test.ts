@@ -1,20 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   attendanceEntries,
-  attendanceHref,
   attendanceRoster,
-  courseAttendanceState,
-  filterAttendanceCourses,
   filterAttendanceRoster,
   getDominicanToday,
   isAttendanceDate,
   reconcileSavedAttendance,
 } from "./attendance-view";
-import {
-  attendanceDataWithStudents,
-  attendanceOverview,
-  course,
-} from "../tests/attendance-test-data";
+import { attendanceDataWithStudents, attendanceOverview } from "../tests/attendance-test-data";
 
 describe("asistencia por materia y día", () => {
   it("busca estudiantes por nombre, código o identificador nacional sin cambiar el orden ni los registros", () => {
@@ -27,24 +20,6 @@ describe("asistencia por materia y día", () => {
     expect(filterAttendanceRoster(rows, "   ")).toBe(rows);
     expect(rows).toHaveLength(23);
   });
-  it("busca materias, grado y sección y año sin distinguir tildes, mayúsculas ni espacios", () => {
-    const math = { ...course, sectionLabel: "Sexto B · Matutina" };
-    const language = {
-      ...course,
-      teacherAssignmentId: "language",
-      subjectName: "Lengua Española",
-      sectionLabel: "Primero A · Vespertina",
-    };
-    const courses = [math, language];
-    expect(filterAttendanceCourses(courses, "  MATEMATICAS   sexto B 2026-2027  ")).toEqual([math]);
-    expect(filterAttendanceCourses(courses, "espanola vespertina")).toEqual([language]);
-    expect(filterAttendanceCourses(courses, "2026-2027")).toEqual(courses);
-    expect(filterAttendanceCourses(courses, "primero matematicas")).toEqual([]);
-    expect(filterAttendanceCourses(courses, "otra materia")).toEqual([]);
-    expect(filterAttendanceCourses(courses, "   ")).toBe(courses);
-    expect(filterAttendanceCourses([], "matemáticas")).toEqual([]);
-    expect(courses).toEqual([math, language]);
-  });
   it("calcula hoy en República Dominicana antes y después de medianoche UTC", () => {
     expect(getDominicanToday(new Date("2026-12-01T02:00:00Z"))).toBe("2026-11-30");
     expect(getDominicanToday(new Date("2026-12-01T05:00:00Z"))).toBe("2026-12-01");
@@ -53,26 +28,9 @@ describe("asistencia por materia y día", () => {
     "rechaza fecha inválida %s",
     (value) => expect(isAttendanceDate(value)).toBe(false),
   );
-  it("acepta una fecha de calendario y conserva curso y fecha en la navegación", () => {
+  it("acepta una fecha de calendario", () => {
     expect(isAttendanceDate("2028-02-29")).toBe(true);
-    expect(attendanceHref(course.teacherAssignmentId, "2026-11-30")).toBe(
-      `/attendance/${course.teacherAssignmentId}?date=2026-11-30`,
-    );
-    expect(attendanceHref(null, "2026-11-30")).toBe("/attendance?date=2026-11-30");
   });
-  it.each([
-    [0, 0, "Sin estudiantes"],
-    [2, 0, "Pendiente"],
-    [2, 1, "Parcial"],
-    [2, 2, "Registrada"],
-  ])(
-    "calcula estado de curso con %s estudiantes y %s registros",
-    (activeStudentCount, recordedCount, label) => {
-      expect(courseAttendanceState({ ...course, activeStudentCount, recordedCount }).label).toBe(
-        label,
-      );
-    },
-  );
   it("una observación no asigna presencia y no se envía sin elegir un estado", () => {
     const rows = attendanceRoster(attendanceOverview(), {
       "enrollment-a": { status: null, justificationNote: "Llegará más tarde" },
