@@ -1,14 +1,19 @@
 "use client";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StudentIcon } from "../../students/components/student-icon";
 import { StudentFormField } from "../../students/components/student-form-field";
-import { useReinscriptionsWorkspace } from "../hooks/use-reinscriptions-workspace";
+import {
+  useReinscriptionsWorkspace,
+  type WorkspaceView,
+} from "../hooks/use-reinscriptions-workspace";
 import type { DocumentRequirementDto } from "../../admissions/schemas/admission-schemas";
 import type { ReinscriptionOverviewDto } from "../schemas/reinscription-schemas";
 import type { AcademicYearDto, GradeLevelDto, ProblemDetails } from "@/lib/api/types";
+import { ReinscriptionPendingExams } from "./reinscription-pending-exams";
 import { ReinscriptionRecoveryPanel } from "./reinscription-recovery-panel";
 import { ReinscriptionRowPanel } from "./reinscription-row-panel";
 import { ReinscriptionRuleCard } from "./reinscription-rule-card";
@@ -140,9 +145,36 @@ export function ReinscriptionsWorkspace({ canRead, ...data }: Props) {
         </section>
       ) : (
         <>
-          <ReinscriptionRuleCard state={s} />
-          <ReinscriptionSummary state={s} />
-          <ReinscriptionTable state={s} />
+          <SegmentedControl
+            name="reinscription-view"
+            label="Vista de reinscripciones"
+            className={`${styles.tabs} w-full sm:w-auto`}
+            options={[
+              { value: "endOfYear", label: "Fin de año" },
+              {
+                value: "pending",
+                label: (
+                  <>
+                    Asignaturas pendientes
+                    <span className={styles.tabCount}>{s.pendingRows.length}</span>
+                  </>
+                ),
+              },
+            ]}
+            value={s.view}
+            onValueChange={(value) => s.setView(value as WorkspaceView)}
+          />
+          {s.view === "endOfYear" ? (
+            <div key="endOfYear" className={styles.view}>
+              <ReinscriptionRuleCard state={s} />
+              <ReinscriptionSummary state={s} />
+              <ReinscriptionTable state={s} />
+            </div>
+          ) : (
+            <div key="pending" className={styles.view}>
+              <ReinscriptionPendingExams state={s} />
+            </div>
+          )}
         </>
       )}
       {s.canManage && s.panelRow && <ReinscriptionRowPanel state={s} />}

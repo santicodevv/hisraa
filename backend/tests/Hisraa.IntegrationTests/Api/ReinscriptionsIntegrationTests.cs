@@ -39,26 +39,24 @@ public sealed class ReinscriptionsIntegrationTests(PostgresIntegrationDatabaseFi
         var (targetYear, nextGrade) = await CreateNextYearAsync(client, school);
 
         var overview = await OverviewAsync(client, school, targetYear.Id);
-        Assert.Equal(3, overview.Rule.RepeatThreshold);
+        Assert.Equal(3, overview.Rule.MaxPendingSubjects);
         Assert.True(overview.Rule.IsDefault);
         var graded = Assert.Single(overview.Rows);
         Assert.Equal("PendingRecovery", graded.ComputedResult);
         Assert.Equal(1, graded.FailedSubjectsCount);
-        Assert.Equal(60m, Assert.Single(graded.Subjects).FinalScore);
+        var failedSubject = Assert.Single(graded.Subjects);
+        Assert.Equal(60m, failedSubject.FinalScore);
+        Assert.Equal("PendingCompletive", failedSubject.RecoveryStatus);
         Assert.Equal(nextGrade.Id, graded.SuggestedGradeLevelId);
 
-        using (var invalidRule = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, $"{BasePath}/rule", new UpdatePromotionRuleRequest(0)))
+        using (var invalidRule = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, $"{BasePath}/rule", new UpdatePromotionRuleRequest(-1)))
             Assert.Equal(HttpStatusCode.BadRequest, invalidRule.StatusCode);
         using (var rule = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, $"{BasePath}/rule", new UpdatePromotionRuleRequest(1)))
             Assert.Equal(HttpStatusCode.OK, rule.StatusCode);
 
-        var strict = await OverviewAsync(client, school, targetYear.Id);
-        Assert.Equal(1, strict.Rule.RepeatThreshold);
-        Assert.False(strict.Rule.IsDefault);
-        var repeats = Assert.Single(strict.Rows);
-        Assert.Equal("Repeats", repeats.ComputedResult);
-        Assert.Null(Assert.Single(repeats.Subjects).RecoveryStatus);
-        Assert.Equal(repeats.SourceGradeLevelId, repeats.SuggestedGradeLevelId);
+        var updated = await OverviewAsync(client, school, targetYear.Id);
+        Assert.Equal(1, updated.Rule.MaxPendingSubjects);
+        Assert.False(updated.Rule.IsDefault);
     }
 
     [Fact]

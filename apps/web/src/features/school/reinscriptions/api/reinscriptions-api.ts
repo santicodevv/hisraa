@@ -1,6 +1,8 @@
 import { bffFetch } from "@/lib/api/bff-client";
 import type { ApiResult } from "@/lib/api/types";
 import type {
+  CarriedSubjectDto,
+  SavePendingExamRequest,
   ReinscriptionOverviewDto,
   ReinscriptionRuleDto,
   ReinscriptionSubjectDto,
@@ -16,12 +18,12 @@ export async function fetchReinscriptionRule(): Promise<ApiResult<ReinscriptionR
 }
 
 export async function updateReinscriptionRule(
-  repeatThreshold: number,
+  maxPendingSubjects: number,
   csrfToken: string,
 ): Promise<ApiResult<ReinscriptionRuleDto>> {
   return bffFetch<ReinscriptionRuleDto>(`${base}/rule`, {
     method: "PUT",
-    body: { repeatThreshold },
+    body: { maxPendingSubjects },
     csrfToken,
   });
 }
@@ -46,6 +48,17 @@ export async function saveSubjectRecovery(
   csrfToken: string,
 ): Promise<ApiResult<ReinscriptionSubjectDto>> {
   return bffFetch<ReinscriptionSubjectDto>(`${base}/recoveries`, {
+    method: "PUT",
+    body: payload,
+    csrfToken,
+  });
+}
+
+export async function savePendingExam(
+  payload: SavePendingExamRequest,
+  csrfToken: string,
+): Promise<ApiResult<CarriedSubjectDto>> {
+  return bffFetch<CarriedSubjectDto>(`${base}/pending-exams`, {
     method: "PUT",
     body: payload,
     csrfToken,

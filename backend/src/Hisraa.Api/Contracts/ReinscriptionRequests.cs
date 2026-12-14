@@ -2,7 +2,7 @@ using FluentValidation;
 
 namespace Hisraa.Api.Contracts;
 
-public sealed record UpdatePromotionRuleRequest(int RepeatThreshold);
+public sealed record UpdatePromotionRuleRequest(int MaxPendingSubjects);
 
 public sealed record ReinscriptionItemRequest(
     Guid SourceEnrollmentId,
@@ -18,8 +18,8 @@ public sealed class UpdatePromotionRuleRequestValidator : AbstractValidator<Upda
 {
     public UpdatePromotionRuleRequestValidator()
     {
-        RuleFor(x => x.RepeatThreshold).InclusiveBetween(1, 20)
-            .WithMessage("El número de asignaturas reprobadas para repetir debe estar entre 1 y 20.");
+        RuleFor(x => x.MaxPendingSubjects).InclusiveBetween(0, 20)
+            .WithMessage("El máximo de asignaturas pendientes para pasar de grado debe estar entre 0 y 20.");
     }
 }
 
@@ -65,5 +65,18 @@ public sealed class RecordSubjectRecoveryRequestValidator : AbstractValidator<Re
             .WithMessage("La completiva debe estar entre 0 y 100.");
         RuleFor(x => x.ExtraordinaryScore).InclusiveBetween(0, 100).When(x => x.ExtraordinaryScore.HasValue)
             .WithMessage("La extraordinaria debe estar entre 0 y 100.");
+    }
+}
+
+public sealed record RecordPendingExamRequest(Guid SourceEnrollmentId, Guid SubjectId, decimal? ExamScore);
+
+public sealed class RecordPendingExamRequestValidator : AbstractValidator<RecordPendingExamRequest>
+{
+    public RecordPendingExamRequestValidator()
+    {
+        RuleFor(x => x.SourceEnrollmentId).NotEmpty().WithMessage("Selecciona el estudiante.");
+        RuleFor(x => x.SubjectId).NotEmpty().WithMessage("Selecciona la asignatura.");
+        RuleFor(x => x.ExamScore).InclusiveBetween(0, 100).When(x => x.ExamScore.HasValue)
+            .WithMessage("La nota del examen debe estar entre 0 y 100.");
     }
 }

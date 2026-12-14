@@ -833,9 +833,9 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
-                    b.Property<int>("RepeatThreshold")
+                    b.Property<int>("MaxPendingSubjects")
                         .HasColumnType("integer")
-                        .HasColumnName("repeat_threshold");
+                        .HasColumnName("max_pending_subjects");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -853,7 +853,7 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
 
                     b.ToTable("promotion_rules", null, t =>
                         {
-                            t.HasCheckConstraint("ck_promotion_rules_threshold", "repeat_threshold BETWEEN 1 AND 20");
+                            t.HasCheckConstraint("ck_promotion_rules_max_pending", "max_pending_subjects BETWEEN 0 AND 20");
                         });
                 });
 
@@ -994,6 +994,11 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("notes");
 
+                    b.PrimitiveCollection<List<Guid>>("PendingSubjectIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("pending_subject_ids");
+
                     b.PrimitiveCollection<List<Guid>>("ReceivedRequirementIds")
                         .IsRequired()
                         .HasColumnType("uuid[]")
@@ -1075,6 +1080,11 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("extraordinary_score");
 
+                    b.Property<decimal?>("PendingExamScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("pending_exam_score");
+
                     b.Property<Guid>("RecordedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("recorded_by_user_id");
@@ -1101,7 +1111,7 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
 
                     b.ToTable("subject_recoveries", null, t =>
                         {
-                            t.HasCheckConstraint("ck_subject_recoveries_scores", "(completive_score IS NULL OR completive_score BETWEEN 0 AND 100) AND (extraordinary_score IS NULL OR extraordinary_score BETWEEN 0 AND 100) AND (extraordinary_score IS NULL OR completive_score IS NOT NULL)");
+                            t.HasCheckConstraint("ck_subject_recoveries_scores", "(completive_score IS NULL OR completive_score BETWEEN 0 AND 100) AND (extraordinary_score IS NULL OR extraordinary_score BETWEEN 0 AND 100) AND (extraordinary_score IS NULL OR completive_score IS NOT NULL) AND (pending_exam_score IS NULL OR pending_exam_score BETWEEN 0 AND 100)");
                         });
                 });
 

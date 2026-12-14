@@ -7,13 +7,18 @@ import { usePanelExitRegistration } from "../../hooks/use-school-panel-motion";
 import {
   fetchReinscriptionOverview,
   saveReinscriptions,
+  savePendingExam,
   saveSubjectRecovery,
   updateReinscriptionRule,
 } from "../api/reinscriptions-api";
 import {
   REINSCRIPTION_MAX_ITEMS,
   buildReinscriptionItems,
+  buildPendingExamRequest,
   buildSubjectRecoveryRequest,
+  filterPendingExamRows,
+  listPendingExamRows,
+  pendingExamDraftKey,
   recoveryDraftKey,
   describeBlockers,
   filterReinscriptionRows,
@@ -26,6 +31,8 @@ import {
   selectReinscriptionRequirements,
   summarizeReinscriptions,
   toSaveReinscriptionsRequest,
+  type PendingExamDrafts,
+  type PendingExamFilter,
   type RecoveryDraft,
   type RecoveryDrafts,
   type ReinscriptionDecisionFilter,
@@ -54,6 +61,8 @@ export interface UseReinscriptionsWorkspaceParams {
 function toProblem(result: { problem: ProblemDetails; status: number }): ProblemDetails {
   return localizeReinscriptionProblem({ ...result.problem, status: result.status });
 }
+
+export type WorkspaceView = "endOfYear" | "pending";
 
 export function useReinscriptionsWorkspace({
   initialOverview,
@@ -84,6 +93,11 @@ export function useReinscriptionsWorkspace({
   const [panelRowId, setPanelRowId] = useState<string | null>(null);
   const [recoveryRowId, setRecoveryRowId] = useState<string | null>(null);
   const [recoveryDrafts, setRecoveryDrafts] = useState<RecoveryDrafts>({});
+  const [view, setView] = useState<WorkspaceView>("endOfYear");
+  const [pendingFilter, setPendingFilter] = useState<PendingExamFilter>("all");
+  const [pendingQuery, setPendingQuery] = useState("");
+  const [pendingPage, setPendingPageState] = useState({ key: "", page: 1 });
+  const [pendingDrafts, setPendingDrafts] = useState<PendingExamDrafts>({});
   const [ruleEditing, setRuleEditing] = useState(false);
   const [problem, setProblem] = useState<ProblemDetails | null>(initialProblem);
   const [formProblem, setFormProblem] = useState<ProblemDetails | null>(null);
@@ -138,6 +152,24 @@ export function useReinscriptionsWorkspace({
     (page: number) => setPageState({ key: filterKey, page }),
     [filterKey],
   );
+  const pendingRows = useMemo(() => listPendingExamRows(rows), [rows]);
+  const pendingFiltered = useMemo(
+    () => filterPendingExamRows(rows, { status: pendingFilter, query: pendingQuery }),
+    [rows, pendingFilter, pendingQuery],
+  );
+  const pendingKey = `${pendingFilter}|${pendingQuery}|${overview?.sourceAcademicYearId ?? ""}`;
+  const pendingPaged = useMemo(
+    () =>
+      paginateReinscriptionRows(
+        pendingFiltered,
+        pendingPage.key === pendingKey ? pendingPage.page : 1,
+      ),
+    [pendingFiltered, pendingPage, pendingKey],
+  );
+  const setPendingPage = useCallback(
+    (page: number) => setPendingPageState({ key: pendingKey, page }),
+    [pendingKey],
+  );
   const panelRow = useMemo(
     () => rows.find((row) => row.sourceEnrollmentId === panelRowId) ?? null,
     [rows, panelRowId],
@@ -159,7 +191,7 @@ export function useReinscriptionsWorkspace({
 
   const ruleForm = useForm<ReinscriptionRuleFormValues>({
     resolver: zodResolver(reinscriptionRuleSchema),
-    defaultValues: { repeatThreshold: initialOverview?.rule.repeatThreshold ?? 3 },
+    defaultValues: { maxPendingSubjects: initialOverview?.rule.maxPendingSubjects ?? 2 },
   });
 
   const resetWorkingState = () => {
@@ -169,6 +201,7 @@ export function useReinscriptionsWorkspace({
     setPanelRowId(null);
     setRecoveryRowId(null);
     setRecoveryDrafts({});
+    setPendingDrafts({});
     setBlockMessage(null);
   };
 
@@ -180,7 +213,7 @@ export function useReinscriptionsWorkspace({
         setOverview(result.data);
         setAvailable(true);
         setProblem(null);
-        ruleForm.reset({ repeatThreshold: result.data.rule.repeatThreshold });
+        ruleForm.reset({ maxPendingSubjects: result.data.rule.maxPendingSubjects });
       } else {
         setProblem(toProblem(result));
         if (!keepWork) setOverview(null);
@@ -197,6 +230,8 @@ export function useReinscriptionsWorkspace({
     setDecisionFilter("all");
     setSectionFilter("all");
     setQuery("");
+    setPendingFilter("all");
+    setPendingQuery("");
     setFormProblem(null);
     resetWorkingState();
     loadOverview(sourceId, targetId);
@@ -292,6 +327,41 @@ export function useReinscriptionsWorkspace({
     });
   };
 
+  const updatePendingDraft = (enrollmentId: string, subjectId: string, value: string) => {
+    setFormProblem(null);
+    const key = pendingExamDraftKey(enrollmentId, subjectId);
+    setPendingDrafts((current) => ({ ...current, [key]: value }));
+  };
+  /** Guarda el examen de una asignatura pendiente y recarga la vista general. */
+  const savePendingScore = (enrollmentId: string, subjectId: string) => {
+    if (!canManage) return;
+    const subject = rows
+      .find((row) => row.sourceEnrollmentId === enrollmentId)
+      ?.carriedSubjects.find((item) => item.subjectId === subjectId);
+    if (!subject) return;
+    const key = pendingExamDraftKey(enrollmentId, subjectId);
+    const build = buildPendingExamRequest(subject, pendingDrafts[key]);
+    if (!build.ok) {
+      setProblem({ title: "Nota inválida", detail: build.message, status: 400 });
+      return;
+    }
+    setProblem(null);
+    startTransition(async () => {
+      const result = await savePendingExam(build.request, csrfToken);
+      if (!result.ok) {
+        setProblem(toProblem(result));
+        return;
+      }
+      setPendingDrafts((current) =>
+        Object.fromEntries(Object.entries(current).filter(([item]) => item !== key)),
+      );
+      const refreshed = await fetchReinscriptionOverview(sourceYearId, targetYearId);
+      if (refreshed.ok) setOverview(refreshed.data);
+      else setProblem(toProblem(refreshed));
+      setFeedback({ tone: "success", title: `Examen de ${subject.subjectName} guardado` });
+    });
+  };
+
   const submit = (targets: readonly ReinscriptionRowDto[], status: ReinscriptionStatus) => {
     if (!canManage || !overview || !targets.length) return;
     setBlockMessage(null);
@@ -345,7 +415,7 @@ export function useReinscriptionsWorkspace({
 
   const openRuleEditor = () => {
     if (!canManage || !overview) return;
-    ruleForm.reset({ repeatThreshold: overview.rule.repeatThreshold });
+    ruleForm.reset({ maxPendingSubjects: overview.rule.maxPendingSubjects });
     setFormProblem(null);
     setRuleEditing(true);
   };
@@ -357,14 +427,14 @@ export function useReinscriptionsWorkspace({
     if (!canManage) return;
     setFormProblem(null);
     startTransition(async () => {
-      const result = await updateReinscriptionRule(values.repeatThreshold, csrfToken);
+      const result = await updateReinscriptionRule(values.maxPendingSubjects, csrfToken);
       if (!result.ok) {
         setFormProblem(toProblem(result));
         return;
       }
       setOverview((current) => (current ? { ...current, rule: result.data } : current));
       setRuleEditing(false);
-      setFeedback({ tone: "success", title: "Regla de repitencia actualizada" });
+      setFeedback({ tone: "success", title: "Regla de promoción actualizada" });
       loadOverview(sourceYearId, targetYearId, true);
     });
   });
@@ -375,6 +445,19 @@ export function useReinscriptionsWorkspace({
     filtered,
     paged,
     setPage,
+    view,
+    setView,
+    pendingRows,
+    pendingFiltered,
+    pendingPaged,
+    setPendingPage,
+    pendingFilter,
+    setPendingFilter,
+    pendingQuery,
+    setPendingQuery,
+    pendingDrafts,
+    updatePendingDraft,
+    savePendingScore,
     summary,
     requirements,
     academicYears,

@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ReinscriptionsWorkspace } from "./reinscriptions-workspace";
-import { row, subject } from "../schemas/reinscription-schemas.test";
+import { carried, row, subject } from "../schemas/reinscription-schemas.test";
 import type { ReinscriptionOverviewDto } from "../schemas/reinscription-schemas";
 import type { AcademicYearDto } from "@/lib/api/types";
 
@@ -41,7 +41,7 @@ function overview(rows = [row()]): ReinscriptionOverviewDto {
     sourceAcademicYearId: years[0]!.id,
     targetAcademicYearId: years[1]!.id,
     minPassingScore: 70,
-    rule: { repeatThreshold: 3, isDefault: true },
+    rule: { maxPendingSubjects: 2, isDefault: true },
     rows,
   };
 }
@@ -196,5 +196,32 @@ describe("estados del workspace de reinscripciones", () => {
       }),
     );
     expect(markup).toContain("No hay años escolares disponibles");
+  });
+
+  it("muestra las pestañas con el conteo de estudiantes que deben asignaturas", () => {
+    const debtor = row({ carriedSubjects: [carried(), carried({ subjectName: "Química" })] });
+    const markup = renderToStaticMarkup(
+      createElement(ReinscriptionsWorkspace, { ...props(), initialOverview: overview([debtor]) }),
+    );
+    expect(markup).toContain("Fin de año");
+    expect(markup).toContain("Asignaturas pendientes");
+    expect(markup).toContain("Debe 2");
+    expect(markup).toContain("Pasa de grado debiendo hasta 2 asignaturas; con más, repite.");
+  });
+
+  it("detalla las asignaturas que arrastra un promovido con pendientes", () => {
+    const withPending = row({
+      computedResult: "PromotedWithPending",
+      failedSubjectsCount: 1,
+      subjects: [subject({ subjectName: "Biología", recoveryStatus: "Failed" })],
+    });
+    const markup = renderToStaticMarkup(
+      createElement(ReinscriptionsWorkspace, {
+        ...props(),
+        initialOverview: overview([withPending]),
+      }),
+    );
+    expect(markup).toContain("Promovido con pendientes");
+    expect(markup).toContain("Pasaría debiendo: Biología");
   });
 });

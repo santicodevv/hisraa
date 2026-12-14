@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Hisraa.Api.Contracts;
 using Hisraa.IntegrationTests.Evaluation;
 using Hisraa.IntegrationTests.Infrastructure;
@@ -55,7 +56,7 @@ public sealed class SubjectRecoveryIntegrationTests(PostgresIntegrationDatabaseF
     }
 
     [Fact]
-    public async Task FailedExtraordinary_MeansStudentRepeats()
+    public async Task FailedExtraordinary_PromotesWithPendingSubject_UpToTheLimit()
     {
         await using var scenario = new EvaluationScenario(fixture);
         using var client = scenario.CreateClient();
@@ -63,13 +64,21 @@ public sealed class SubjectRecoveryIntegrationTests(PostgresIntegrationDatabaseF
         await GradeAllPeriodsAsync(scenario, client, school, 60m);
         var (targetYear, _) = await ReinscriptionsIntegrationTests.CreateNextYearAsync(client, school);
 
-        // Completiva 65 (no aprueba) y extraordinaria 60 × 30 % + 65 × 70 % = 63,5 → repite.
+        // Completiva 65 (no aprueba) y extraordinaria 60 × 30 % + 65 × 70 % = 63,5: pasa debiendo la asignatura.
         using (var response = await RecordAsync(client, school, 70m, 65m))
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var row = Assert.Single((await ReinscriptionsIntegrationTests.OverviewAsync(client, school, targetYear.Id)).Rows);
-        Assert.Equal("Repeats", row.ComputedResult);
-        Assert.Equal(row.SourceGradeLevelId, row.SuggestedGradeLevelId);
+        Assert.Equal("PromotedWithPending", row.ComputedResult);
+        Assert.NotEqual(row.SourceGradeLevelId, row.SuggestedGradeLevelId);
         Assert.Equal("Failed", Assert.Single(row.Subjects).RecoveryStatus);
+
+        // Sin asignaturas pendientes permitidas, la misma reprobada hace repetir.
+        using (var strict = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, "/api/tenant/reinscriptions/rule",
+                   new UpdatePromotionRuleRequest(0)))
+            Assert.Equal(HttpStatusCode.OK, strict.StatusCode);
+        var repeats = Assert.Single((await ReinscriptionsIntegrationTests.OverviewAsync(client, school, targetYear.Id)).Rows);
+        Assert.Equal("Repeats", repeats.ComputedResult);
+        Assert.Equal(repeats.SourceGradeLevelId, repeats.SuggestedGradeLevelId);
     }
 
     [Fact]
@@ -113,6 +122,9 @@ public sealed class SubjectRecoveryIntegrationTests(PostgresIntegrationDatabaseF
         await GradeAllPeriodsAsync(scenario, client, school, 60m, policy);
         await GradeAllPeriodsAsync(scenario, client, school, 60m, policy, science.Id);
         var (targetYear, nextGrade) = await ReinscriptionsIntegrationTests.CreateNextYearAsync(client, school);
+        using (var strict = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, "/api/tenant/reinscriptions/rule",
+                   new UpdatePromotionRuleRequest(0)))
+            Assert.Equal(HttpStatusCode.OK, strict.StatusCode);
 
         using (var save = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, "/api/tenant/reinscriptions",
                    new SaveReinscriptionsRequest(school.YearId, targetYear.Id,
@@ -132,6 +144,54 @@ public sealed class SubjectRecoveryIntegrationTests(PostgresIntegrationDatabaseF
         using var notRequired = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, RecoveryPath,
             new RecordSubjectRecoveryRequest(school.YearId, school.EnrollmentId, science.Id, 90m, null));
         await EvaluationScenario.AssertProblemAsync(notRequired, HttpStatusCode.Conflict, "Recovery.NotRequired");
+    }
+
+    [Fact]
+    public async Task PendingSubject_IsCarried_AndSettledWithAnExam()
+    {
+        await using var scenario = new EvaluationScenario(fixture);
+        using var client = scenario.CreateClient();
+        var school = await scenario.CreateSchoolAsync(client);
+        var other = await scenario.CreateSchoolAsync(client);
+        await GradeAllPeriodsAsync(scenario, client, school, 60m);
+        var (targetYear, nextGrade) = await ReinscriptionsIntegrationTests.CreateNextYearAsync(client, school);
+        using (var failed = await RecordAsync(client, school, 70m, 65m))
+            Assert.Equal(HttpStatusCode.OK, failed.StatusCode);
+
+        using (var notCarried = await SendPendingExamAsync(client, school, 80m))
+            await EvaluationScenario.AssertProblemAsync(notCarried, HttpStatusCode.NotFound, "PendingSubject.NotFound");
+
+        using (var save = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, "/api/tenant/reinscriptions",
+                   new SaveReinscriptionsRequest(school.YearId, targetYear.Id,
+                       [new ReinscriptionItemRequest(school.EnrollmentId, "Reinscribed", TargetGradeLevelId: nextGrade.Id)])))
+            Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+        var row = Assert.Single((await ReinscriptionsIntegrationTests.OverviewAsync(client, school, targetYear.Id)).Rows);
+        Assert.Equal("PromotedWithPending", row.FinalResult);
+        Assert.Equal([school.SubjectId], row.PendingSubjectIds);
+
+        var burned = await ReadAsync<CarriedSubjectDto>(await SendPendingExamAsync(client, school, 50m));
+        Assert.Equal("Failed", burned.Status);
+        var passed = await ReadAsync<CarriedSubjectDto>(await SendPendingExamAsync(client, school, 80m));
+        Assert.Equal("Passed", passed.Status);
+        Assert.Equal(80m, passed.ExamScore);
+        Assert.Equal("Matemáticas", passed.SubjectName);
+
+        using (var foreign = await EvaluationScenario.SendAsync(client, other.Director, HttpMethod.Put, "/api/tenant/reinscriptions/pending-exams",
+                   new RecordPendingExamRequest(school.EnrollmentId, school.SubjectId, 90m)))
+            await EvaluationScenario.AssertProblemAsync(foreign, HttpStatusCode.NotFound, "PendingSubject.NotFound");
+    }
+
+    private static Task<HttpResponseMessage> SendPendingExamAsync(HttpClient client, EvaluationScenario.School school, decimal? score) =>
+        EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, "/api/tenant/reinscriptions/pending-exams",
+            new RecordPendingExamRequest(school.EnrollmentId, school.SubjectId, score));
+
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
+    {
+        using (response)
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<T>())!;
+        }
     }
 
     private static Task<HttpResponseMessage> RecordAsync(HttpClient client, EvaluationScenario.School school, decimal? completive, decimal? extraordinary) =>

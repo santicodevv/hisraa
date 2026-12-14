@@ -18,12 +18,27 @@ public sealed class SubjectRecoveryTests
     }
 
     [Fact]
-    public void EvaluateWithRecovery_PromotesOnlyWhenAllFailedSubjectsAreRecovered()
+    public void Evaluate_AppliesRecoveryAndPendingSubjectLimit()
     {
-        Assert.Equal(PromotionResult.Promoted, SubjectRecovery.EvaluateWithRecovery(2, 0, 3, [RecoveryStatus.Recovered, RecoveryStatus.Recovered]));
-        Assert.Equal(PromotionResult.PendingRecovery, SubjectRecovery.EvaluateWithRecovery(2, 0, 3, [RecoveryStatus.Recovered, RecoveryStatus.PendingExtraordinary]));
-        Assert.Equal(PromotionResult.Repeats, SubjectRecovery.EvaluateWithRecovery(2, 0, 3, [RecoveryStatus.Recovered, RecoveryStatus.Failed]));
-        Assert.Equal(PromotionResult.Repeats, SubjectRecovery.EvaluateWithRecovery(3, 0, 3, [RecoveryStatus.Recovered, RecoveryStatus.Recovered, RecoveryStatus.Recovered]));
-        Assert.Equal(PromotionResult.Promoted, SubjectRecovery.EvaluateWithRecovery(0, 0, 3, []));
+        PromotionResult Eval(RecoveryStatus[] failed, PendingSubjectStatus[]? carried = null, int incomplete = 0) =>
+            PromotionRule.Evaluate(incomplete, failed, carried ?? [], 3);
+
+        Assert.Equal(PromotionResult.Promoted, Eval([]));
+        Assert.Equal(PromotionResult.Promoted, Eval([RecoveryStatus.Recovered, RecoveryStatus.Recovered]));
+        Assert.Equal(PromotionResult.PendingRecovery, Eval([RecoveryStatus.Recovered, RecoveryStatus.PendingExtraordinary]));
+        Assert.Equal(PromotionResult.PromotedWithPending, Eval([RecoveryStatus.Failed, RecoveryStatus.Failed, RecoveryStatus.Failed]));
+        Assert.Equal(PromotionResult.Repeats, Eval([RecoveryStatus.Failed, RecoveryStatus.Failed, RecoveryStatus.Failed, RecoveryStatus.Failed]));
+        Assert.Equal(PromotionResult.Incomplete, Eval([RecoveryStatus.Failed], incomplete: 1));
+    }
+
+    [Fact]
+    public void Evaluate_FailedPendingExam_Burns_AndPendingExamBlocksPromotion()
+    {
+        Assert.Equal(PromotionResult.Repeats, PromotionRule.Evaluate(0, [], [PendingSubjectStatus.Passed, PendingSubjectStatus.Failed], 3));
+        Assert.Equal(PromotionResult.PendingRecovery, PromotionRule.Evaluate(0, [], [PendingSubjectStatus.Pending], 3));
+        Assert.Equal(PromotionResult.Promoted, PromotionRule.Evaluate(0, [], [PendingSubjectStatus.Passed], 3));
+        Assert.Equal(PendingSubjectStatus.Failed, SubjectRecovery.ResolvePendingExam(69.99m, 70m));
+        Assert.Equal(PendingSubjectStatus.Passed, SubjectRecovery.ResolvePendingExam(70m, 70m));
+        Assert.Equal(PendingSubjectStatus.Pending, SubjectRecovery.ResolvePendingExam(null, 70m));
     }
 }

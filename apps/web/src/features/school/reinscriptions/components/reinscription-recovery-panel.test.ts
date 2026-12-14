@@ -25,7 +25,7 @@ function state(over: Partial<ReinscriptionsWorkspaceState> = {}): Reinscriptions
       sourceAcademicYearId: randomUUID(),
       targetAcademicYearId: randomUUID(),
       minPassingScore: 70,
-      rule: { repeatThreshold: 3, isDefault: true },
+      rule: { maxPendingSubjects: 2, isDefault: true },
       rows: [recoveryRow],
     },
     recoveryRow,

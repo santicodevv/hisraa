@@ -11,11 +11,11 @@ internal sealed class PromotionRuleConfiguration : IEntityTypeConfiguration<Prom
     public void Configure(EntityTypeBuilder<PromotionRule> builder)
     {
         builder.ToTable("promotion_rules", table =>
-            table.HasCheckConstraint("ck_promotion_rules_threshold", "repeat_threshold BETWEEN 1 AND 20"));
+            table.HasCheckConstraint("ck_promotion_rules_max_pending", "max_pending_subjects BETWEEN 0 AND 20"));
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
-        builder.Property(x => x.RepeatThreshold).HasColumnName("repeat_threshold").IsRequired();
+        builder.Property(x => x.MaxPendingSubjects).HasColumnName("max_pending_subjects").IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
         builder.HasIndex(x => x.TenantId).IsUnique().HasDatabaseName("ux_promotion_rules_tenant");
@@ -44,6 +44,7 @@ internal sealed class StudentReinscriptionConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.FinalResult).HasColumnName("final_result").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(x => x.FailedSubjectsCount).HasColumnName("failed_subjects_count").IsRequired();
         builder.Property(x => x.ReceivedRequirementIds).HasColumnName("received_requirement_ids").HasColumnType("uuid[]").IsRequired();
+        builder.Property(x => x.PendingSubjectIds).HasColumnName("pending_subject_ids").HasColumnType("uuid[]").IsRequired();
         builder.Property(x => x.Notes).HasColumnName("notes").HasMaxLength(1000);
         builder.Property(x => x.DecidedByUserId).HasColumnName("decided_by_user_id").IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
@@ -75,7 +76,8 @@ internal sealed class SubjectRecoveryConfiguration : IEntityTypeConfiguration<Su
             table.HasCheckConstraint("ck_subject_recoveries_scores",
                 "(completive_score IS NULL OR completive_score BETWEEN 0 AND 100) AND " +
                 "(extraordinary_score IS NULL OR extraordinary_score BETWEEN 0 AND 100) AND " +
-                "(extraordinary_score IS NULL OR completive_score IS NOT NULL)");
+                "(extraordinary_score IS NULL OR completive_score IS NOT NULL) AND " +
+                "(pending_exam_score IS NULL OR pending_exam_score BETWEEN 0 AND 100)");
         });
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
@@ -84,6 +86,7 @@ internal sealed class SubjectRecoveryConfiguration : IEntityTypeConfiguration<Su
         builder.Property(x => x.SubjectId).HasColumnName("subject_id").IsRequired();
         builder.Property(x => x.CompletiveScore).HasColumnName("completive_score").HasPrecision(5, 2);
         builder.Property(x => x.ExtraordinaryScore).HasColumnName("extraordinary_score").HasPrecision(5, 2);
+        builder.Property(x => x.PendingExamScore).HasColumnName("pending_exam_score").HasPrecision(5, 2);
         builder.Property(x => x.RecordedByUserId).HasColumnName("recorded_by_user_id").IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");

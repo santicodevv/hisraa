@@ -8,7 +8,8 @@ public enum PromotionResult
     Promoted = 1,
     PendingRecovery = 2,
     Repeats = 3,
-    Incomplete = 4
+    Incomplete = 4,
+    PromotedWithPending = 5
 }
 
 public enum ReinscriptionStatus
@@ -18,20 +19,22 @@ public enum ReinscriptionStatus
 }
 
 /// <summary>
-/// Regla de promoción de fin de año editable por colegio. Por defecto: 3 o más asignaturas reprobadas = repite;
-/// de 1 a (umbral − 1) = pendiente de recuperación. El mínimo aprobatorio viene de la política de evaluación del año.
+/// Regla de promoción de fin de año editable por colegio (esquema escolar RD). Todas las asignaturas reprobadas van a
+/// completiva y, si no aprueban, a extraordinaria. Si después quedan reprobadas hasta <see cref="MaxPendingSubjects"/>
+/// (3 por defecto), el estudiante pasa de grado debiéndolas; si quedan más, repite. Las que debe se saldan el año
+/// siguiente con un examen aparte: si reprueba alguno, repite el grado que esté cursando.
 /// </summary>
 public sealed class PromotionRule : TenantScopedEntity
 {
-    public const int DefaultRepeatThreshold = 3;
+    public const int DefaultMaxPendingSubjects = 3;
 
-    public int RepeatThreshold { get; private set; } = DefaultRepeatThreshold;
+    public int MaxPendingSubjects { get; private set; } = DefaultMaxPendingSubjects;
 
     private PromotionRule()
     {
     }
 
-    public static Result<PromotionRule> Create(Guid tenantId, int repeatThreshold)
+    public static Result<PromotionRule> Create(Guid tenantId, int maxPendingSubjects)
     {
         if (tenantId == Guid.Empty)
         {
@@ -39,25 +42,31 @@ public sealed class PromotionRule : TenantScopedEntity
         }
 
         var rule = new PromotionRule { Id = Guid.CreateVersion7(), TenantId = tenantId };
-        var changed = rule.Change(repeatThreshold);
+        var changed = rule.Change(maxPendingSubjects);
         return changed.IsFailure ? Result.Failure<PromotionRule>(changed.Error) : Result.Success(rule);
     }
 
-    public Result Change(int repeatThreshold)
+    public Result Change(int maxPendingSubjects)
     {
-        if (repeatThreshold is < 1 or > 20)
+        if (maxPendingSubjects is < 0 or > 20)
         {
-            return Result.Failure(Error.Validation("PromotionRule.InvalidThreshold", "El número de asignaturas reprobadas para repetir debe estar entre 1 y 20."));
+            return Result.Failure(Error.Validation("PromotionRule.InvalidMaxPending",
+                "El máximo de asignaturas pendientes para pasar de grado debe estar entre 0 y 20."));
         }
 
-        RepeatThreshold = repeatThreshold;
+        MaxPendingSubjects = maxPendingSubjects;
         MarkUpdated();
         return Result.Success();
     }
 
-    public static PromotionResult Evaluate(int failedSubjects, int incompleteSubjects, int repeatThreshold)
+    /// <summary>Resultado de fin de año con recuperaciones del año y exámenes de asignaturas pendientes del anterior.</summary>
+    public static PromotionResult Evaluate(
+        int incompleteSubjects,
+        IReadOnlyCollection<RecoveryStatus> failedSubjectStatuses,
+        IReadOnlyCollection<PendingSubjectStatus> carriedSubjectStatuses,
+        int maxPendingSubjects)
     {
-        if (failedSubjects >= repeatThreshold)
+        if (carriedSubjectStatuses.Contains(PendingSubjectStatus.Failed))
         {
             return PromotionResult.Repeats;
         }
@@ -67,8 +76,27 @@ public sealed class PromotionRule : TenantScopedEntity
             return PromotionResult.Incomplete;
         }
 
-        return failedSubjects > 0 ? PromotionResult.PendingRecovery : PromotionResult.Promoted;
+        var stillFailed = failedSubjectStatuses.Count(x => x == RecoveryStatus.Failed);
+        if (stillFailed > maxPendingSubjects)
+        {
+            return PromotionResult.Repeats;
+        }
+
+        if (failedSubjectStatuses.Any(x => x is RecoveryStatus.PendingCompletive or RecoveryStatus.PendingExtraordinary)
+            || carriedSubjectStatuses.Contains(PendingSubjectStatus.Pending))
+        {
+            return PromotionResult.PendingRecovery;
+        }
+
+        return stillFailed > 0 ? PromotionResult.PromotedWithPending : PromotionResult.Promoted;
     }
+}
+
+public enum PendingSubjectStatus
+{
+    Pending = 1,
+    Passed = 2,
+    Failed = 3
 }
 
 /// <summary>
@@ -86,6 +114,8 @@ public sealed class StudentReinscription : TenantScopedEntity
     public PromotionResult FinalResult { get; private set; }
     public int FailedSubjectsCount { get; private set; }
     public List<Guid> ReceivedRequirementIds { get; private set; } = [];
+    /// <summary>Asignaturas que el estudiante debe y arrastra al año destino (solo con resultado PromotedWithPending).</summary>
+    public List<Guid> PendingSubjectIds { get; private set; } = [];
     public string? Notes { get; private set; }
     public Guid DecidedByUserId { get; private set; }
 
@@ -127,9 +157,10 @@ public sealed class StudentReinscription : TenantScopedEntity
     /// Actualiza la decisión guardada cuando cambia el resultado por una recuperación. Si el resultado final no
     /// fue corregido a mano, sigue al calculado y, al reinscribir, también el grado sugerido.
     /// </summary>
-    public bool ApplyRecoveryOutcome(PromotionResult computed, Guid? suggestedGradeLevelId, int failedSubjectsCount)
+    public bool ApplyRecoveryOutcome(PromotionResult computed, Guid? suggestedGradeLevelId, int failedSubjectsCount, IReadOnlyList<Guid> pendingSubjectIds)
     {
-        if (computed == ComputedResult || computed == PromotionResult.Incomplete)
+        if (computed == PromotionResult.Incomplete
+            || (computed == ComputedResult && (FinalResult != PromotionResult.PromotedWithPending || PendingSubjectIds.SequenceEqual(pendingSubjectIds))))
         {
             return false;
         }
@@ -140,6 +171,7 @@ public sealed class StudentReinscription : TenantScopedEntity
         if (followsComputed)
         {
             FinalResult = computed;
+            PendingSubjectIds = computed == PromotionResult.PromotedWithPending ? pendingSubjectIds.Distinct().ToList() : [];
             if (Status == ReinscriptionStatus.Reinscribed && suggestedGradeLevelId is { } grade && grade != Guid.Empty)
             {
                 TargetGradeLevelId = grade;
@@ -173,6 +205,9 @@ public sealed class StudentReinscription : TenantScopedEntity
         FinalResult = decision.FinalResult;
         FailedSubjectsCount = Math.Max(0, decision.FailedSubjectsCount);
         ReceivedRequirementIds = decision.ReceivedRequirementIds.Where(x => x != Guid.Empty).Distinct().ToList();
+        PendingSubjectIds = decision.FinalResult == PromotionResult.PromotedWithPending
+            ? decision.PendingSubjectIds.Where(x => x != Guid.Empty).Distinct().ToList()
+            : [];
         Notes = string.IsNullOrWhiteSpace(decision.Notes) ? null : decision.Notes.Trim()[..Math.Min(decision.Notes.Trim().Length, 1000)];
         DecidedByUserId = actorUserId;
         return Result.Success();
@@ -186,7 +221,8 @@ public sealed record ReinscriptionDecision(
     PromotionResult FinalResult,
     int FailedSubjectsCount,
     IReadOnlyList<Guid> ReceivedRequirementIds,
-    string? Notes);
+    string? Notes,
+    IReadOnlyList<Guid> PendingSubjectIds);
 
 public enum RecoveryStatus
 {
@@ -214,6 +250,9 @@ public sealed class SubjectRecovery : TenantScopedEntity
     public decimal? CompletiveScore { get; private set; }
 
     public decimal? ExtraordinaryScore { get; private set; }
+
+    /// <summary>Examen del año siguiente para saldar la asignatura cuando el estudiante pasó de grado debiéndola.</summary>
+    public decimal? PendingExamScore { get; private set; }
 
     public Guid RecordedByUserId { get; private set; }
 
@@ -266,6 +305,26 @@ public sealed class SubjectRecovery : TenantScopedEntity
         return Result.Success();
     }
 
+    public Result RecordPendingExam(decimal? score, Guid actorUserId)
+    {
+        if (score is < 0 or > 100)
+        {
+            return Result.Failure(Error.Validation("SubjectRecovery.InvalidScore", "Las notas deben estar entre 0 y 100."));
+        }
+
+        PendingExamScore = score;
+        RecordedByUserId = actorUserId;
+        MarkUpdated();
+        return Result.Success();
+    }
+
+    public static PendingSubjectStatus ResolvePendingExam(decimal? score, decimal minPassingScore) => score switch
+    {
+        null => PendingSubjectStatus.Pending,
+        { } value when value >= minPassingScore => PendingSubjectStatus.Passed,
+        _ => PendingSubjectStatus.Failed
+    };
+
     public static (RecoveryStatus Status, decimal? Score) Resolve(decimal finalScore, decimal? completiveScore, decimal? extraordinaryScore, decimal minPassingScore)
     {
         if (completiveScore is not { } completive)
@@ -286,22 +345,5 @@ public sealed class SubjectRecovery : TenantScopedEntity
 
         var extraordinaryResult = Math.Round(finalScore * ExtraordinaryFinalWeight + extraordinary * (1 - ExtraordinaryFinalWeight), 2, MidpointRounding.AwayFromZero);
         return (extraordinaryResult >= minPassingScore ? RecoveryStatus.Recovered : RecoveryStatus.Failed, extraordinaryResult);
-    }
-
-    /// <summary>Resultado de fin de año teniendo en cuenta las recuperaciones.</summary>
-    public static PromotionResult EvaluateWithRecovery(int failedSubjects, int incompleteSubjects, int repeatThreshold, IReadOnlyCollection<RecoveryStatus> failedSubjectStatuses)
-    {
-        var initial = PromotionRule.Evaluate(failedSubjects, incompleteSubjects, repeatThreshold);
-        if (initial != PromotionResult.PendingRecovery)
-        {
-            return initial;
-        }
-
-        if (failedSubjectStatuses.Any(x => x == RecoveryStatus.Failed))
-        {
-            return PromotionResult.Repeats;
-        }
-
-        return failedSubjectStatuses.All(x => x == RecoveryStatus.Recovered) ? PromotionResult.Promoted : PromotionResult.PendingRecovery;
     }
 }

@@ -375,3 +375,168 @@
     animation: none;
   }
 }
+
+.carryNote {
+  padding-top: 0.5rem;
+  color: var(--color-school-warning);
+  font-size: var(--text-school-label);
+  font-weight: 600;
+}
+.debtChip {
+  margin-top: 0.375rem;
+}
+
+/* Vista de tarjetas en pantallas angostas: sin tabla ancha ni scroll horizontal. */
+@media (max-width: 767px) {
+  .filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .filterSelect,
+  .search {
+    width: 100%;
+    min-width: 0;
+  }
+  .yearPickers {
+    padding: calc(var(--spacing-school-unit) * 4);
+  }
+  .bulkBar > span {
+    flex-basis: 100%;
+  }
+  .bulkBar button {
+    min-height: 2.75rem;
+  }
+  .responsiveTable,
+  .responsiveTable tbody {
+    display: block;
+  }
+  .responsiveTable thead {
+    display: none;
+  }
+  .responsiveTable tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    margin: 0.75rem;
+    padding: 1rem;
+    border: 1.5px solid var(--color-school-border);
+    border-radius: var(--radius-school-card);
+  }
+  .responsiveTable td {
+    display: block;
+    padding: 0;
+  }
+  .responsiveTable td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--color-school-muted);
+    font-size: var(--text-school-label);
+    font-weight: 500;
+  }
+  .gradeSelect {
+    width: 100%;
+    min-width: 0;
+  }
+  .expander {
+    min-height: 2.75rem;
+  }
+  .actions {
+    justify-content: stretch;
+  }
+  .actions > * {
+    flex: 1;
+    min-height: 2.75rem;
+  }
+}
+
+.tabs {
+  align-self: flex-start;
+  max-width: 100%;
+}
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.375rem;
+  margin-left: 0.5rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--color-school-warning-bg);
+  color: var(--color-school-warning);
+  font-size: var(--text-school-label);
+  font-weight: 600;
+  transition: background-color 160ms var(--ease-school-out);
+}
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing-school-unit) * 6);
+  animation: row-enter 220ms var(--ease-school-out) both;
+}
+.pendingList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: calc(var(--spacing-school-unit) * 5);
+}
+.pendingCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1.5px solid var(--color-school-border);
+  border-radius: var(--radius-school-card);
+  animation: row-enter 220ms var(--ease-school-out) both;
+  transition: border-color 160ms var(--ease-school-out);
+}
+.pendingCard:hover {
+  border-color: var(--color-school-ink);
+}
+.pendingItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-school-control);
+  background: var(--color-school-app);
+}
+.pendingChip {
+  white-space: normal;
+  text-align: right;
+}
+.pendingForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+.pendingSave {
+  min-height: 3rem;
+}
+@media (max-width: 767px) {
+  .tabs {
+    align-self: stretch;
+  }
+  .pendingList {
+    padding: 0.75rem;
+  }
+  .pendingForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pendingSave {
+    width: 100%;
+  }
+  .recoveryInputs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recoveryHead {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .view,
+  .pendingCard {
+    animation: none;
+  }
+}

@@ -20,6 +20,17 @@ import {
   type ReinscriptionRowDto,
   type ReinscriptionSubjectDto,
   paginateReinscriptionRows,
+  PENDING_EXAM_STATUS_META,
+  REINSCRIPTION_DECIDED_RESULT_OPTIONS,
+  REINSCRIPTION_RESULT_META,
+  REINSCRIPTION_RESULT_ORDER,
+  buildPendingExamRequest,
+  describePendingExamHelp,
+  describePromotionRule,
+  filterPendingExamRows,
+  listCarryOverSubjects,
+  listPendingExamRows,
+  type CarriedSubjectDto,
 } from "./reinscription-schemas";
 import type { DocumentRequirementDto } from "../../admissions/schemas/admission-schemas";
 import type { AcademicYearDto } from "@/lib/api/types";
@@ -39,6 +50,8 @@ export function row(over: Partial<ReinscriptionRowDto> = {}): ReinscriptionRowDt
     computedResult: "Promoted",
     suggestedGradeLevelId: randomUUID(),
     subjects: [],
+    pendingSubjectIds: [],
+    carriedSubjects: [],
     reinscriptionId: null,
     status: null,
     finalResult: null,
@@ -100,11 +113,12 @@ describe("esquemas de reinscripción", () => {
     expect(pickDefaultYears([])).toEqual({ sourceId: "", targetId: "" });
   });
 
-  it("valida el umbral entre 1 y 20", () => {
-    expect(reinscriptionRuleSchema.safeParse({ repeatThreshold: 3 }).success).toBe(true);
-    expect(reinscriptionRuleSchema.safeParse({ repeatThreshold: 0 }).success).toBe(false);
-    expect(reinscriptionRuleSchema.safeParse({ repeatThreshold: 21 }).success).toBe(false);
-    expect(reinscriptionRuleSchema.safeParse({ repeatThreshold: 2.5 }).success).toBe(false);
+  it("valida el máximo de pendientes entre 0 y 20", () => {
+    expect(reinscriptionRuleSchema.safeParse({ maxPendingSubjects: 0 }).success).toBe(true);
+    expect(reinscriptionRuleSchema.safeParse({ maxPendingSubjects: 20 }).success).toBe(true);
+    expect(reinscriptionRuleSchema.safeParse({ maxPendingSubjects: -1 }).success).toBe(false);
+    expect(reinscriptionRuleSchema.safeParse({ maxPendingSubjects: 21 }).success).toBe(false);
+    expect(reinscriptionRuleSchema.safeParse({ maxPendingSubjects: 2.5 }).success).toBe(false);
   });
 
   it("filtra requisitos de reinscripción activos", () => {
@@ -275,11 +289,18 @@ describe("recuperación de materias", () => {
   });
 
   it("traduce los códigos de recuperación", () => {
-    const mapped = localizeReinscriptionProblem({
+    const removed = localizeReinscriptionProblem({
       title: "Recovery.StudentRepeats",
       status: 409,
     });
-    expect(mapped.detail).toContain("repite el grado");
+    expect(removed.detail).toBeUndefined();
+    expect(
+      localizeReinscriptionProblem({ title: "PendingSubject.YearClosed", status: 409 }).detail,
+    ).toContain("cerrado");
+    expect(
+      localizeReinscriptionProblem({ title: "PromotionRule.InvalidMaxPending", status: 400 })
+        .detail,
+    ).toContain("entre 0 y 20");
     expect(
       localizeReinscriptionProblem({ title: "SubjectRecovery.CompletiveRequired", status: 400 })
         .detail,
@@ -295,5 +316,117 @@ describe("paginateReinscriptionRows", () => {
     expect(paginateReinscriptionRows(items, 5).items).toEqual([40, 41, 42, 43, 44]);
     expect(paginateReinscriptionRows(items, 9).page).toBe(5);
     expect(paginateReinscriptionRows([], 1)).toMatchObject({ page: 1, pages: 1, total: 0 });
+  });
+});
+
+export function carried(over: Partial<CarriedSubjectDto> = {}): CarriedSubjectDto {
+  return {
+    sourceEnrollmentId: randomUUID(),
+    subjectId: randomUUID(),
+    subjectName: "Física",
+    originGradeName: "3.º de Secundaria",
+    originYearCode: "2024-2025",
+    minPassingScore: 70,
+    examScore: null,
+    status: "Pending",
+    ...over,
+  };
+}
+
+describe("promoción con pendientes", () => {
+  it("incluye el nuevo resultado en etiquetas, orden y opciones", () => {
+    expect(REINSCRIPTION_RESULT_META.PromotedWithPending).toMatchObject({
+      label: "Promovido con pendientes",
+      variant: "warning",
+    });
+    expect(REINSCRIPTION_RESULT_ORDER).toEqual([
+      "Promoted",
+      "PromotedWithPending",
+      "PendingRecovery",
+      "Repeats",
+      "Incomplete",
+    ]);
+    expect(REINSCRIPTION_DECIDED_RESULT_OPTIONS.map((item) => item.value)).toContain(
+      "PromotedWithPending",
+    );
+  });
+
+  it("cuenta el nuevo resultado en el resumen y el filtro", () => {
+    const rows = [row({ computedResult: "PromotedWithPending" }), row()];
+    expect(summarizeReinscriptions(rows).results.PromotedWithPending).toBe(1);
+    expect(
+      filterReinscriptionRows(rows, {
+        result: "PromotedWithPending",
+        decision: "all",
+        sectionId: "all",
+        query: "",
+      }),
+    ).toHaveLength(1);
+  });
+
+  it("redacta la regla con el máximo de pendientes", () => {
+    expect(describePromotionRule(2)).toBe(
+      "Pasa de grado debiendo hasta 2 asignaturas; con más, repite.",
+    );
+    expect(describePromotionRule(1)).toContain("1 asignatura;");
+  });
+
+  it("calcula qué asignaturas arrastraría el estudiante", () => {
+    const failed = subject({ recoveryStatus: "Failed" });
+    const recovered = subject({ recoveryStatus: "Recovered" });
+    const target = row({ subjects: [failed, recovered] });
+    expect(listCarryOverSubjects(target, "PromotedWithPending")).toEqual([failed]);
+    expect(listCarryOverSubjects(target, "Promoted")).toEqual([]);
+    const saved = row({ subjects: [failed, recovered], pendingSubjectIds: [recovered.subjectId] });
+    expect(listCarryOverSubjects(saved, "Promoted")).toEqual([recovered]);
+  });
+});
+
+describe("asignaturas pendientes del año anterior", () => {
+  it("rotula los estados", () => {
+    expect(PENDING_EXAM_STATUS_META.Pending.label).toBe("Pendiente");
+    expect(PENDING_EXAM_STATUS_META.Passed.label).toBe("Aprobada");
+    expect(PENDING_EXAM_STATUS_META.Failed.label).toBe("Reprobada — repite el grado");
+    expect(describePendingExamHelp(70)).toContain("Se aprueba con 70.");
+  });
+
+  it("arma la solicitud sin tenantId y acepta coma decimal", () => {
+    const subjectDto = carried({ examScore: 80 });
+    const built = buildPendingExamRequest(subjectDto, "72,5");
+    expect(built).toEqual({
+      ok: true,
+      changed: true,
+      request: {
+        sourceEnrollmentId: subjectDto.sourceEnrollmentId,
+        subjectId: subjectDto.subjectId,
+        examScore: 72.5,
+      },
+    });
+    expect(built.ok && built.request).not.toHaveProperty("tenantId");
+    expect(buildPendingExamRequest(subjectDto, undefined)).toMatchObject({ changed: false });
+    expect(buildPendingExamRequest(subjectDto, "")).toMatchObject({
+      ok: true,
+      request: { examScore: null },
+    });
+    expect(buildPendingExamRequest(subjectDto, "101").ok).toBe(false);
+    expect(buildPendingExamRequest(subjectDto, "abc").ok).toBe(false);
+  });
+
+  it("lista y filtra solo estudiantes que deben asignaturas", () => {
+    const ana = row({
+      studentFullName: "Ana Pérez",
+      carriedSubjects: [carried({ status: "Pending" })],
+    });
+    const luis = row({
+      studentFullName: "Luis Gómez",
+      carriedSubjects: [carried({ status: "Failed", examScore: 40 })],
+    });
+    const none = row({ studentFullName: "Sin deuda" });
+    const rows = [ana, luis, none];
+    expect(listPendingExamRows(rows)).toEqual([ana, luis]);
+    expect(filterPendingExamRows(rows, { status: "all", query: "" })).toHaveLength(2);
+    expect(filterPendingExamRows(rows, { status: "Pending", query: "" })).toEqual([ana]);
+    expect(filterPendingExamRows(rows, { status: "Failed", query: "" })).toEqual([luis]);
+    expect(filterPendingExamRows(rows, { status: "all", query: "gomez" })).toEqual([luis]);
   });
 });

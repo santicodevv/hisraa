@@ -2,7 +2,20 @@ using Hisraa.SharedKernel.Results;
 
 namespace Hisraa.Modules.Modules.Enrollments.Contracts;
 
-public sealed record PromotionRuleDto(int RepeatThreshold, bool IsDefault);
+public sealed record PromotionRuleDto(int MaxPendingSubjects, bool IsDefault);
+
+/// <summary>Asignatura que el estudiante debe del año anterior y salda con un examen aparte.</summary>
+public sealed record CarriedSubjectDto(
+    Guid SourceEnrollmentId,
+    Guid SubjectId,
+    string SubjectName,
+    string OriginGradeName,
+    string OriginYearCode,
+    decimal MinPassingScore,
+    decimal? ExamScore,
+    string Status);
+
+public sealed record RecordPendingExamCommand(Guid SourceEnrollmentId, Guid SubjectId, decimal? ExamScore);
 
 public sealed record SubjectOutcomeDto(
     Guid SubjectId,
@@ -41,7 +54,9 @@ public sealed record ReinscriptionRowDto(
     string? FinalResult,
     Guid? TargetGradeLevelId,
     IReadOnlyList<Guid> ReceivedRequirementIds,
-    string? Notes);
+    string? Notes,
+    IReadOnlyList<Guid> PendingSubjectIds,
+    IReadOnlyList<CarriedSubjectDto> CarriedSubjects);
 
 public sealed record ReinscriptionOverviewDto(
     Guid SourceAcademicYearId,
@@ -64,11 +79,13 @@ public interface IReinscriptionService
 {
     Task<Result<PromotionRuleDto>> GetRuleAsync(CancellationToken cancellationToken = default);
 
-    Task<Result<PromotionRuleDto>> UpdateRuleAsync(Guid actorUserId, int repeatThreshold, CancellationToken cancellationToken = default);
+    Task<Result<PromotionRuleDto>> UpdateRuleAsync(Guid actorUserId, int maxPendingSubjects, CancellationToken cancellationToken = default);
 
     Task<Result<ReinscriptionOverviewDto>> GetOverviewAsync(Guid sourceAcademicYearId, Guid targetAcademicYearId, CancellationToken cancellationToken = default);
 
     Task<Result<SubjectOutcomeDto>> RecordRecoveryAsync(Guid actorUserId, RecordSubjectRecoveryCommand command, CancellationToken cancellationToken = default);
+
+    Task<Result<CarriedSubjectDto>> RecordPendingExamAsync(Guid actorUserId, RecordPendingExamCommand command, CancellationToken cancellationToken = default);
 
     Task<Result<SaveReinscriptionsResultDto>> SaveAsync(Guid actorUserId, Guid sourceAcademicYearId, Guid targetAcademicYearId,
         IReadOnlyList<ReinscriptionItemCommand> items, CancellationToken cancellationToken = default);
