@@ -14,8 +14,8 @@ const tasks = [
   },
   {
     label: "Registrar notas",
-    description: "Abre el libro de calificaciones",
-    href: "/grading",
+    description: "Abre tu curso y entra en Calificaciones",
+    href: COURSES_HREF,
     permission: "institution.grading.read",
     module: "grading",
     icon: BookOpen,

@@ -110,14 +110,6 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     permission: "institution.academic.assignments.read",
   },
   {
-    tab: "grading",
-    href: "/grading",
-    label: "Calificaciones",
-    icon: "book",
-    group: "Actividad",
-    permission: "institution.grading.read",
-  },
-  {
     tab: "report-cards",
     href: "/report-cards",
     label: "Boletas",
@@ -186,7 +178,7 @@ export function getSchoolNavigationItems(
 export function normalizeSchoolPath(pathname: string): string {
   const path = pathname.replace(/^\/school(?=\/|$)/, "") || "/";
   if (path === "/academic") return "/academic/years";
-  if (path === "/evaluations") return "/grading";
+  if (path === "/evaluations") return "/academic/courses";
   if (path.startsWith("/academic/sections")) return "/academic/grades";
   return path;
 }

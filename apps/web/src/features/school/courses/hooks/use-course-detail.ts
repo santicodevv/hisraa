@@ -10,12 +10,19 @@ import {
   type CourseTab,
 } from "../schemas/course-schemas";
 
-export function useCourseDetail(detail: CourseDetailDto | null, canReadAttendance = false) {
+export function useCourseDetail(
+  detail: CourseDetailDto | null,
+  canReadAttendance = false,
+  canReadGrading = false,
+) {
   const router = useRouter();
   const search = useSearchParams();
-  const tabs = useMemo(() => courseTabsFor(canReadAttendance), [canReadAttendance]);
+  const tabs = useMemo(
+    () => courseTabsFor(canReadAttendance, canReadGrading),
+    [canReadAttendance, canReadGrading],
+  );
   const [tab, setTab] = useState<CourseTab>(() => parseCourseTab(search.get("tab"), tabs));
-  const attendanceDirty = useRef(false);
+  const unsaved = useRef(false);
   const [query, setQueryState] = useState("");
   const [page, setPage] = useState(1);
   const [refreshing, startRefresh] = useTransition();
@@ -28,14 +35,18 @@ export function useCourseDetail(detail: CourseDetailDto | null, canReadAttendanc
     setQueryState(value);
     setPage(1);
   }
-  const setAttendanceDirty = useCallback((dirty: boolean) => {
-    attendanceDirty.current = dirty;
+  const setUnsaved = useCallback((dirty: boolean) => {
+    unsaved.current = dirty;
   }, []);
   const confirmDiscard = useCallback(
     () =>
-      !attendanceDirty.current ||
-      window.confirm("Hay asistencia sin guardar. ¿Desea salir y descartarla?"),
-    [],
+      !unsaved.current ||
+      window.confirm(
+        tab === "grading"
+          ? "Hay calificaciones sin guardar. ¿Desea salir y descartarlas?"
+          : "Hay asistencia sin guardar. ¿Desea salir y descartarla?",
+      ),
+    [tab],
   );
   function changeTab(value: string) {
     const next = parseCourseTab(value, tabs);
@@ -44,10 +55,9 @@ export function useCourseDetail(detail: CourseDetailDto | null, canReadAttendanc
     const params = new URLSearchParams(window.location.search);
     if (next === "students") params.delete("tab");
     else params.set("tab", next);
-    if (next !== "attendance") {
-      params.delete("subject");
-      params.delete("date");
-    }
+    params.delete("date");
+    params.delete("period");
+    if (next !== "attendance" && next !== "grading") params.delete("subject");
     window.history.replaceState(
       null,
       "",
@@ -58,7 +68,7 @@ export function useCourseDetail(detail: CourseDetailDto | null, canReadAttendanc
     tab,
     tabs,
     changeTab,
-    setAttendanceDirty,
+    setUnsaved,
     confirmDiscard,
     query,
     setQuery,

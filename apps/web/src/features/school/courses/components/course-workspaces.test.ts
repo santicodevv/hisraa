@@ -5,10 +5,13 @@ import { CourseDetailWorkspace } from "./course-detail-workspace";
 import { CourseListWorkspace } from "./course-list-workspace";
 import type {
   CourseAttendanceAccess,
+  CourseGradingAccess,
   CourseDetailDto,
   CourseListDto,
   CourseSummaryDto,
 } from "../schemas/course-schemas";
+
+import { gradingWorkspace } from "../../grading/tests/grading-test-data";
 
 const nav = vi.hoisted(() => ({ search: "" }));
 vi.mock("next/navigation", () => ({
@@ -75,6 +78,11 @@ const access = (over: Partial<CourseAttendanceAccess> = {}): CourseAttendanceAcc
   today: "2026-12-01",
   ...over,
 });
+const gradingAccess = (over: Partial<CourseGradingAccess> = {}): CourseGradingAccess => ({
+  canRead: false,
+  initial: null,
+  ...over,
+});
 const subject = (id: string, name: string, isMine: boolean) => ({
   teacherAssignmentId: id,
   subjectId: `m-${id}`,
@@ -130,6 +138,7 @@ describe("detalle del curso", () => {
         problem: null,
         csrfToken: "c",
         attendance: access(),
+        grading: gradingAccess(),
       }),
     );
     expect(html).toContain("Ana Pérez");
@@ -146,6 +155,7 @@ describe("detalle del curso", () => {
         problem: null,
         csrfToken: "c",
         attendance: access(),
+        grading: gradingAccess(),
       }),
     );
     expect(html).toContain("Agregar estudiantes");
@@ -158,6 +168,7 @@ describe("detalle del curso", () => {
         problem: null,
         csrfToken: "c",
         attendance: access(),
+        grading: gradingAccess(),
       }),
     );
     expect(html).toContain("No encontramos este curso");
@@ -174,6 +185,7 @@ describe("pestaña Asistencia del curso", () => {
         problem: null,
         csrfToken: "c",
         attendance: a,
+        grading: gradingAccess(),
       }),
     );
   };
@@ -185,6 +197,7 @@ describe("pestaña Asistencia del curso", () => {
         problem: null,
         csrfToken: "c",
         attendance: access(),
+        grading: gradingAccess(),
       }),
     );
     expect(html).toContain("Asistencia");
@@ -214,6 +227,7 @@ describe("pestaña Asistencia del curso", () => {
         problem: null,
         csrfToken: "c",
         attendance: access(),
+        grading: gradingAccess(),
       }),
     );
     expect(html).toContain('name="attendance-subject"');
@@ -228,5 +242,81 @@ describe("pestaña Asistencia del curso", () => {
     expect(html).toContain("Solo los docentes de este curso pasan asistencia de sus materias.");
     expect(html).not.toContain('aria-label="Fecha de asistencia"');
     expect(html).not.toContain("Guardar");
+  });
+});
+
+describe("pestaña Calificaciones del curso", () => {
+  const open = (
+    d: CourseDetailDto,
+    g = gradingAccess({ canRead: true }),
+    query = "tab=grading",
+  ) => {
+    nav.search = query;
+    return render(
+      createElement(CourseDetailWorkspace, {
+        detail: d,
+        problem: null,
+        csrfToken: "c",
+        attendance: access({ canRead: false, canRecord: false }),
+        grading: g,
+      }),
+    );
+  };
+  it("con acceso de lectura aparece como pestaña", () => {
+    expect(open(detail(), gradingAccess({ canRead: true }), "")).toContain("Calificaciones");
+  });
+  it("sin acceso se oculta y la URL cae a Estudiantes", () => {
+    const html = open(detail(), gradingAccess({ canRead: false }));
+    expect(html).not.toContain("Calificaciones");
+    expect(html).toContain("Ana Pérez");
+  });
+  it("con una sola materia propia la selecciona sin selector y muestra los períodos", () => {
+    const html = open(
+      detail({ subjects: [subject("t1", "Matemática", true), subject("t2", "Lengua", false)] }),
+    );
+    expect(html).toContain("Matemática");
+    expect(html).not.toContain('name="grading-subject"');
+    expect(html).not.toContain("Lengua");
+    expect(html).toContain("Cargando calificaciones");
+  });
+  it("con varias materias propias ofrece selector y respeta ?subject=", () => {
+    const html = open(
+      detail({ subjects: [subject("t1", "Matemática", true), subject("t2", "Lengua", true)] }),
+      gradingAccess({ canRead: true }),
+      "tab=grading&subject=t2",
+    );
+    expect(html).toContain('name="grading-subject"');
+    expect(html).toMatch(/value="t2"[^>]*checked|checked[^>]*value="t2"/);
+    expect(html).not.toMatch(/value="t1"[^>]*checked|checked[^>]*value="t1"/);
+  });
+  it("sin materias propias muestra el estado vacío", () => {
+    const html = open(detail({ subjects: [subject("t1", "Matemática", false)] }));
+    expect(html).toContain(
+      "Solo los docentes de este curso registran calificaciones de sus materias.",
+    );
+    expect(html).not.toContain('name="grading-period"');
+  });
+  it("usa el cuaderno cargado por el servidor para la materia y período pedidos", () => {
+    const html = open(
+      detail(),
+      gradingAccess({
+        canRead: true,
+        initial: {
+          teacherAssignmentId: "t1",
+          period: "P2",
+          workspace: {
+            ...gradingWorkspace(3),
+            selectedTeacherAssignmentId: "t1",
+            selectedPeriodCode: "P2",
+          },
+          problem: null,
+        },
+      }),
+      "tab=grading&period=P2",
+    );
+    expect(html).toContain("Primero A");
+    expect(html).toContain('name="grading-period"');
+    expect(html).toContain("Guardar todos los borradores");
+    expect(html).not.toContain("Cargando calificaciones");
   });
 });

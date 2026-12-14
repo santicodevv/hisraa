@@ -1,7 +1,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useTeacherGrading, type TeacherGradingData } from "./use-teacher-grading";
+import {
+  useTeacherGrading,
+  type TeacherGradingData,
+  type TeacherGradingOptions,
+} from "./use-teacher-grading";
 import { gradingData, gradingWorkspace } from "../tests/grading-test-data";
 const mocks = vi.hoisted(() => ({
   states: [] as unknown[],
@@ -9,12 +13,10 @@ const mocks = vi.hoisted(() => ({
   stateIndex: 0,
   refIndex: 0,
   get: vi.fn(),
-  courses: vi.fn(),
   save: vi.fn(),
   publish: vi.fn(),
   reopen: vi.fn(),
   confirm: vi.fn(),
-  push: vi.fn(),
 }));
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
@@ -36,24 +38,23 @@ vi.mock("react", async (original) => ({
     return mocks.refs[index];
   },
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/platform/hooks/use-unsaved-changes", () => ({
   useUnsavedChanges: (dirty: boolean) => () => !dirty || mocks.confirm(),
 }));
 vi.mock("../../hooks/use-school-feedback", () => ({ useSchoolFeedback: () => {} }));
 vi.mock("../api/grading-api", () => ({
   getTeacherGrades: mocks.get,
-  getGradingCourses: mocks.courses,
   saveTeacherGrades: mocks.save,
   publishGradingPeriod: mocks.publish,
   reopenGradingPeriod: mocks.reopen,
 }));
-function render(data: TeacherGradingData) {
+function render(data: TeacherGradingData, options?: TeacherGradingOptions) {
   mocks.stateIndex = 0;
   mocks.refIndex = 0;
   let state: ReturnType<typeof useTeacherGrading> | undefined;
   function Harness() {
-    state = useTeacherGrading(data);
+    state = useTeacherGrading(data, options);
     return null;
   }
   renderToStaticMarkup(createElement(Harness));
@@ -73,7 +74,7 @@ beforeEach(() => {
   mocks.publish.mockResolvedValue({ ok: true, data: {} });
   mocks.reopen.mockResolvedValue({ ok: true, data: {} });
   vi.stubGlobal("window", {
-    location: { pathname: "/grading/own", search: "?period=P1" },
+    location: { pathname: "/academic/courses/s1", search: "?tab=grading&period=P1" },
     history: { replaceState: vi.fn() },
   });
 });
@@ -206,6 +207,19 @@ describe("captura docente por carga autorizada", () => {
     expect(mocks.get).toHaveBeenCalledWith(data.assignmentId, "P2");
     expect(render(data).period).toBe("P2");
     expect(render(data).rowList.page).toBe(1);
+  });
+  it("al cambiar de período escribe la URL que arma quien lo usa, sin rutas fijas", async () => {
+    const data = gradingData();
+    const periodHref = vi.fn(
+      (period: string) => `/academic/courses/s1?tab=grading&period=${period}`,
+    );
+    await render(data, { periodHref }).changePeriod("P2");
+    expect(periodHref).toHaveBeenCalledWith("P2");
+    expect(window.history.replaceState).toHaveBeenCalledWith(
+      null,
+      "",
+      "/academic/courses/s1?tab=grading&period=P2",
+    );
   });
   it("abre correcciones sólo con motivo válido y nunca publica durante la reapertura", async () => {
     const data = gradingData();

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   gradingPeriod,
-  gradingHref,
   matchesGradingQuery,
   periodCorrectionSchema,
   projectGradeDrafts,
@@ -11,7 +10,6 @@ describe("captura de calificaciones por carga y período", () => {
   it("limita captura a P1–P4 y nunca expone FINAL como período editable", () => {
     expect(gradingPeriod("FINAL")).toBe("P1");
     expect(gradingPeriod("P4")).toBe("P4");
-    expect(gradingHref("own/id", "P2")).toBe("/grading/own%2Fid?period=P2");
   });
   it("busca términos por nombre/código ignorando tildes y espacios", () => {
     expect(matchesGradingQuery("Ángel Pérez QA-1", "  ANGEL   qa-1 ")).toBe(true);

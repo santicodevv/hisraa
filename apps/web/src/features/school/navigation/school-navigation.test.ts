@@ -55,7 +55,7 @@ describe("navegación escolar", () => {
     );
   });
 
-  it("el docente por defecto solo ve Inicio, Asistencia y Calificaciones", () => {
+  it("el docente por defecto no tiene una pantalla de Calificaciones en el menú", () => {
     const teacher = [
       "institution.context.read",
       "institution.academic.read",
@@ -66,7 +66,8 @@ describe("navegación escolar", () => {
       "institution.grading.publish",
     ];
     const paths = getSchoolNavigationItems(teacher).map((item) => item.href);
-    expect(paths).toEqual(expect.arrayContaining(["/", "/grading"]));
+    expect(paths).toEqual(expect.arrayContaining(["/"]));
+    expect(paths).not.toContain("/grading");
     expect(paths).not.toContain("/attendance");
     expect(paths).not.toContain("/students");
     expect(paths).not.toContain("/academic/years");
@@ -138,7 +139,7 @@ describe("navegación escolar", () => {
   it.each([
     ["/school", "/"],
     ["/school/academic", "/academic/years"],
-    ["/school/evaluations", "/grading"],
+    ["/school/evaluations", "/academic/courses"],
     ["/academic/sections/section-id", "/academic/grades"],
   ])("normaliza la ruta heredada %s a %s", (path, expected) => {
     expect(normalizeSchoolPath(path)).toBe(expected);
@@ -161,7 +162,7 @@ describe("navegación escolar", () => {
       "institution.report-cards.read",
       "institution.report-cards.review",
     ]).map((item) => item.href);
-    expect(paths).toContain("/grading");
+    expect(paths).not.toContain("/grading");
     expect(paths).not.toContain("/settings/policies");
   });
 

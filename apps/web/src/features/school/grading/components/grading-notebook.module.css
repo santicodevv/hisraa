@@ -14,8 +14,7 @@
   flex-wrap: wrap;
   gap: 16px;
 }
-.surface,
-.courseDirectory {
+.surface {
   overflow: hidden;
   border: 1px solid var(--color-school-border);
   border-radius: var(--radius-school-card);
@@ -66,26 +65,6 @@
 }
 .search:focus-within > svg {
   color: var(--color-school-ink);
-}
-.courseStrip {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(300px, 1.3fr) auto;
-  align-items: center;
-  gap: 32px;
-  padding: 32px;
-  border-bottom: 1px solid var(--color-school-border);
-}
-.courseStrip:last-child {
-  border-bottom: 0;
-}
-.courseStrip > div:first-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.coursePeriods {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
 }
 .notebook {
   display: grid;
@@ -262,16 +241,6 @@
       box-shadow 160ms var(--ease-school-out);
   }
 }
-@media (max-width: 1100px) {
-  .courseStrip {
-    grid-template-columns: 1fr 1.3fr;
-    gap: 24px;
-  }
-  .courseStrip > a {
-    grid-column: 1/-1;
-    justify-self: start;
-  }
-}
 @media (max-width: 760px) {
   .notebook {
     grid-template-columns: 1fr;
@@ -284,10 +253,6 @@
     max-height: 210px;
   }
   .editor {
-    padding: 24px;
-  }
-  .courseStrip {
-    grid-template-columns: 1fr;
     padding: 24px;
   }
   .heading > :first-child {
@@ -309,19 +274,6 @@
     flex-basis: 100%;
     text-align: center;
   }
-}
-.coursePeriods > div {
-  border-top: 2px solid var(--color-school-border);
-  padding: 12px 0 0;
-}
-.coursePeriods dt {
-  font-weight: 600;
-  font-size: var(--text-school-button);
-}
-.coursePeriods dd {
-  margin-top: 6px;
-  font-size: var(--text-school-label);
-  color: var(--color-school-secondary);
 }
 @keyframes student-reveal {
   from {

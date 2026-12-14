@@ -1,5 +1,10 @@
 import type { EnrollmentStatus, ProblemDetails, SchoolShift } from "@/lib/api/types";
 import type { TeacherAttendanceCourseDto } from "../../attendance/schemas/attendance-types";
+import { gradingPeriod } from "../../grading/schemas/grading-view";
+import type {
+  GradingPeriod,
+  TeacherGradingWorkspaceDto,
+} from "../../grading/schemas/grading-types";
 import type { PlacementCandidateDto } from "../../enrollments/schemas/placement-schemas";
 
 export const COURSES_HREF = "/academic/courses";
@@ -74,17 +79,22 @@ export interface CourseGradeGroup {
   courses: CourseSummaryDto[];
 }
 
-/** Pestañas del detalle del curso. Calificaciones se agregará aquí. */
+/** Pestañas del detalle del curso. */
 export const COURSE_TABS = [
   { value: "students", label: "Estudiantes" },
   { value: "subjects", label: "Materias" },
   { value: "attendance", label: "Asistencia" },
+  { value: "grading", label: "Calificaciones" },
 ] as const;
 export type CourseTab = (typeof COURSE_TABS)[number]["value"];
 
-/** La pestaña Asistencia solo existe para quien puede consultar la asistencia. */
-export function courseTabsFor(canReadAttendance: boolean) {
-  return COURSE_TABS.filter((tab) => canReadAttendance || tab.value !== "attendance");
+/** Asistencia y Calificaciones solo existen para quien puede consultarlas. */
+export function courseTabsFor(canReadAttendance: boolean, canReadGrading = false) {
+  return COURSE_TABS.filter(
+    (tab) =>
+      (canReadAttendance || tab.value !== "attendance") &&
+      (canReadGrading || tab.value !== "grading"),
+  );
 }
 
 export function parseCourseTab(
@@ -99,6 +109,49 @@ export interface CourseAttendanceAccess {
   canRecord: boolean;
   /** Fecha de hoy en República Dominicana calculada en el servidor. */
   today: string;
+}
+
+/** Materia y período de calificaciones cargados por el servidor para la URL actual. */
+export interface CourseGradingInitial {
+  teacherAssignmentId: string;
+  period: GradingPeriod;
+  workspace: TeacherGradingWorkspaceDto | null;
+  problem: ProblemDetails | null;
+}
+
+export interface CourseGradingAccess {
+  canRead: boolean;
+  initial: CourseGradingInitial | null;
+}
+
+/** Materia propia pedida en la URL (o la primera) y período válido; null si no hay materias propias. */
+export function resolveGradingSelection(
+  subjects: readonly CourseSubjectDto[],
+  requestedSubject?: string | null,
+  requestedPeriod?: string | null,
+) {
+  const own = ownCourseSubjects(subjects);
+  const subject = own.find((item) => item.teacherAssignmentId === requestedSubject) ?? own[0];
+  return subject
+    ? {
+        teacherAssignmentId: subject.teacherAssignmentId,
+        period: gradingPeriod(requestedPeriod ?? undefined),
+      }
+    : null;
+}
+
+/** URL del curso con la materia y el período de calificaciones seleccionados. */
+export function courseGradingHref(
+  pathname: string,
+  search: string,
+  teacherAssignmentId: string,
+  period: string,
+) {
+  const params = new URLSearchParams(search);
+  params.set("tab", "grading");
+  params.set("subject", teacherAssignmentId);
+  params.set("period", period);
+  return `${pathname}?${params}`;
 }
 
 /** La asistencia se registra por asignación docente: solo las materias propias. */

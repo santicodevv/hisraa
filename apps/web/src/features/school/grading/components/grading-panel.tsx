@@ -1,62 +1,68 @@
 "use client";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import type { ReactNode } from "react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { EmptyState } from "@/components/shared/empty-state";
 import { GRADING_PERIODS } from "../schemas/grading-types";
-import { useTeacherGrading, type TeacherGradingData } from "../hooks/use-teacher-grading";
-import { GradingCourses } from "./grading-courses";
+import {
+  useTeacherGrading,
+  type TeacherGradingData,
+  type TeacherGradingOptions,
+} from "../hooks/use-teacher-grading";
 import { TeacherGradebook } from "./teacher-gradebook";
 import { GradingActions } from "./grading-actions";
 import styles from "./grading-notebook.module.css";
 
-export function TeacherGradingWorkspace({ data }: { data: TeacherGradingData }) {
-  const s = useTeacherGrading(data);
-  const detail = Boolean(data.assignmentId);
+export interface GradingPanelProps extends TeacherGradingOptions {
+  data: TeacherGradingData;
+  /** Selector de materia u otros controles que se muestran antes de las acciones. */
+  leading?: ReactNode;
+}
+
+export function GradingPanel({ data, leading, periodHref, onDirtyChange }: GradingPanelProps) {
+  const s = useTeacherGrading(data, { periodHref, onDirtyChange });
   const publication = s.workspace?.periodPublications.find((item) => item.periodCode === s.period);
+  if (!data.canRead)
+    return (
+      <EmptyState
+        variant="school"
+        title="Sin acceso a Calificaciones"
+        description="Tu cuenta necesita acceso al módulo y una carga docente activa."
+      />
+    );
   return (
     <div className={styles.workspace} aria-busy={s.busy}>
-      <header className={styles.heading}>
-        <div className="min-w-0 flex-1">
-          {detail && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mb-3 -ml-3"
-              disabled={s.busy}
-              onClick={s.back}
-            >
-              <ArrowLeft aria-hidden="true" />
-              Mis materias
-            </Button>
+      <div className={styles.heading}>
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          {leading}
+          {s.workspace && (
+            <span className="text-school-small text-school-secondary">
+              {!leading && `${s.workspace.selectedSubjectName} · `}
+              {s.workspace.selectedSectionLabel} · {s.workspace.selectedAcademicYearName}
+            </span>
           )}
-          <h1 className="text-school-page">
-            {detail ? (s.workspace?.selectedSubjectName ?? "Calificaciones") : "Calificaciones"}
-          </h1>
-          <p className="text-school-body text-school-secondary mt-1.5">
-            {detail
-              ? `${s.workspace?.selectedSectionLabel ?? "Materia asignada"} · ${s.workspace?.selectedAcademicYearName ?? ""}`
-              : "Tus materias, un período a la vez."}
-          </p>
         </div>
         <Button variant="outline" disabled={s.busy} onClick={() => void s.refresh()}>
           <RefreshCw aria-hidden="true" />
           {s.busy ? "Actualizando…" : "Actualizar"}
         </Button>
-      </header>
-      {s.problem && <ProblemAlert problem={s.problem} />}
-      {!data.canRead ? (
-        <EmptyState
-          variant="school"
-          title="Sin acceso a Calificaciones"
-          description="Tu cuenta necesita acceso al módulo y una carga docente activa."
-        />
-      ) : !detail ? (
-        <GradingCourses state={s} />
+      </div>
+      {s.problem && (
+        <div className="animate-fade-in-up">
+          <ProblemAlert problem={s.problem} />
+        </div>
+      )}
+      {s.busy && !s.workspace ? (
+        <div role="status" aria-label="Cargando calificaciones" className="space-y-3">
+          <Skeleton className="h-12" />
+          <Skeleton className="h-64" />
+        </div>
       ) : (
-        <>
+        <div className="animate-fade-in-up space-y-4">
           <div className={styles.heading}>
             <SegmentedControl
               name="grading-period"
@@ -101,7 +107,7 @@ export function TeacherGradingWorkspace({ data }: { data: TeacherGradingData }) 
           )}
           <TeacherGradebook state={s} />
           <GradingActions state={s} />
-        </>
+        </div>
       )}
     </div>
   );

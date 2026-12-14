@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  getGradingCourses,
   getTeacherGrades,
   publishGradingPeriod,
   reopenGradingPeriod,
@@ -16,9 +15,7 @@ const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock("@/lib/api/bff-client", () => ({ bffFetch: mocks.fetch }));
 beforeEach(() => vi.clearAllMocks());
 describe("contratos BFF de publicación y revisión", () => {
-  it("consulta cargas y períodos explícitos sin seleccionar tenant ni docente desde el cliente", async () => {
-    await getGradingCourses();
-    expect(mocks.fetch).toHaveBeenLastCalledWith("tenant/grading/courses", { signal: undefined });
+  it("consulta un período explícito sin seleccionar tenant ni docente desde el cliente", async () => {
     await getTeacherGrades("own-assignment", "P3");
     expect(mocks.fetch).toHaveBeenLastCalledWith(
       "tenant/grading?teacherAssignmentId=own-assignment&periodCode=P3",

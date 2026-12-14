@@ -1,31 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { TeacherGradingWorkspace } from "./teacher-grading-workspace";
+import { GradingPanel } from "./grading-panel";
 import { gradingData } from "../tests/grading-test-data";
 import { FinalReviewWorkspace } from "../../report-cards/components/final-review-workspace";
 import { finalData, finalSnapshot } from "../../report-cards/tests/final-review-test-data";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 describe("interfaces de calificaciones y cierre final", () => {
-  it("presenta el recorrido real de cuatro períodos sin contar versiones duplicadas ni FINAL", () => {
-    const data = gradingData();
-    data.assignmentId = null;
-    data.workspace = null;
-    data.courses![0].isAcademicYearClosed = true;
-    data.courses![0].periodPublications = ["P1", "P1", "FINAL"].map((periodCode) => ({
-      periodCode,
-      publicationId: "publication",
-      versionNumber: 1,
-      isPublished: true,
-      publishedAtUtc: null,
-    }));
-    const html = renderToStaticMarkup(createElement(TeacherGradingWorkspace, { data }));
-    expect(html).toContain("1 de 4 períodos publicados");
-    expect(html).toContain("Consultar cuaderno");
-    expect(html).toContain('aria-label="Publicación por período"');
-    expect(html).not.toContain("<table");
-    expect(html).not.toContain('type="number"');
-  });
   it("no expone una nota ni su historial de una fila con propiedad bloqueada", () => {
     const data = gradingData();
     data.workspace!.gradebookRows = [
@@ -37,7 +18,7 @@ describe("interfaces de calificaciones y cierre final", () => {
         finalScore: 88,
       },
     ];
-    const html = renderToStaticMarkup(createElement(TeacherGradingWorkspace, { data }));
+    const html = renderToStaticMarkup(createElement(GradingPanel, { data }));
     expect(html).toContain("Sin acceso");
     expect(html).not.toContain('type="number"');
     expect(html).not.toContain("Notas guardadas");
@@ -56,9 +37,7 @@ describe("interfaces de calificaciones y cierre final", () => {
     expect(html).not.toContain("Revisar materias");
   });
   it("el docente captura sólo un período de su carga, con búsqueda y diez filas", () => {
-    const html = renderToStaticMarkup(
-      createElement(TeacherGradingWorkspace, { data: gradingData() }),
-    );
+    const html = renderToStaticMarkup(createElement(GradingPanel, { data: gradingData() }));
     expect(html).toContain("Matemáticas");
     expect(html).toContain('aria-label="Buscar estudiantes para calificar"');
     expect(html.match(/<li[ >]/g)).toHaveLength(10);
@@ -88,7 +67,7 @@ describe("interfaces de calificaciones y cierre final", () => {
         publishedAtUtc: "2026-12-01T12:00:00Z",
       },
     ];
-    const html = renderToStaticMarkup(createElement(TeacherGradingWorkspace, { data }));
+    const html = renderToStaticMarkup(createElement(GradingPanel, { data }));
     expect(html).toContain("P1 publicado · v2");
     expect(html).toContain("Corregir período");
     expect(html.match(/type="number"[^>]*disabled=""/g)).toHaveLength(1);

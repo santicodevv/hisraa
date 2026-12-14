@@ -13,11 +13,13 @@ import {
   COURSES_HREF,
   courseTutorLabel,
   type CourseAttendanceAccess,
+  type CourseGradingAccess,
   type CourseDetailDto,
 } from "../schemas/course-schemas";
 import type { ProblemDetails } from "@/lib/api/types";
 import { CourseAttendanceTab } from "./course-attendance-tab";
 import { CourseAddStudentsPanel } from "./course-add-students-panel";
+import { CourseGradingTab } from "./course-grading-tab";
 import { CourseCapacityBar } from "./course-capacity-bar";
 import { CourseStatusPanel } from "./course-status-panel";
 import { CourseStudentsTab } from "./course-students-tab";
@@ -30,6 +32,7 @@ export interface CourseDetailWorkspaceProps {
   problem: ProblemDetails | null;
   csrfToken: string;
   attendance: CourseAttendanceAccess;
+  grading: CourseGradingAccess;
 }
 
 export function CourseDetailWorkspace({
@@ -37,8 +40,9 @@ export function CourseDetailWorkspace({
   problem,
   csrfToken,
   attendance,
+  grading,
 }: CourseDetailWorkspaceProps) {
-  const s = useCourseDetail(detail, attendance.canRead);
+  const s = useCourseDetail(detail, attendance.canRead, grading.canRead);
   const placement = useCoursePlacement(detail, csrfToken, s.refresh);
   const actions = useCourseStudentActions(detail, csrfToken, s.refresh);
   const back = (
@@ -96,7 +100,15 @@ export function CourseDetailWorkspace({
             detail={detail}
             access={attendance}
             csrfToken={csrfToken}
-            onDirtyChange={s.setAttendanceDirty}
+            onDirtyChange={s.setUnsaved}
+            confirmDiscard={s.confirmDiscard}
+          />
+        ) : s.tab === "grading" ? (
+          <CourseGradingTab
+            detail={detail}
+            access={grading}
+            csrfToken={csrfToken}
+            onDirtyChange={s.setUnsaved}
             confirmDiscard={s.confirmDiscard}
           />
         ) : (

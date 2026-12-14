@@ -10,14 +10,31 @@ import {
   COURSES_PERMISSION,
   courseHref,
   localizeCourseProblem,
+  resolveGradingSelection,
+  type CourseGradingInitial,
   type CourseDetailDto,
   type CourseListDto,
 } from "../courses/schemas/course-schemas";
 import { getDominicanToday } from "../attendance/schemas/attendance-view";
+import type { TeacherGradingWorkspaceDto } from "../grading/schemas/grading-types";
 import { getAttendanceAccess } from "./attendance-access";
+import { getGradingAccess } from "./grading-access";
 import { getSchoolContext, schoolViewKey } from "./school-context";
 
-export async function SchoolCoursesPage({ sectionId = null }: { sectionId?: string | null } = {}) {
+export interface SchoolCoursesPageProps {
+  sectionId?: string | null;
+  /** Pestaña, materia y período pedidos en la URL del detalle del curso. */
+  tab?: string;
+  subject?: string;
+  period?: string;
+}
+
+export async function SchoolCoursesPage({
+  sectionId = null,
+  tab,
+  subject,
+  period,
+}: SchoolCoursesPageProps = {}) {
   const context = await getSchoolContext();
   const { session, contextResult } = context;
   const canRead =
@@ -29,10 +46,36 @@ export async function SchoolCoursesPage({ sectionId = null }: { sectionId?: stri
       : { canRead: false, canRecord: false }),
     today: getDominicanToday(),
   };
+  const gradingCanRead =
+    fetchable && sectionId && contextResult?.ok
+      ? await getGradingAccess(contextResult.data.permissions)
+      : false;
   const detailResult =
     fetchable && sectionId
       ? await serverApiFetch<CourseDetailDto>(courseDetailPath(sectionId))
       : null;
+  const selection =
+    gradingCanRead && tab === "grading" && detailResult?.ok
+      ? resolveGradingSelection(detailResult.data.subjects, subject, period)
+      : null;
+  const workspaceResult = selection
+    ? await serverApiFetch<TeacherGradingWorkspaceDto>(
+        `/api/tenant/grading?${new URLSearchParams({ teacherAssignmentId: selection.teacherAssignmentId, periodCode: selection.period })}`,
+      )
+    : null;
+  const grading = {
+    canRead: gradingCanRead,
+    initial:
+      selection && workspaceResult
+        ? ({
+            ...selection,
+            workspace: workspaceResult.ok ? workspaceResult.data : null,
+            problem: workspaceResult.ok
+              ? null
+              : { ...workspaceResult.problem, status: workspaceResult.status },
+          } satisfies CourseGradingInitial)
+        : null,
+  };
   const listResult =
     fetchable && !sectionId ? await serverApiFetch<CourseListDto>(courseListPath()) : null;
   const result = detailResult ?? listResult;
@@ -49,11 +92,12 @@ export async function SchoolCoursesPage({ sectionId = null }: { sectionId?: stri
       {session && contextResult?.ok ? (
         sectionId ? (
           <CourseDetailWorkspace
-            key={schoolViewKey(["courses", sectionId], result)}
+            key={schoolViewKey(["courses", sectionId], result, grading)}
             detail={detailResult?.ok ? detailResult.data : null}
             problem={problem}
             csrfToken={session.csrfToken}
             attendance={attendance}
+            grading={grading}
           />
         ) : (
           <CourseListWorkspace

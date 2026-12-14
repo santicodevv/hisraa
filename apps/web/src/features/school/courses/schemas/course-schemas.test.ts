@@ -7,7 +7,9 @@ import {
   emptyCoursesCopy,
   filterCourses,
   attendanceCourseFor,
+  courseGradingHref,
   courseTabsFor,
+  resolveGradingSelection,
   filterRoster,
   ownCourseSubjects,
   groupCoursesByGrade,
@@ -165,6 +167,34 @@ describe("asistencia en el curso", () => {
     expect(courseTabsFor(false).map((tab) => tab.value)).not.toContain("attendance");
     expect(parseCourseTab("attendance", courseTabsFor(false))).toBe("students");
     expect(parseCourseTab("attendance", courseTabsFor(true))).toBe("attendance");
+  });
+  it("la pestaña Calificaciones solo existe con acceso de lectura", () => {
+    expect(courseTabsFor(false, true).map((tab) => tab.value)).toContain("grading");
+    expect(courseTabsFor(true, false).map((tab) => tab.value)).not.toContain("grading");
+    expect(parseCourseTab("grading", courseTabsFor(true, false))).toBe("students");
+    expect(parseCourseTab("grading", courseTabsFor(false, true))).toBe("grading");
+  });
+  it("elige una materia propia y un período válido para calificar", () => {
+    const mine = (id: string) => ({ ...subject, teacherAssignmentId: id, isMine: true });
+    const other = { ...subject, teacherAssignmentId: "x", isMine: false };
+    expect(resolveGradingSelection([other], "x", "P2")).toBeNull();
+    expect(resolveGradingSelection([other, mine("a"), mine("b")])).toEqual({
+      teacherAssignmentId: "a",
+      period: "P1",
+    });
+    expect(resolveGradingSelection([mine("a"), mine("b")], "b", "P3")).toEqual({
+      teacherAssignmentId: "b",
+      period: "P3",
+    });
+    expect(resolveGradingSelection([mine("a")], "x", "FINAL")).toEqual({
+      teacherAssignmentId: "a",
+      period: "P1",
+    });
+  });
+  it("arma la URL del curso conservando otros parámetros", () => {
+    expect(courseGradingHref("/academic/courses/s", "?tab=grading&x=1", "t 1", "P2")).toBe(
+      "/academic/courses/s?tab=grading&x=1&subject=t+1&period=P2",
+    );
   });
   it("solo las materias propias sirven para pasar lista", () => {
     const mine = { ...subject, isMine: true };
