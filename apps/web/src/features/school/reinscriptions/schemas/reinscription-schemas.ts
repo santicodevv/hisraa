@@ -494,7 +494,7 @@ export function buildSubjectRecoveryRequest(
   };
 }
 
-export const REINSCRIPTION_PAGE_SIZE = 20;
+export const REINSCRIPTION_PAGE_SIZE = 10;
 
 export function paginateReinscriptionRows<T>(
   items: readonly T[],

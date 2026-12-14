@@ -283,12 +283,12 @@ describe("recuperación de materias", () => {
 });
 
 describe("paginateReinscriptionRows", () => {
-  it("pages rows by 20 and clamps the page", () => {
+  it("pages rows by 10 and clamps the page", () => {
     const items = Array.from({ length: 45 }, (_, i) => i);
-    expect(paginateReinscriptionRows(items, 1).items).toHaveLength(20);
-    expect(paginateReinscriptionRows(items, 3)).toMatchObject({ page: 3, pages: 3, total: 45 });
-    expect(paginateReinscriptionRows(items, 3).items).toEqual([40, 41, 42, 43, 44]);
-    expect(paginateReinscriptionRows(items, 9).page).toBe(3);
+    expect(paginateReinscriptionRows(items, 1).items).toHaveLength(10);
+    expect(paginateReinscriptionRows(items, 5)).toMatchObject({ page: 5, pages: 5, total: 45 });
+    expect(paginateReinscriptionRows(items, 5).items).toEqual([40, 41, 42, 43, 44]);
+    expect(paginateReinscriptionRows(items, 9).page).toBe(5);
     expect(paginateReinscriptionRows([], 1)).toMatchObject({ page: 1, pages: 1, total: 0 });
   });
 });
