@@ -35,7 +35,7 @@ export function CourseAddStudentsPanel({
         <strong>{seatsLabel(p.remaining)}</strong>
         <span>{p.selectedCount} seleccionados</span>
       </div>
-      <div className={styles.search} style={{ maxWidth: "none" }}>
+      <div className={`${styles.search} ${styles.searchBlock}`}>
         <Search size={16} aria-hidden="true" />
         <Input
           type="search"

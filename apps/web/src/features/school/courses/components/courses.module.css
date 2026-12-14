@@ -24,6 +24,10 @@
   color: var(--color-school-muted);
   pointer-events: none;
 }
+.searchBlock {
+  flex: none;
+  max-width: none;
+}
 .search input {
   padding-left: 2.5rem;
 }
