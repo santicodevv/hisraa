@@ -1,0 +1,220 @@
+/* Los colores --auth-* los define .layout en auth-layout.module.css */
+.fieldGroup {
+  margin-bottom: 18px;
+}
+.fieldLabel {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--auth-night);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.inputWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.inputIcon {
+  position: absolute;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  color: var(--auth-muted);
+  pointer-events: none;
+  transition: color 0.15s ease;
+}
+.inputWrapper:focus-within .inputIcon {
+  color: var(--auth-blue);
+}
+.input {
+  width: 100%;
+  height: 46px;
+  padding: 0 42px;
+  border: 1.5px solid var(--auth-mist);
+  border-radius: 10px;
+  outline: none;
+  background-color: var(--auth-white);
+  color: var(--auth-night);
+  font-size: 14.5px;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.input::placeholder {
+  color: #94a3b8;
+}
+.input:hover {
+  border-color: #cbd5e1;
+}
+.input:focus {
+  border-color: var(--auth-blue);
+  outline: none;
+  box-shadow: 0 0 0 3.5px rgba(37, 99, 235, 0.14);
+}
+.togglePassword {
+  position: absolute;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--auth-muted);
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+/* Amplía el área táctil sin cambiar el tamaño visible */
+.togglePassword::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+.togglePassword:hover {
+  background-color: var(--auth-ice);
+  color: var(--auth-night);
+}
+.eyeIcon,
+.eyeOffIcon {
+  transition: opacity 0.15s ease;
+}
+.eyeOffIcon {
+  position: absolute;
+}
+.eyeOffIcon,
+.togglePassword[aria-pressed="true"] .eyeIcon {
+  opacity: 0;
+}
+.togglePassword[aria-pressed="true"] .eyeOffIcon {
+  opacity: 1;
+}
+.forgotRow {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 4px;
+  color: var(--auth-blue);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: underline transparent;
+  transition:
+    color 0.15s ease,
+    text-decoration-color 0.15s ease,
+    opacity 0.15s ease;
+}
+.link:hover {
+  color: var(--auth-blue-hover);
+  text-decoration-color: currentColor;
+}
+.link:disabled {
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+.back {
+  margin-top: 18px;
+}
+.otpField {
+  margin-bottom: 18px;
+}
+.otpField input {
+  border-color: var(--auth-mist);
+  color: var(--auth-night);
+}
+.otpField input:hover {
+  border-color: #cbd5e1;
+}
+.otpField input[aria-invalid="true"] {
+  border-color: var(--auth-error);
+}
+.otpField input:focus {
+  border-color: var(--auth-blue);
+  box-shadow: 0 0 0 3.5px rgba(37, 99, 235, 0.14);
+}
+.secondaryActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+.submit {
+  display: inline-flex;
+  width: 100%;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 22px;
+  border-radius: 10px;
+  background-color: var(--auth-blue);
+  color: var(--auth-white);
+  font-size: 15px;
+  font-weight: 600;
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.1s ease;
+}
+.submit:hover {
+  background-color: var(--auth-blue-hover);
+}
+.submit:active {
+  transform: scale(0.99);
+}
+.submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: auth-spin 0.7s linear infinite;
+}
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.feedback {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 200ms var(--ease-school-out),
+    opacity 160ms var(--ease-school-out),
+    visibility 0s linear 200ms;
+}
+.feedback[data-visible="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.feedbackClip {
+  min-height: 0;
+  overflow: hidden;
+}
+.feedbackMessage {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background-color: #fef2f2;
+  color: var(--auth-error);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.feedbackMessage[data-tone="success"] {
+  border-color: #bbf7d0;
+  background-color: #f0fdf4;
+  color: var(--auth-success);
+}

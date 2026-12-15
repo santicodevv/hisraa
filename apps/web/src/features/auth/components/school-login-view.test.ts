@@ -1,7 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SchoolLoginView, type SchoolLoginViewProps } from "./school-login-view";
+
+vi.mock("next/font/google", () => ({ DM_Sans: () => ({ variable: "font-auth" }) }));
 
 function renderLogin(overrides: Partial<SchoolLoginViewProps> = {}) {
   const props: SchoolLoginViewProps = {
@@ -72,14 +74,14 @@ describe("acceso escolar", () => {
   });
 
   it("impide nuevos envíos y cambios de campos durante la autenticación", () => {
-    const markup = renderLogin({ busy: true });
+    const markup = renderLogin({ busy: true, submitting: true });
     expect(markup).toMatch(/<form[^>]*aria-busy="true"/);
     const inputs = markup.match(/<input[^>]*>/g) ?? [];
     const buttons = markup.match(/<button[^>]*>/g) ?? [];
     expect(inputs).toHaveLength(2);
     expect(buttons).toHaveLength(3);
     expect([...inputs, ...buttons].every((control) => control.includes('disabled=""'))).toBe(true);
-    expect(markup).toContain('role="status" aria-live="polite">Iniciando sesión…');
+    expect(markup).toContain('role="status" aria-live="polite">Verificando...');
   });
 
   it("anuncia el rechazo de credenciales en el formulario", () => {
@@ -90,5 +92,18 @@ describe("acceso escolar", () => {
     expect(markup).toContain("El correo o la contraseña no son correctos.");
     expect(markup).not.toContain("Verifica tu acceso.");
     expect(markup).not.toContain('aria-busy="true"');
+  });
+
+  it("bloquea los controles al cambiar de panel sin anunciar un envío", () => {
+    const markup = renderLogin({ busy: true });
+    expect(markup).not.toContain("Verificando...");
+    expect(markup).toContain(">Iniciar sesión<");
+    expect(markup.match(/disabled=""/g)).toHaveLength(5);
+  });
+
+  it("confirma el acceso mientras redirige", () => {
+    const markup = renderLogin({ authenticated: true });
+    expect(markup).toContain('data-tone="success"');
+    expect(markup).toContain("Credenciales verificadas.");
   });
 });

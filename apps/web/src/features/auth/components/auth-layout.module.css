@@ -1,0 +1,232 @@
+.layout {
+  /* Paleta oficial Hisraa */
+  --auth-blue: #2563eb;
+  --auth-blue-hover: #1d4ed8;
+  --auth-night: #0f172a;
+  --auth-ice: #eff6ff;
+  --auth-mist: #e2e8f0;
+  --auth-white: #ffffff;
+  --auth-secondary: #475569;
+  --auth-muted: #64748b;
+  --auth-error: #dc2626;
+  --auth-success: #16a34a;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--auth-white);
+  color: var(--auth-night);
+  font-family:
+    var(--font-auth-sans),
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  font-size: 16px;
+  line-height: normal;
+}
+.layout :where(a, button):focus-visible {
+  outline: 2px solid var(--auth-blue);
+  outline-offset: 2px;
+}
+
+/* Panel de marca: el hover solo ilumina el fondo */
+.brandPanel {
+  --mouse-x: 50%;
+  --mouse-y: 42%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 44px 56px;
+  background-color: var(--auth-night);
+  background-image:
+    radial-gradient(circle at 28% 38%, rgba(37, 99, 235, 0.24) 0%, transparent 56%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    44px 44px,
+    44px 44px;
+  color: var(--auth-white);
+}
+.brandPanel::before,
+.brandPanel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+.brandPanel::before {
+  background: radial-gradient(
+    520px circle at var(--mouse-x) var(--mouse-y),
+    rgba(56, 189, 248, 0.14),
+    rgba(37, 99, 235, 0.1) 40%,
+    transparent 75%
+  );
+}
+.brandPanel::after {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.16) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(
+    280px circle at var(--mouse-x) var(--mouse-y),
+    black 0%,
+    transparent 75%
+  );
+}
+.brandPanel:hover::before,
+.brandPanel:hover::after {
+  opacity: 1;
+}
+.brandLogo {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  z-index: 2;
+}
+.brandLogo svg {
+  display: block;
+  width: auto;
+  height: 30px;
+}
+.illustration {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 20px 0;
+  z-index: 2;
+}
+.illustration img {
+  display: block;
+  width: 100%;
+  max-width: 500px;
+  height: auto;
+}
+.brandCopy {
+  max-width: 460px;
+  z-index: 2;
+}
+.brandCopy h2 {
+  margin-bottom: 14px;
+  font-size: clamp(26px, 2.5vw, 34px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+}
+.brandCopy p {
+  margin-bottom: 36px;
+  color: #cbd5e1;
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+.brandFooter {
+  color: #94a3b8;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+
+/* Panel del formulario */
+.formPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  background-color: var(--auth-white);
+}
+.mobileHeader {
+  display: none;
+  width: 100%;
+  max-width: 400px;
+  margin-bottom: 32px;
+}
+.mobileHeader svg {
+  width: auto;
+  height: 28px;
+}
+.mobileHeader span {
+  color: var(--auth-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.formContainer {
+  width: 100%;
+  max-width: 400px;
+}
+.securityBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 18px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background-color: var(--auth-ice);
+  color: var(--auth-blue);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.formHeader h1 {
+  margin-bottom: 8px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.formHeader p {
+  margin-bottom: 28px;
+  color: var(--auth-secondary);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.divider {
+  height: 1px;
+  margin: 26px 0 16px;
+  background-color: var(--auth-mist);
+}
+.legal {
+  color: var(--auth-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .formContainer {
+    animation: auth-enter 240ms var(--ease-school-out);
+  }
+}
+@keyframes auth-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .brandPanel {
+    display: none;
+  }
+  .formPanel {
+    justify-content: flex-start;
+    padding: 32px 20px 40px;
+  }
+  .mobileHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 420px) {
+  .formHeader h1 {
+    font-size: 26px;
+  }
+  .formPanel {
+    padding: 24px 18px 36px;
+  }
+}
