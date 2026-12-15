@@ -101,6 +101,71 @@ public sealed class AdmissionsIntegrationTests(PostgresIntegrationDatabaseFixtur
     }
 
     [Fact]
+    public async Task Accepting_RejectsConflictingGuardianIdentity()
+    {
+        await using var scenario = new EvaluationScenario(fixture);
+        using var client = scenario.CreateClient();
+        var school = await scenario.CreateSchoolAsync(client);
+        var grade = await CreateGradeAsync(client, school);
+        var emailA = $"a-{Guid.NewGuid():N}@example.test";
+        var emailB = $"b-{Guid.NewGuid():N}@example.test";
+        var nationalA = $"001{Random.Shared.NextInt64(1_000_000_0, 9_999_999_9)}";
+        var nationalB = $"002{Random.Shared.NextInt64(1_000_000_0, 9_999_999_9)}";
+
+        foreach (var (name, email, nationalId) in new[] { ("Uno", emailA, nationalA), ("Dos", emailB, nationalB) })
+        {
+            var application = await EvaluationScenario.PostAsync<AdmissionApplicationDto>(client, school.Director, BasePath,
+                Request(school, grade, name, email, []) with { GuardianNationalIdNumber = nationalId });
+            await EvaluationScenario.PostAsync<AdmissionApplicationDto>(client, school.Director,
+                $"{BasePath}/{application.Id}/accept", new AcceptAdmissionApplicationRequest($"EST-{Guid.NewGuid():N}"[..14]), HttpStatusCode.OK);
+        }
+
+        var conflicting = await EvaluationScenario.PostAsync<AdmissionApplicationDto>(client, school.Director, BasePath,
+            Request(school, grade, "Tres", emailA, []) with { GuardianNationalIdNumber = nationalB });
+        using (var response = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post,
+                   $"{BasePath}/{conflicting.Id}/accept", new AcceptAdmissionApplicationRequest($"EST-{Guid.NewGuid():N}"[..14])))
+        {
+            await EvaluationScenario.AssertProblemAsync(response, HttpStatusCode.Conflict, "Admission.GuardianIdentityConflict");
+        }
+
+        var stillPending = (await GetAsync<List<AdmissionApplicationDto>>(client, school, $"{BasePath}?status=Pending")).Single();
+        Assert.Equal(conflicting.Id, stillPending.Id);
+    }
+
+    [Fact]
+    public async Task Create_RejectsDocumentsNotApplicableToNewAdmissions()
+    {
+        await using var scenario = new EvaluationScenario(fixture);
+        using var client = scenario.CreateClient();
+        var school = await scenario.CreateSchoolAsync(client);
+        var grade = await CreateGradeAsync(client, school);
+
+        async Task<DocumentRequirementDto> CreateRequirementAsync(string admissionType) =>
+            await EvaluationScenario.PostAsync<DocumentRequirementDto>(client, school.Director, "/api/tenant/students/document-requirements",
+                new UpsertDocumentRequirementRequest($"T{Guid.NewGuid():N}"[..10].ToUpperInvariant(), $"Documento {admissionType}", AppliesToAdmissionType: admissionType));
+
+        var transfer = await CreateRequirementAsync("Transfer");
+        var returning = await CreateRequirementAsync("Returning");
+        var newAdmission = await CreateRequirementAsync("NewAdmission");
+        var all = await CreateRequirementAsync("All");
+
+        foreach (var invalid in new[] { transfer, returning })
+        {
+            using var response = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, BasePath,
+                Request(school, grade, "Ana", "ana@example.test", [invalid.Id]));
+            await EvaluationScenario.AssertProblemAsync(response, HttpStatusCode.BadRequest, "Admission.InvalidDocuments");
+        }
+
+        var created = await EvaluationScenario.PostAsync<AdmissionApplicationDto>(client, school.Director, BasePath,
+            Request(school, grade, "Ana", "ana@example.test", [newAdmission.Id, all.Id]));
+        Assert.Equal(2, created.ReceivedRequirementIds.Count);
+
+        using var update = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, $"{BasePath}/{created.Id}",
+            Request(school, grade, "Ana", "ana@example.test", [transfer.Id]));
+        await EvaluationScenario.AssertProblemAsync(update, HttpStatusCode.BadRequest, "Admission.InvalidDocuments");
+    }
+
+    [Fact]
     public async Task Create_RejectsForeignReferences_AndMissingGuardianContact()
     {
         await using var scenario = new EvaluationScenario(fixture);
