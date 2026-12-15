@@ -75,6 +75,9 @@ internal sealed class AdmissionService(
             return Result.Failure<AdmissionApplicationDto>(TenantRequired());
         }
 
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
+
         var application = await FindAsync(tenantId, applicationId, cancellationToken);
         if (application is null)
         {
@@ -97,6 +100,7 @@ internal sealed class AdmissionService(
         AddAudit(tenantId, actorUserId, "admission.updated", application,
             $"Solicitud de inscripción de '{application.FirstName} {application.LastName}' actualizada.");
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Result.Success(await ToDtoAsync(application, cancellationToken));
     }
 
@@ -145,10 +149,21 @@ internal sealed class AdmissionService(
         dbContext.Students.Add(student);
 
         // Hermanos: se reutiliza el tutor existente con el mismo correo o cédula en lugar de duplicarlo.
-        var guardian = await dbContext.Guardians.FirstOrDefaultAsync(g => g.TenantId == tenantId &&
-            ((application.GuardianEmail != null && g.Email == application.GuardianEmail) ||
-             (application.GuardianNationalIdNumber != null && g.NationalIdNumber == application.GuardianNationalIdNumber)),
-            cancellationToken);
+        var guardianEmail = application.GuardianEmail;
+        var guardianNationalId = application.GuardianNationalIdNumber;
+        var byEmail = guardianEmail is null
+            ? null
+            : await dbContext.Guardians.FirstOrDefaultAsync(g => g.TenantId == tenantId && g.Email == guardianEmail, cancellationToken);
+        var byNationalId = guardianNationalId is null
+            ? null
+            : await dbContext.Guardians.FirstOrDefaultAsync(g => g.TenantId == tenantId && g.NationalIdNumber == guardianNationalId, cancellationToken);
+        if (byEmail is not null && byNationalId is not null && byEmail.Id != byNationalId.Id)
+        {
+            return Result.Failure<AdmissionApplicationDto>(Error.Conflict("Admission.GuardianIdentityConflict",
+                "El correo y la cédula pertenecen a tutores distintos."));
+        }
+
+        var guardian = byEmail ?? byNationalId;
         if (guardian is null)
         {
             var guardianResult = Guardian.Create(tenantId, application.GuardianFullName, application.GuardianEmail,
@@ -194,6 +209,9 @@ internal sealed class AdmissionService(
             return Result.Failure<AdmissionApplicationDto>(TenantRequired());
         }
 
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
+
         var application = await FindAsync(tenantId, applicationId, cancellationToken);
         if (application is null)
         {
@@ -209,6 +227,7 @@ internal sealed class AdmissionService(
         AddAudit(tenantId, actorUserId, "admission.rejected", application,
             $"Solicitud de inscripción de '{application.FirstName} {application.LastName}' rechazada.");
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Result.Success(await ToDtoAsync(application, cancellationToken));
     }
 
@@ -244,10 +263,11 @@ internal sealed class AdmissionService(
         if (received.Length > 0)
         {
             var valid = await dbContext.EnrollmentDocumentRequirements
-                .CountAsync(r => r.TenantId == tenantId && r.IsActive && received.Contains(r.Id), cancellationToken);
+                .CountAsync(r => r.TenantId == tenantId && r.IsActive && received.Contains(r.Id) &&
+                    (r.AppliesToAdmissionType == "All" || r.AppliesToAdmissionType == "NewAdmission"), cancellationToken);
             if (valid != received.Length)
             {
-                return Result.Failure(Error.Validation("Admission.InvalidDocuments", "Uno o más documentos no pertenecen al catálogo activo de la institución."));
+                return Result.Failure(Error.Validation("Admission.InvalidDocuments", "Uno o más documentos no pertenecen al catálogo activo de la institución o no aplican a estudiantes nuevos."));
             }
         }
 
