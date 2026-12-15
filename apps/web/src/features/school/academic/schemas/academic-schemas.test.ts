@@ -204,3 +204,12 @@ describe("límites de los formularios académicos", () => {
     expect(getGradeModalityMeta("Arts").label).toBe("Artes");
   });
 });
+
+describe("materias técnicas", () => {
+  it("acepta la marca técnica en la materia", () => {
+    expect(
+      createSubjectSchema.safeParse({ code: "ELE-S4", name: "Electricidad", isTechnical: true })
+        .success,
+    ).toBe(true);
+  });
+});

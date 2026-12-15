@@ -42,8 +42,53 @@
   gap: 0.75rem;
   padding: 0 calc(var(--spacing-school-unit) * 5) calc(var(--spacing-school-unit) * 4);
 }
-.ruleForm input {
+.ruleForm input[type="number"] {
   width: 7rem;
+}
+.ruleToggles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+.ruleToggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-school-control, 0.75rem);
+  color: var(--color-school-ink);
+  font-size: var(--text-school-button);
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-school-out);
+}
+.ruleToggle:hover {
+  background: var(--color-school-subtle);
+}
+.ruleLines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.maxPending {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 200ms var(--ease-school-out),
+    opacity 160ms var(--ease-school-out);
+}
+.maxPending[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.maxPending > div {
+  overflow: hidden;
+  min-height: 0;
+}
+.leaderBadge {
+  display: inline-flex;
+  margin-top: 0.25rem;
 }
 .collapse {
   display: grid;

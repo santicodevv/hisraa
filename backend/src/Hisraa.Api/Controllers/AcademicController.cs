@@ -222,7 +222,7 @@ public sealed class AcademicController(
         var result = await academicStructureService.UpdateSubjectAsync(
             actorUserId,
             id,
-            new UpdateSubjectCommand(request.Code, request.Name),
+            new UpdateSubjectCommand(request.Code, request.Name, request.IsTechnical),
             cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
@@ -292,7 +292,7 @@ public sealed class AcademicController(
         var actorUserId = HttpContext.GetAuthenticatedUserId();
         var result = await academicStructureService.CreateSubjectAsync(
             actorUserId,
-            new CreateSubjectCommand(request.Code, request.Name),
+            new CreateSubjectCommand(request.Code, request.Name, request.IsTechnical),
             cancellationToken);
 
         return result.IsSuccess

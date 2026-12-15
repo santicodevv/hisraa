@@ -133,7 +133,7 @@ export function useAcademicWorkspace({
   });
   const subjectForm = useForm<CreateSubjectFormValues>({
     resolver: zodResolver(createSubjectSchema),
-    defaultValues: { code: "", name: "" },
+    defaultValues: { code: "", name: "", isTechnical: false },
   });
   const assignmentForm = useForm<AssignTeacherFormValues>({
     resolver: zodResolver(assignTeacherSchema),
@@ -235,7 +235,7 @@ export function useAcademicWorkspace({
       });
     }
     if (drawer === "subject") {
-      subjectForm.reset({ code: "", name: "" });
+      subjectForm.reset({ code: "", name: "", isTechnical: false });
     }
     setOpenDrawer(drawer);
   };
@@ -270,6 +270,7 @@ export function useAcademicWorkspace({
     subjectForm.reset({
       code: subject.code,
       name: subject.name,
+      isTechnical: subject.isTechnical ?? false,
     });
     setOpenDrawer("subject");
   };
@@ -370,7 +371,17 @@ export function useAcademicWorkspace({
       return;
     }
     runMutation(
-      () => createSchoolSection(values, csrfToken),
+      () =>
+        createSchoolSection(
+          {
+            academicYearId: values.academicYearId,
+            gradeLevelId: values.gradeLevelId,
+            code: values.code,
+            shift: values.shift,
+            capacity: values.capacity,
+          },
+          csrfToken,
+        ),
       (item) => "Sección " + item.code + " creada",
       () => sectionForm.reset(),
     );

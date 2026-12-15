@@ -38,7 +38,7 @@ export function SectionTutorSummary({
     return (
       <div className="mt-3 flex items-center justify-between gap-2">
         <p className="text-school-small min-w-0">
-          <span className="text-school-secondary block">Docente tutor</span>
+          <span className="text-school-secondary block">Tutor (encargado del curso)</span>
           <span className="mt-1 block font-medium wrap-anywhere">
             {entry.tutor.tutorDisplayName}
           </span>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SchoolIcon } from "@/components/shared/school-icon";
@@ -83,7 +84,12 @@ export function AcademicSubjectsDirectory({
                 {list.rows.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="font-semibold">{item.code}</TableCell>
-                    <TableCell>{item.name}</TableCell>
+                    <TableCell>
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        {item.name}
+                        {item.isTechnical && <Badge variant="secondary">Técnica</Badge>}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-2">
                         {canManage && (
@@ -128,7 +134,10 @@ export function AcademicSubjectsDirectory({
             {list.rows.map((item) => (
               <li key={item.id} className="flex items-center justify-between gap-3 p-5">
                 <div className="min-w-0 space-y-1">
-                  <p className="text-school-body font-semibold">{item.name}</p>
+                  <p className="text-school-body flex flex-wrap items-center gap-2 font-semibold">
+                    {item.name}
+                    {item.isTechnical && <Badge variant="secondary">Técnica</Badge>}
+                  </p>
                   <p className="text-school-small text-school-secondary">
                     {item.code} · {item.assignedSectionsCount} secciones asignadas
                   </p>

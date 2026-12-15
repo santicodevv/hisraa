@@ -249,7 +249,7 @@ describe("guardado académico y salida del panel", () => {
     });
     await s.submitCreateSubject();
     expect(mocks.createSubject).toHaveBeenCalledWith(
-      { code: "QA-MAT", name: "Materia de prueba" },
+      { code: "QA-MAT", name: "Materia de prueba", isTechnical: false },
       "csrf-qa",
     );
     expect(exit).toHaveBeenCalledTimes(1);
@@ -276,7 +276,7 @@ describe("guardado académico y salida del panel", () => {
     expect(exit).not.toHaveBeenCalled();
     expect(reset).not.toHaveBeenCalled();
     expect(mocks.createSubject).toHaveBeenCalledWith(
-      { code: "QA-MAT", name: "Materia de prueba" },
+      { code: "QA-MAT", name: "Materia de prueba", isTechnical: false },
       "csrf-qa",
     );
     expect(mocks.overview).not.toHaveBeenCalled();

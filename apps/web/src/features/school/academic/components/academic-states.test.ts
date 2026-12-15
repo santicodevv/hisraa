@@ -60,6 +60,7 @@ function props(): ComponentProps<typeof AcademicWorkspace> {
           code: "QA-SUB",
           name: "Materia de prueba",
           assignedSectionsCount: 0,
+          isTechnical: false,
           createdAtUtc: "2026-08-01T00:00:00Z",
         },
       ],

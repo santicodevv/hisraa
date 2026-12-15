@@ -18,7 +18,8 @@ public sealed record CourseSummaryDto(
     int ActiveCount,
     string? TutorName,
     bool IsTutor,
-    int MySubjectCount);
+    int MySubjectCount,
+    bool IsLeader = false);
 
 public sealed record CourseListDto(
     Guid? AcademicYearId,

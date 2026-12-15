@@ -9,6 +9,7 @@ import { placementShiftLabel } from "../../enrollments/schemas/placement-schemas
 import { useCourseDetail } from "../hooks/use-course-detail";
 import { useCoursePlacement } from "../hooks/use-course-placement";
 import { useCourseStudentActions } from "../hooks/use-course-student-actions";
+import { canSeePromotionTab } from "../schemas/course-promotion-schemas";
 import {
   COURSES_HREF,
   courseTutorLabel,
@@ -20,6 +21,7 @@ import type { ProblemDetails } from "@/lib/api/types";
 import { CourseAttendanceTab } from "./course-attendance-tab";
 import { CourseAddStudentsPanel } from "./course-add-students-panel";
 import { CourseGradingTab } from "./course-grading-tab";
+import { CoursePromotionTab } from "./course-promotion-tab";
 import { CourseCapacityBar } from "./course-capacity-bar";
 import { CourseStatusPanel } from "./course-status-panel";
 import { CourseStudentsTab } from "./course-students-tab";
@@ -42,7 +44,12 @@ export function CourseDetailWorkspace({
   attendance,
   grading,
 }: CourseDetailWorkspaceProps) {
-  const s = useCourseDetail(detail, attendance.canRead, grading.canRead);
+  const s = useCourseDetail(
+    detail,
+    attendance.canRead,
+    grading.canRead,
+    !!detail && canSeePromotionTab(detail.course, detail.canManageStudents),
+  );
   const placement = useCoursePlacement(detail, csrfToken, s.refresh);
   const actions = useCourseStudentActions(detail, csrfToken, s.refresh);
   const back = (
@@ -77,7 +84,9 @@ export function CourseDetailWorkspace({
               <span>{placementShiftLabel(course.shift)}</span>
               <span>{courseTutorLabel(course)}</span>
               {course.isClosed && <Badge variant="secondary">Año cerrado</Badge>}
-              {course.isTutor && <Badge variant="default">Eres el tutor</Badge>}
+              {(course.isTutor || course.isLeader) && (
+                <Badge variant="default">Eres el tutor del curso</Badge>
+              )}
             </div>
           </div>
           <div className={styles.headCapacity}>
@@ -111,6 +120,8 @@ export function CourseDetailWorkspace({
             onDirtyChange={s.setUnsaved}
             confirmDiscard={s.confirmDiscard}
           />
+        ) : s.tab === "promotion" ? (
+          <CoursePromotionTab course={course} csrfToken={csrfToken} />
         ) : (
           <CourseSubjectsTab subjects={detail.subjects} />
         )}

@@ -7,6 +7,7 @@ import type {
   ReinscriptionRuleDto,
   ReinscriptionSubjectDto,
   SaveSubjectRecoveryRequest,
+  UpdateReinscriptionRuleRequest,
   SaveReinscriptionsRequest,
   SaveReinscriptionsResultDto,
 } from "../schemas/reinscription-schemas";
@@ -18,12 +19,12 @@ export async function fetchReinscriptionRule(): Promise<ApiResult<ReinscriptionR
 }
 
 export async function updateReinscriptionRule(
-  maxPendingSubjects: number,
+  payload: UpdateReinscriptionRuleRequest,
   csrfToken: string,
 ): Promise<ApiResult<ReinscriptionRuleDto>> {
   return bffFetch<ReinscriptionRuleDto>(`${base}/rule`, {
     method: "PUT",
-    body: { maxPendingSubjects },
+    body: payload,
     csrfToken,
   });
 }

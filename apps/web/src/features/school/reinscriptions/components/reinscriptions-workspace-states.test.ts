@@ -41,7 +41,13 @@ function overview(rows = [row()]): ReinscriptionOverviewDto {
     sourceAcademicYearId: years[0]!.id,
     targetAcademicYearId: years[1]!.id,
     minPassingScore: 70,
-    rule: { maxPendingSubjects: 2, isDefault: true },
+    rule: {
+      allowPendingSubjects: true,
+      maxPendingSubjects: 2,
+      useSpecialEvaluation: false,
+      technicalFailureRepeats: false,
+      isDefault: true,
+    },
     rows,
   };
 }
@@ -108,6 +114,7 @@ describe("estados del workspace de reinscripciones", () => {
           extraordinaryScore: null,
           recoveryStatus: "PendingExtraordinary",
           recoveryScore: 57.5,
+          isTechnical: false,
         },
         {
           subjectId: "s2",
@@ -119,6 +126,7 @@ describe("estados del workspace de reinscripciones", () => {
           extraordinaryScore: null,
           recoveryStatus: null,
           recoveryScore: null,
+          isTechnical: false,
         },
       ],
     });

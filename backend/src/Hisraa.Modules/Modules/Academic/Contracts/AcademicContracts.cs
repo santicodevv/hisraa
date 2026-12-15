@@ -41,7 +41,8 @@ public sealed record SubjectDto(
     string Code,
     string Name,
     int AssignedSectionsCount,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    bool IsTechnical = false);
 
 public sealed record TeacherAssignmentDto(
     Guid Id,
@@ -118,11 +119,13 @@ public sealed record UpdateSchoolSectionCommand(
 
 public sealed record CreateSubjectCommand(
     string Code,
-    string Name);
+    string Name,
+    bool IsTechnical = false);
 
 public sealed record UpdateSubjectCommand(
     string Code,
-    string Name);
+    string Name,
+    bool IsTechnical = false);
 
 public sealed record AssignTeacherCommand(
     Guid SectionId,

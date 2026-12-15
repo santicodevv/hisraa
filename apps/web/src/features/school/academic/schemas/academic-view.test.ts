@@ -127,6 +127,7 @@ describe("selección y agrupación académica con registros reales", () => {
       code: "QA-FIS",
       name: "Física aplicada",
       assignedSectionsCount: 0,
+      isTechnical: false,
       createdAtUtc: "2026-08-01T00:00:00Z",
     };
     const math: SubjectDto = { ...physics, id: randomUUID(), code: "QA-MAT", name: "Matemática" };

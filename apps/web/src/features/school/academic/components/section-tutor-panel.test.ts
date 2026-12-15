@@ -55,7 +55,7 @@ describe("asignación de docente tutor por sección", () => {
     expect(html).toContain("Buscar docente tutor…");
     expect(html).not.toContain("Administrador sin rol docente");
     expect(html).not.toContain("Docente revocado");
-    expect(html).toContain("único docente tutor por año escolar");
+    expect(html).toContain("único tutor por año escolar");
   });
   it("consulta y asigna el vínculo sin escribir roles generales ni enviar tenant", async () => {
     await getSectionTutor("section/id");

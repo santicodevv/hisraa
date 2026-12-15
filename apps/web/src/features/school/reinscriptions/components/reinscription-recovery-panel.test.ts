@@ -17,6 +17,7 @@ function state(over: Partial<ReinscriptionsWorkspaceState> = {}): Reinscriptions
         completiveScore: 60,
         recoveryStatus: "PendingExtraordinary",
         recoveryScore: 57.5,
+        isTechnical: false,
       }),
     ],
   });
@@ -25,7 +26,13 @@ function state(over: Partial<ReinscriptionsWorkspaceState> = {}): Reinscriptions
       sourceAcademicYearId: randomUUID(),
       targetAcademicYearId: randomUUID(),
       minPassingScore: 70,
-      rule: { maxPendingSubjects: 2, isDefault: true },
+      rule: {
+        allowPendingSubjects: true,
+        maxPendingSubjects: 2,
+        useSpecialEvaluation: false,
+        technicalFailureRepeats: false,
+        isDefault: true,
+      },
       rows: [recoveryRow],
     },
     recoveryRow,

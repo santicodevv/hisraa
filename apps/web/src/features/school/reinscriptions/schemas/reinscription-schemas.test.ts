@@ -27,6 +27,10 @@ import {
   buildPendingExamRequest,
   describePendingExamHelp,
   describePromotionRule,
+  describePromotionSettings,
+  DEFAULT_REINSCRIPTION_RULE,
+  ruleToFormValues,
+  REINSCRIPTION_PAGE_SIZE,
   filterPendingExamRows,
   listCarryOverSubjects,
   listPendingExamRows,
@@ -58,6 +62,10 @@ export function row(over: Partial<ReinscriptionRowDto> = {}): ReinscriptionRowDt
     targetGradeLevelId: null,
     receivedRequirementIds: [],
     notes: null,
+    suggestedResult: "Promoted",
+    suggestionReason: null,
+    decisionSource: "Suggestion",
+    leaderNote: null,
     ...over,
   };
 }
@@ -72,6 +80,7 @@ export function subject(over: Partial<ReinscriptionSubjectDto> = {}): Reinscript
     extraordinaryScore: null,
     recoveryStatus: "PendingCompletive",
     recoveryScore: null,
+    isTechnical: false,
     ...over,
   };
 }
@@ -114,11 +123,15 @@ describe("esquemas de reinscripción", () => {
   });
 
   it("valida el máximo de pendientes entre 0 y 20", () => {
-    expect(reinscriptionRuleSchema.safeParse({ maxPendingSubjects: 0 }).success).toBe(true);
-    expect(reinscriptionRuleSchema.safeParse({ maxPendingSubjects: 20 }).success).toBe(true);
-    expect(reinscriptionRuleSchema.safeParse({ maxPendingSubjects: -1 }).success).toBe(false);
-    expect(reinscriptionRuleSchema.safeParse({ maxPendingSubjects: 21 }).success).toBe(false);
-    expect(reinscriptionRuleSchema.safeParse({ maxPendingSubjects: 2.5 }).success).toBe(false);
+    const rule = (maxPendingSubjects: number) => ({
+      ...DEFAULT_REINSCRIPTION_RULE,
+      maxPendingSubjects,
+    });
+    expect(reinscriptionRuleSchema.safeParse(rule(0)).success).toBe(true);
+    expect(reinscriptionRuleSchema.safeParse(rule(20)).success).toBe(true);
+    expect(reinscriptionRuleSchema.safeParse(rule(-1)).success).toBe(false);
+    expect(reinscriptionRuleSchema.safeParse(rule(21)).success).toBe(false);
+    expect(reinscriptionRuleSchema.safeParse(rule(2.5)).success).toBe(false);
   });
 
   it("filtra requisitos de reinscripción activos", () => {
@@ -344,6 +357,7 @@ describe("promoción con pendientes", () => {
       "PromotedWithPending",
       "PendingRecovery",
       "Repeats",
+      "SpecialEvaluation",
       "Incomplete",
     ]);
     expect(REINSCRIPTION_DECIDED_RESULT_OPTIONS.map((item) => item.value)).toContain(
@@ -428,5 +442,56 @@ describe("asignaturas pendientes del año anterior", () => {
     expect(filterPendingExamRows(rows, { status: "Pending", query: "" })).toEqual([ana]);
     expect(filterPendingExamRows(rows, { status: "Failed", query: "" })).toEqual([luis]);
     expect(filterPendingExamRows(rows, { status: "all", query: "gomez" })).toEqual([luis]);
+  });
+});
+
+describe("decisión del encargado y evaluación especial", () => {
+  it("etiqueta la evaluación especial y la ofrece como decisión", () => {
+    expect(REINSCRIPTION_RESULT_META.SpecialEvaluation.label).toBe("Evaluación especial");
+    expect(REINSCRIPTION_DECIDED_RESULT_OPTIONS.map((item) => item.value)).toContain(
+      "SpecialEvaluation",
+    );
+    const rows = [row({ computedResult: "SpecialEvaluation" }), row()];
+    expect(summarizeReinscriptions(rows).results.SpecialEvaluation).toBe(1);
+  });
+
+  it("la evaluación especial mantiene el grado actual", () => {
+    const special = row({ computedResult: "SpecialEvaluation" });
+    expect(resolveReinscriptionRow(special, undefined).gradeLevelId).toBe(
+      special.sourceGradeLevelId,
+    );
+  });
+
+  it("convierte la regla en valores de formulario y describe las opciones activas", () => {
+    const rule = {
+      allowPendingSubjects: false,
+      maxPendingSubjects: 3,
+      useSpecialEvaluation: true,
+      technicalFailureRepeats: true,
+      isDefault: false,
+    };
+    expect(ruleToFormValues(rule)).not.toHaveProperty("isDefault");
+    expect(ruleToFormValues(undefined)).toEqual(DEFAULT_REINSCRIPTION_RULE);
+    const lines = describePromotionSettings(rule);
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain("No se permite");
+    expect(describePromotionSettings({ ...rule, ...DEFAULT_REINSCRIPTION_RULE })).toHaveLength(1);
+  });
+
+  it("traduce los errores de la decisión del encargado", () => {
+    const mapped = localizeReinscriptionProblem({
+      title: "PromotionDecision.OptionDisabled",
+      status: 409,
+    });
+    expect(mapped.detail).toContain("desactivada");
+    expect(
+      localizeReinscriptionProblem({ title: "PromotionDecision.Forbidden", status: 403 }).detail,
+    ).toContain("tutor");
+  });
+
+  it("pagina de 10 en 10", () => {
+    const items = Array.from({ length: 23 }, (_, index) => index);
+    expect(REINSCRIPTION_PAGE_SIZE).toBe(10);
+    expect(paginateReinscriptionRows(items, 3).items).toHaveLength(3);
   });
 });

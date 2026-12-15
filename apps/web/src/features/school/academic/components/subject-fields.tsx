@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SchoolFormField } from "../../components/school-form-field";
 import type { AcademicState } from "../hooks/use-academic-workspace";
@@ -40,6 +41,20 @@ export function SubjectFields({ state: s }: { state: AcademicState }) {
           {...f.register("name")}
         />
       </SchoolFormField>
+      <label className="flex cursor-pointer items-start gap-3" htmlFor="academic-subject-technical">
+        <Checkbox
+          id="academic-subject-technical"
+          disabled={s.isPending}
+          className="mt-0.5"
+          {...f.register("isTechnical")}
+        />
+        <span className="space-y-0.5">
+          <span className="text-school-body block font-medium">Materia técnica</span>
+          <span className="text-school-small text-school-secondary block">
+            Reprobarla puede hacer repetir el grado si el colegio activa esa regla.
+          </span>
+        </span>
+      </label>
     </>
   );
 }

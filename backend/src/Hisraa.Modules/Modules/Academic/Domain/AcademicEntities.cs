@@ -268,11 +268,14 @@ public sealed class Subject : TenantScopedEntity
 
     public string Name { get; private set; } = string.Empty;
 
+    /// <summary>Materia técnica: con la opción del colegio activa, reprobarla hace repetir el grado.</summary>
+    public bool IsTechnical { get; private set; }
+
     private Subject()
     {
     }
 
-    public static Result<Subject> Create(Guid tenantId, string code, string name)
+    public static Result<Subject> Create(Guid tenantId, string code, string name, bool isTechnical = false)
     {
         if (tenantId == Guid.Empty || string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(name))
         {
@@ -284,11 +287,12 @@ public sealed class Subject : TenantScopedEntity
             Id = Guid.CreateVersion7(),
             TenantId = tenantId,
             Code = code.Trim().ToUpperInvariant(),
-            Name = name.Trim()
+            Name = name.Trim(),
+            IsTechnical = isTechnical
         });
     }
 
-    public Result Update(string code, string name)
+    public Result Update(string code, string name, bool isTechnical)
     {
         if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(name))
         {
@@ -297,6 +301,7 @@ public sealed class Subject : TenantScopedEntity
 
         Code = code.Trim().ToUpperInvariant();
         Name = name.Trim();
+        IsTechnical = isTechnical;
         MarkUpdated();
         return Result.Success();
     }

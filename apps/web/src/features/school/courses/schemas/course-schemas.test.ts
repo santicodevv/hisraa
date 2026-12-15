@@ -39,6 +39,7 @@ function course(over: Partial<CourseSummaryDto>): CourseSummaryDto {
     activeCount: 24,
     tutorName: null,
     isTutor: false,
+    isLeader: false,
     mySubjectCount: 0,
     ...over,
   };
