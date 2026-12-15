@@ -50,13 +50,19 @@ describe("Recuperación dentro del login", () => {
     expect(markup.match(/disabled=""/g)).toHaveLength(3);
   });
 
-  it("asocia el error al correo y describe fallos de recuperación sin confundirlos con login", () => {
+  it("asocia el error de validación al correo", () => {
     const markup = renderRecovery({
       errors: { email: { type: "validate", message: "Indique un correo válido." } },
-      problem: { title: "Servicio no disponible", status: 503, detail: "Inténtalo de nuevo." },
     });
     expect(markup).toContain('aria-describedby="login-recovery-email-error"');
+    expect(markup).toContain('id="login-recovery-email-error"');
     expect(markup).toContain("Indique un correo válido.");
+  });
+
+  it("describe fallos de recuperación sin confundirlos con login", () => {
+    const markup = renderRecovery({
+      problem: { title: "Servicio no disponible", status: 503, detail: "Inténtalo de nuevo." },
+    });
     expect(markup).toContain("No pudimos enviar el enlace");
     expect(markup).not.toContain("No pudimos iniciar sesión");
   });

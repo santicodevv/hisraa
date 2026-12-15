@@ -20,6 +20,7 @@ interface UseLoginFormParams {
 
 export function useLoginForm({ returnTo, toastError = true }: UseLoginFormParams) {
   const [problem, setProblem] = useState<ProblemDetails | null>(null);
+  const [authenticated, setAuthenticated] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [mfaChallenge, setMfaChallenge] = useState<LoginMfaChallengeResponse | null>(null);
   const [mfaCode, setMfaCode] = useState("");
@@ -47,6 +48,7 @@ export function useLoginForm({ returnTo, toastError = true }: UseLoginFormParams
         setMfaCode("");
         return;
       }
+      setAuthenticated(true);
       window.location.assign(result.data.returnTo || "/");
       return;
     }
@@ -98,6 +100,7 @@ export function useLoginForm({ returnTo, toastError = true }: UseLoginFormParams
   return {
     form,
     problem,
+    authenticated,
     onSubmit,
     passwordVisible,
     togglePassword: () => setPasswordVisible((visible) => !visible),

@@ -1,7 +1,7 @@
 .frame {
   overflow: clip;
-  padding: 3px;
-  margin: -3px;
+  padding: 4px;
+  margin: -4px;
 }
 .frame [data-login-focus]:focus {
   outline: none;
@@ -34,10 +34,6 @@
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
-.panel[data-variant="school"] .back,
-.schoolTrigger {
-  color: var(--color-school-secondary);
-}
 .confirmationIcon {
   display: inline-flex;
   width: 3rem;
@@ -49,10 +45,6 @@
   background: #eff6ff;
   color: #1d4ed8;
 }
-.panel[data-variant="school"] .confirmationIcon {
-  background: var(--color-school-cream);
-  color: var(--color-school-ink);
-}
 .sentNote {
   margin-top: 1.5rem;
   color: #475569;
@@ -60,7 +52,7 @@
   line-height: 1.5rem;
 }
 .panel[data-variant="school"] .sentNote {
-  color: var(--color-school-secondary);
+  margin-top: 0;
 }
 @media (hover: hover) and (pointer: fine) {
   .back:not(:disabled):hover,

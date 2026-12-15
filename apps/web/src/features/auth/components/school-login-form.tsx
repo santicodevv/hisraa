@@ -10,6 +10,7 @@ export function SchoolLoginForm({ returnTo = "/" }: { returnTo?: string }) {
   const {
     form,
     problem,
+    authenticated,
     onSubmit,
     passwordVisible,
     togglePassword,
@@ -30,6 +31,8 @@ export function SchoolLoginForm({ returnTo = "/" }: { returnTo?: string }) {
       register={form.register}
       errors={form.formState.errors}
       busy={form.formState.isSubmitting || recovery.changing || mfaSubmitting}
+      submitting={form.formState.isSubmitting}
+      authenticated={authenticated}
       passwordVisible={passwordVisible}
       onTogglePassword={togglePassword}
       problem={problem}
