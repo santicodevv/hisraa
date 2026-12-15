@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  acceptableRows,
+  blockedTitle,
+  filterPromotionList,
+  formatDecidedDate,
+  pageWindow,
+  promotionCounts,
+  promotionReasonText,
+  promotionTitle,
   buildPromotionRequest,
   canSeePromotionTab,
   describeSuggestionReason,
@@ -142,5 +150,80 @@ describe("promoción del curso", () => {
     expect(canSeePromotionTab({ isLeader: false }, false)).toBe(false);
     expect(courseTabsFor(true, true, false).map((tab) => tab.value)).not.toContain("promotion");
     expect(courseTabsFor(true, true, true).map((tab) => tab.value)).toContain("promotion");
+  });
+});
+
+describe("lista de promoción tipo mockup", () => {
+  const options = ["Promoted", "PromotedWithPending", "SpecialEvaluation", "Repeats"] as const;
+  const decision = {
+    result: "Promoted" as const,
+    note: null,
+    decidedByName: "Prof",
+    decidedAt: "2026-12-14T12:00:00Z",
+  };
+  const rows = [
+    row({ enrollmentId: "a", suggestedResult: "Promoted" }),
+    row({ enrollmentId: "b", suggestedResult: "PromotedWithPending" }),
+    row({ enrollmentId: "c", suggestedResult: "Repeats", decision }),
+    row({ enrollmentId: "d", suggestedResult: "Incomplete" }),
+    row({ enrollmentId: "e", suggestedResult: "PendingRecovery" }),
+  ];
+
+  it("cuenta con decisión o sugerencia y excluye bloqueados", () => {
+    const counts = promotionCounts(rows);
+    expect(counts).toMatchObject({ all: 5, undecided: 2, decided: 1, blocked: 2 });
+    expect(counts.results).toEqual({
+      Promoted: 2,
+      PromotedWithPending: 1,
+      SpecialEvaluation: 0,
+      Repeats: 0,
+    });
+  });
+
+  it("filtra por estado y busca a la vez", () => {
+    expect(filterPromotionList(rows, "", "undecided").map((item) => item.enrollmentId)).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(filterPromotionList(rows, "", "decided")).toHaveLength(1);
+    expect(filterPromotionList(rows, "", "blocked")).toHaveLength(2);
+    expect(filterPromotionList(rows, "zzz", "all")).toHaveLength(0);
+  });
+
+  it("acepta solo sugerencias sin decidir, desbloqueadas y con opción activa", () => {
+    expect(acceptableRows(rows, options).map((item) => item.enrollmentId)).toEqual(["a", "b"]);
+    expect(acceptableRows(rows, ["Promoted", "Repeats"]).map((item) => item.enrollmentId)).toEqual([
+      "a",
+    ]);
+  });
+
+  it("redacta motivos, bloqueos, fechas, título y ventana de páginas", () => {
+    expect(promotionReasonText(row({ suggestedResult: "Promoted" }))).toBe(
+      "Cumplió con todos los requisitos",
+    );
+    expect(
+      promotionReasonText(
+        row({
+          failedSubjects: [
+            {
+              subjectId: "m",
+              name: "Lengua",
+              isTechnical: false,
+              finalScore: 50,
+              recoveryStatus: null,
+            },
+          ],
+        }),
+      ),
+    ).toBe("Reprobó: Lengua");
+    expect(blockedTitle(row({ suggestedResult: "PendingRecovery" }))).toContain("Recuperación");
+    expect(formatDecidedDate("2026-12-14T12:00:00Z")).toContain("14");
+    expect(formatDecidedDate("x")).toBe("");
+    expect(
+      promotionTitle({ gradeName: "4.º de Secundaria", sectionName: "A", yearCode: "2026-2027" })
+        .full,
+    ).toBe("Promoción · 4.º de Secundaria A · 2026-2027");
+    expect(pageWindow(1, 4)).toEqual([1, 2, 3, 4]);
+    expect(pageWindow(6, 12)).toEqual([1, "gap-start", 5, 6, 7, "gap-end", 12]);
   });
 });

@@ -121,7 +121,7 @@ export function CourseDetailWorkspace({
             confirmDiscard={s.confirmDiscard}
           />
         ) : s.tab === "promotion" ? (
-          <CoursePromotionTab sectionId={course.sectionId} csrfToken={csrfToken} />
+          <CoursePromotionTab course={course} csrfToken={csrfToken} />
         ) : (
           <CourseSubjectsTab subjects={detail.subjects} />
         )}
