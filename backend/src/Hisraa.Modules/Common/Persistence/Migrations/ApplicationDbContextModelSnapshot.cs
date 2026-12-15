@@ -327,6 +327,12 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<bool>("IsTechnical")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_technical");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -823,7 +829,7 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                     b.ToTable("tenant_membership_roles", (string)null);
                 });
 
-            modelBuilder.Entity("Hisraa.Modules.Modules.Enrollments.Domain.PromotionRule", b =>
+            modelBuilder.Entity("Hisraa.Modules.Modules.Enrollments.Domain.PromotionDecision", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -833,9 +839,28 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
-                    b.Property<int>("MaxPendingSubjects")
-                        .HasColumnType("integer")
-                        .HasColumnName("max_pending_subjects");
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_user_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("result");
+
+                    b.Property<Guid>("StudentEnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_enrollment_id");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -844,6 +869,58 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                     b.Property<DateTimeOffset?>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "StudentEnrollmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_promotion_decisions_tenant_enrollment");
+
+                    b.ToTable("promotion_decisions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_promotion_decisions_result", "result IN ('Promoted', 'PromotedWithPending', 'SpecialEvaluation', 'Repeats')");
+                        });
+                });
+
+            modelBuilder.Entity("Hisraa.Modules.Modules.Enrollments.Domain.PromotionRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AllowPendingSubjects")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("allow_pending_subjects");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<int>("MaxPendingSubjects")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_pending_subjects");
+
+                    b.Property<bool>("TechnicalFailureRepeats")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("technical_failure_repeats");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<bool>("UseSpecialEvaluation")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("use_special_evaluation");
 
                     b.HasKey("Id");
 
@@ -3558,6 +3635,16 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                     b.HasOne("Hisraa.Modules.Modules.Authorization.Domain.InstitutionRole", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "RoleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hisraa.Modules.Modules.Enrollments.Domain.PromotionDecision", b =>
+                {
+                    b.HasOne("Hisraa.Modules.Modules.Enrollments.Domain.StudentEnrollment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StudentEnrollmentId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

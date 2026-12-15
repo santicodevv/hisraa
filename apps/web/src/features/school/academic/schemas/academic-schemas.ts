@@ -237,6 +237,7 @@ export const createSubjectSchema = z.object({
     .trim()
     .min(3, "El nombre de la asignatura es obligatorio.")
     .max(120, "Máximo 120 caracteres."),
+  isTechnical: z.boolean().optional(),
 });
 
 export type CreateSubjectFormValues = z.infer<typeof createSubjectSchema>;

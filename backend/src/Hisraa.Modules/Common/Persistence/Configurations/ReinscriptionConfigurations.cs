@@ -16,6 +16,9 @@ internal sealed class PromotionRuleConfiguration : IEntityTypeConfiguration<Prom
         builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
         builder.Property(x => x.MaxPendingSubjects).HasColumnName("max_pending_subjects").IsRequired();
+        builder.Property(x => x.AllowPendingSubjects).HasColumnName("allow_pending_subjects").HasDefaultValue(true).IsRequired();
+        builder.Property(x => x.UseSpecialEvaluation).HasColumnName("use_special_evaluation").HasDefaultValue(false).IsRequired();
+        builder.Property(x => x.TechnicalFailureRepeats).HasColumnName("technical_failure_repeats").HasDefaultValue(false).IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
         builder.HasIndex(x => x.TenantId).IsUnique().HasDatabaseName("ux_promotion_rules_tenant");
@@ -96,6 +99,31 @@ internal sealed class SubjectRecoveryConfiguration : IEntityTypeConfiguration<Su
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Subject>().WithMany()
             .HasForeignKey(x => new { x.TenantId, x.SubjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(x => x.DomainEvents);
+    }
+}
+
+internal sealed class PromotionDecisionConfiguration : IEntityTypeConfiguration<PromotionDecision>
+{
+    public void Configure(EntityTypeBuilder<PromotionDecision> builder)
+    {
+        builder.ToTable("promotion_decisions", table =>
+            table.HasCheckConstraint("ck_promotion_decisions_result",
+                "result IN ('Promoted', 'PromotedWithPending', 'SpecialEvaluation', 'Repeats')"));
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(x => x.StudentEnrollmentId).HasColumnName("student_enrollment_id").IsRequired();
+        builder.Property(x => x.Outcome).HasColumnName("result").HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(x => x.Note).HasColumnName("note").HasMaxLength(PromotionDecision.MaxNoteLength);
+        builder.Property(x => x.DecidedByUserId).HasColumnName("decided_by_user_id").IsRequired();
+        builder.Property(x => x.DecidedAt).HasColumnName("decided_at").IsRequired();
+        builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
+        builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
+        builder.HasIndex(x => new { x.TenantId, x.StudentEnrollmentId }).IsUnique().HasDatabaseName("ux_promotion_decisions_tenant_enrollment");
+        builder.HasOne<StudentEnrollment>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.StudentEnrollmentId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.Ignore(x => x.DomainEvents);
     }

@@ -555,7 +555,8 @@ internal sealed partial class AcademicStructureService(
                 sub.Code,
                 sub.Name,
                 dbContext.TeacherAssignments.Count(ta => ta.TenantId == tenantId.Value && ta.SubjectId == sub.Id),
-                sub.CreatedAtUtc))
+                sub.CreatedAtUtc,
+                sub.IsTechnical))
             .ToListAsync(cancellationToken);
     }
 
@@ -584,7 +585,7 @@ internal sealed partial class AcademicStructureService(
                 $"Ya existe una asignatura con el código '{normalizedCode}' en este colegio."));
         }
 
-        var createResult = Subject.Create(scope.TenantId.Value, normalizedCode, command.Name);
+        var createResult = Subject.Create(scope.TenantId.Value, normalizedCode, command.Name, command.IsTechnical);
         if (createResult.IsFailure)
         {
             return Result.Failure<SubjectDto>(createResult.Error);
@@ -609,7 +610,8 @@ internal sealed partial class AcademicStructureService(
             subject.Code,
             subject.Name,
             AssignedSectionsCount: 0,
-            subject.CreatedAtUtc));
+            subject.CreatedAtUtc,
+            subject.IsTechnical));
     }
 
     public async Task<IReadOnlyList<TeacherAssignmentDto>> ListTeacherAssignmentsAsync(

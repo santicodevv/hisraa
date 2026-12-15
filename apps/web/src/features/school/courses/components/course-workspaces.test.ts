@@ -35,6 +35,7 @@ const summary: CourseSummaryDto = {
   activeCount: 24,
   tutorName: null,
   isTutor: true,
+  isLeader: false,
   mySubjectCount: 2,
 };
 const list = (over: Partial<CourseListDto> = {}): CourseListDto => ({

@@ -3,7 +3,13 @@ import type { AcademicYearDto, ProblemDetails } from "@/lib/api/types";
 import type { DocumentRequirementDto } from "../../admissions/schemas/admission-schemas";
 
 export type ReinscriptionResult =
-  "Promoted" | "PromotedWithPending" | "PendingRecovery" | "Repeats" | "Incomplete";
+  | "Promoted"
+  | "PromotedWithPending"
+  | "PendingRecovery"
+  | "Repeats"
+  | "Incomplete"
+  | "SpecialEvaluation";
+export type DecisionSource = "Suggestion" | "Leader";
 export type ReinscriptionStatus = "Reinscribed" | "NotReturning";
 export type ReinscriptionDecisionFilter = "all" | ReinscriptionStatus | "Undecided";
 export type ReinscriptionResultFilter = "all" | ReinscriptionResult;
@@ -16,9 +22,15 @@ export const REINSCRIPTION_PERIODS_TOTAL = 4;
 export const REINSCRIPTION_MAX_ITEMS = 1000;
 
 export interface ReinscriptionRuleDto {
+  allowPendingSubjects: boolean;
   maxPendingSubjects: number;
+  useSpecialEvaluation: boolean;
+  technicalFailureRepeats: boolean;
   isDefault: boolean;
 }
+
+/** Cuerpo de PUT /api/tenant/reinscriptions/rule (los cuatro campos son obligatorios). */
+export type UpdateReinscriptionRuleRequest = Omit<ReinscriptionRuleDto, "isDefault">;
 
 export interface ReinscriptionSubjectDto {
   subjectId: string;
@@ -30,6 +42,7 @@ export interface ReinscriptionSubjectDto {
   extraordinaryScore: number | null;
   recoveryStatus: RecoveryStatus | null;
   recoveryScore: number | null;
+  isTechnical: boolean;
 }
 
 export type PendingExamStatus = "Pending" | "Passed" | "Failed";
@@ -68,6 +81,10 @@ export interface ReinscriptionRowDto {
   targetGradeLevelId: string | null;
   receivedRequirementIds: string[];
   notes: string | null;
+  suggestedResult: ReinscriptionResult;
+  suggestionReason: string | null;
+  decisionSource: DecisionSource;
+  leaderNote: string | null;
 }
 
 export interface ReinscriptionOverviewDto {
@@ -119,6 +136,11 @@ export const REINSCRIPTION_RESULT_META: Record<
   },
   Repeats: { label: "Repite", summaryLabel: "Repiten", variant: "destructive" },
   Incomplete: { label: "Incompleto", summaryLabel: "Notas incompletas", variant: "secondary" },
+  SpecialEvaluation: {
+    label: "Evaluación especial",
+    summaryLabel: "Evaluación especial",
+    variant: "warning",
+  },
 };
 
 export const RECOVERY_STATUS_META: Record<
@@ -137,6 +159,7 @@ export const REINSCRIPTION_RESULT_ORDER: ReinscriptionResult[] = [
   "PromotedWithPending",
   "PendingRecovery",
   "Repeats",
+  "SpecialEvaluation",
   "Incomplete",
 ];
 
@@ -145,6 +168,7 @@ export const REINSCRIPTION_DECIDED_RESULT_OPTIONS: Array<{ value: DecidedResult;
     { value: "Promoted", label: "Promovido" },
     { value: "PromotedWithPending", label: "Promovido con pendientes" },
     { value: "PendingRecovery", label: "Pendiente de recuperación" },
+    { value: "SpecialEvaluation", label: "Evaluación especial" },
     { value: "Repeats", label: "Repite el grado" },
   ];
 
@@ -157,6 +181,7 @@ export const REINSCRIPTION_RESULT_FILTER_OPTIONS: Array<{
   { value: "PromotedWithPending", label: "Promovidos con pendientes" },
   { value: "PendingRecovery", label: "Pendientes de recuperación" },
   { value: "Repeats", label: "Repiten" },
+  { value: "SpecialEvaluation", label: "Evaluación especial" },
   { value: "Incomplete", label: "Notas incompletas" },
 ];
 
@@ -180,6 +205,9 @@ export const REINSCRIPTION_STATUS_META: Record<
 };
 
 export const reinscriptionRuleSchema = z.object({
+  allowPendingSubjects: z.boolean(),
+  useSpecialEvaluation: z.boolean(),
+  technicalFailureRepeats: z.boolean(),
   maxPendingSubjects: z
     .number({ error: "Indica un número entre 0 y 20." })
     .int("Indica un número entero.")
@@ -187,6 +215,26 @@ export const reinscriptionRuleSchema = z.object({
     .max(20, "El máximo es 20 asignaturas."),
 });
 export type ReinscriptionRuleFormValues = z.infer<typeof reinscriptionRuleSchema>;
+
+export const DEFAULT_REINSCRIPTION_RULE: ReinscriptionRuleFormValues = {
+  allowPendingSubjects: true,
+  maxPendingSubjects: 3,
+  useSpecialEvaluation: false,
+  technicalFailureRepeats: false,
+};
+
+export function ruleToFormValues(
+  rule: ReinscriptionRuleDto | undefined,
+): ReinscriptionRuleFormValues {
+  return rule
+    ? {
+        allowPendingSubjects: rule.allowPendingSubjects,
+        maxPendingSubjects: rule.maxPendingSubjects,
+        useSpecialEvaluation: rule.useSpecialEvaluation,
+        technicalFailureRepeats: rule.technicalFailureRepeats,
+      }
+    : DEFAULT_REINSCRIPTION_RULE;
+}
 
 const PROBLEM_MESSAGES: Record<string, string> = {
   "Reinscription.SameYear": "El año que termina y el año que empieza deben ser distintos.",
@@ -211,6 +259,14 @@ const PROBLEM_MESSAGES: Record<string, string> = {
   "PendingSubject.NotFound": "No se encontró esa asignatura pendiente del estudiante.",
   "PendingSubject.YearClosed":
     "El año escolar de esta asignatura está cerrado y ya no admite exámenes.",
+  "Course.NotFound": "No encontramos este curso o no tienes acceso a él.",
+  "PromotionDecision.Forbidden":
+    "Solo el tutor del curso o la administración pueden decidir la promoción.",
+  "PromotionDecision.EnrollmentNotFound": "Ese estudiante no pertenece a este curso.",
+  "PromotionDecision.GradesIncomplete":
+    "Aún faltan notas o recuperaciones de este estudiante: no se puede decidir su promoción todavía.",
+  "PromotionDecision.OptionDisabled":
+    "Esa opción está desactivada en la regla de promoción del colegio.",
   "Recovery.NotRequired":
     "El estudiante ya repite por otra materia reprobada en la extraordinaria; esta recuperación no aplica.",
 };
@@ -275,7 +331,7 @@ function savedOverride(row: ReinscriptionRowDto): DecidedResult | null {
 }
 
 function defaultGrade(row: ReinscriptionRowDto, result: ReinscriptionResult): string {
-  return result === "Repeats"
+  return result === "Repeats" || result === "SpecialEvaluation"
     ? row.sourceGradeLevelId
     : (row.suggestedGradeLevelId ?? row.sourceGradeLevelId);
 }
@@ -375,7 +431,14 @@ export function summarizeReinscriptions(
   rows: readonly ReinscriptionRowDto[],
 ): ReinscriptionSummary {
   const summary: ReinscriptionSummary = {
-    results: { Promoted: 0, PromotedWithPending: 0, PendingRecovery: 0, Repeats: 0, Incomplete: 0 },
+    results: {
+      Promoted: 0,
+      PromotedWithPending: 0,
+      PendingRecovery: 0,
+      Repeats: 0,
+      Incomplete: 0,
+      SpecialEvaluation: 0,
+    },
     reinscribed: 0,
     notReturning: 0,
     undecided: 0,
@@ -548,6 +611,28 @@ export function paginateReinscriptionRows<T>(
 /** Texto de la regla de promoción que se muestra al usuario. */
 export function describePromotionRule(maxPendingSubjects: number): string {
   return `Pasa de grado debiendo hasta ${maxPendingSubjects} ${maxPendingSubjects === 1 ? "asignatura" : "asignaturas"}; con más, repite.`;
+}
+
+/** Resumen de las opciones activas de la regla; el encargado del curso decide el resultado final. */
+export function describePromotionSettings(
+  rule: Pick<
+    ReinscriptionRuleDto,
+    | "allowPendingSubjects"
+    | "maxPendingSubjects"
+    | "useSpecialEvaluation"
+    | "technicalFailureRepeats"
+  >,
+): string[] {
+  const lines = [
+    rule.allowPendingSubjects
+      ? describePromotionRule(rule.maxPendingSubjects)
+      : "No se permite pasar de grado con asignaturas pendientes.",
+  ];
+  if (rule.useSpecialEvaluation)
+    lines.push("Con 1 o 2 materias reprobadas se aplica la evaluación especial (MINERD).");
+  if (rule.technicalFailureRepeats)
+    lines.push("Reprobar una materia técnica hace repetir el grado.");
+  return lines;
 }
 
 /**

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useMemo, useState, useTransition } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useSchoolFeedback } from "../../hooks/use-school-feedback";
 import { usePanelExitRegistration } from "../../hooks/use-school-panel-motion";
@@ -28,6 +28,7 @@ import {
   pickDefaultYears,
   reinscriptionRuleSchema,
   resolveReinscriptionRow,
+  ruleToFormValues,
   selectReinscriptionRequirements,
   summarizeReinscriptions,
   toSaveReinscriptionsRequest,
@@ -191,7 +192,7 @@ export function useReinscriptionsWorkspace({
 
   const ruleForm = useForm<ReinscriptionRuleFormValues>({
     resolver: zodResolver(reinscriptionRuleSchema),
-    defaultValues: { maxPendingSubjects: initialOverview?.rule.maxPendingSubjects ?? 2 },
+    defaultValues: ruleToFormValues(initialOverview?.rule),
   });
 
   const resetWorkingState = () => {
@@ -213,7 +214,7 @@ export function useReinscriptionsWorkspace({
         setOverview(result.data);
         setAvailable(true);
         setProblem(null);
-        ruleForm.reset({ maxPendingSubjects: result.data.rule.maxPendingSubjects });
+        ruleForm.reset(ruleToFormValues(result.data.rule));
       } else {
         setProblem(toProblem(result));
         if (!keepWork) setOverview(null);
@@ -415,7 +416,7 @@ export function useReinscriptionsWorkspace({
 
   const openRuleEditor = () => {
     if (!canManage || !overview) return;
-    ruleForm.reset({ maxPendingSubjects: overview.rule.maxPendingSubjects });
+    ruleForm.reset(ruleToFormValues(overview.rule));
     setFormProblem(null);
     setRuleEditing(true);
   };
@@ -423,11 +424,12 @@ export function useReinscriptionsWorkspace({
     setRuleEditing(false);
     setFormProblem(null);
   };
+  const ruleAllowsPending = useWatch({ control: ruleForm.control, name: "allowPendingSubjects" });
   const submitRule = ruleForm.handleSubmit((values) => {
     if (!canManage) return;
     setFormProblem(null);
     startTransition(async () => {
-      const result = await updateReinscriptionRule(values.maxPendingSubjects, csrfToken);
+      const result = await updateReinscriptionRule(values, csrfToken);
       if (!result.ok) {
         setFormProblem(toProblem(result));
         return;
@@ -507,6 +509,7 @@ export function useReinscriptionsWorkspace({
     markSelectedNotReturning,
     ruleEditing,
     ruleForm,
+    ruleAllowsPending,
     openRuleEditor,
     closeRuleEditor,
     submitRule,

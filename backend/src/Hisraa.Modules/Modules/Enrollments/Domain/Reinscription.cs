@@ -9,7 +9,9 @@ public enum PromotionResult
     PendingRecovery = 2,
     Repeats = 3,
     Incomplete = 4,
-    PromotedWithPending = 5
+    PromotedWithPending = 5,
+    /// <summary>Evaluación especial (MINERD): 1 o 2 asignaturas reprobadas que se resuelven con una evaluación aparte.</summary>
+    SpecialEvaluation = 6
 }
 
 public enum ReinscriptionStatus
@@ -18,23 +20,59 @@ public enum ReinscriptionStatus
     NotReturning = 2
 }
 
+/// <summary>Opciones de promoción configurables por colegio.</summary>
+public sealed record PromotionSettings(
+    bool AllowPendingSubjects,
+    int MaxPendingSubjects,
+    bool UseSpecialEvaluation,
+    bool TechnicalFailureRepeats)
+{
+    public const int SpecialEvaluationMaxSubjects = 2;
+
+    public static PromotionSettings Default { get; } = new(true, PromotionRule.DefaultMaxPendingSubjects, false, false);
+
+    /// <summary>Máximo de asignaturas reprobadas con las que todavía no es seguro que el estudiante repita.</summary>
+    public int MaxFailedBeforeRepeating => Math.Max(
+        AllowPendingSubjects ? MaxPendingSubjects : 0,
+        UseSpecialEvaluation ? SpecialEvaluationMaxSubjects : 0);
+}
+
+/// <summary>Asignatura reprobada del año con su estado de recuperación.</summary>
+public sealed record FailedSubjectOutcome(RecoveryStatus Status, bool IsTechnical, string Name);
+
+/// <summary>Resultado sugerido de promoción y, cuando aplica, el motivo (código estable para la interfaz).</summary>
+public sealed record PromotionSuggestion(PromotionResult Result, string? Reason);
+
+public static class PromotionReasons
+{
+    public const string CarriedSubjectFailed = "CarriedSubjectFailed";
+    public const string TechnicalSubjectFailed = "TechnicalSubjectFailed";
+    public const string SpecialEvaluation = "SpecialEvaluation";
+    public const string TooManyFailedSubjects = "TooManyFailedSubjects";
+}
+
 /// <summary>
 /// Regla de promoción de fin de año editable por colegio (esquema escolar RD). Todas las asignaturas reprobadas van a
-/// completiva y, si no aprueban, a extraordinaria. Si después quedan reprobadas hasta <see cref="MaxPendingSubjects"/>
-/// (3 por defecto), el estudiante pasa de grado debiéndolas; si quedan más, repite. Las que debe se saldan el año
-/// siguiente con un examen aparte: si reprueba alguno, repite el grado que esté cursando.
+/// completiva y, si no aprueban, a extraordinaria. Con lo que quede reprobado el sistema SUGIERE un resultado según
+/// las opciones del colegio (pasar debiendo hasta <see cref="MaxPendingSubjects"/>, evaluación especial, materias
+/// técnicas); el encargado del curso decide el resultado final.
 /// </summary>
 public sealed class PromotionRule : TenantScopedEntity
 {
     public const int DefaultMaxPendingSubjects = 3;
 
+    public bool AllowPendingSubjects { get; private set; } = true;
     public int MaxPendingSubjects { get; private set; } = DefaultMaxPendingSubjects;
+    public bool UseSpecialEvaluation { get; private set; }
+    public bool TechnicalFailureRepeats { get; private set; }
 
     private PromotionRule()
     {
     }
 
-    public static Result<PromotionRule> Create(Guid tenantId, int maxPendingSubjects)
+    public PromotionSettings Settings => new(AllowPendingSubjects, MaxPendingSubjects, UseSpecialEvaluation, TechnicalFailureRepeats);
+
+    public static Result<PromotionRule> Create(Guid tenantId, PromotionSettings settings)
     {
         if (tenantId == Guid.Empty)
         {
@@ -42,53 +80,134 @@ public sealed class PromotionRule : TenantScopedEntity
         }
 
         var rule = new PromotionRule { Id = Guid.CreateVersion7(), TenantId = tenantId };
-        var changed = rule.Change(maxPendingSubjects);
+        var changed = rule.Change(settings);
         return changed.IsFailure ? Result.Failure<PromotionRule>(changed.Error) : Result.Success(rule);
     }
 
-    public Result Change(int maxPendingSubjects)
+    public Result Change(PromotionSettings settings)
     {
-        if (maxPendingSubjects is < 0 or > 20)
+        if (settings.MaxPendingSubjects is < 0 or > 20)
         {
             return Result.Failure(Error.Validation("PromotionRule.InvalidMaxPending",
                 "El máximo de asignaturas pendientes para pasar de grado debe estar entre 0 y 20."));
         }
 
-        MaxPendingSubjects = maxPendingSubjects;
+        AllowPendingSubjects = settings.AllowPendingSubjects;
+        MaxPendingSubjects = settings.MaxPendingSubjects;
+        UseSpecialEvaluation = settings.UseSpecialEvaluation;
+        TechnicalFailureRepeats = settings.TechnicalFailureRepeats;
         MarkUpdated();
         return Result.Success();
     }
 
-    /// <summary>Resultado de fin de año con recuperaciones del año y exámenes de asignaturas pendientes del anterior.</summary>
-    public static PromotionResult Evaluate(
+    /// <summary>
+    /// Resultado SUGERIDO de fin de año con recuperaciones del año y exámenes de asignaturas pendientes del anterior.
+    /// <paramref name="failedSubjects"/> son las asignaturas reprobadas cuya recuperación aplica (sin las NotRequired).
+    /// </summary>
+    public static PromotionSuggestion Evaluate(
         int incompleteSubjects,
-        IReadOnlyCollection<RecoveryStatus> failedSubjectStatuses,
+        IReadOnlyCollection<FailedSubjectOutcome> failedSubjects,
         IReadOnlyCollection<PendingSubjectStatus> carriedSubjectStatuses,
-        int maxPendingSubjects)
+        PromotionSettings settings)
     {
         if (carriedSubjectStatuses.Contains(PendingSubjectStatus.Failed))
         {
-            return PromotionResult.Repeats;
+            return new PromotionSuggestion(PromotionResult.Repeats, PromotionReasons.CarriedSubjectFailed);
         }
 
         if (incompleteSubjects > 0)
         {
-            return PromotionResult.Incomplete;
+            return new PromotionSuggestion(PromotionResult.Incomplete, null);
         }
 
-        var stillFailed = failedSubjectStatuses.Count(x => x == RecoveryStatus.Failed);
-        if (stillFailed > maxPendingSubjects)
+        var stillFailed = failedSubjects.Where(x => x.Status == RecoveryStatus.Failed).ToList();
+        if (settings.TechnicalFailureRepeats && stillFailed.Any(x => x.IsTechnical))
         {
-            return PromotionResult.Repeats;
+            return new PromotionSuggestion(PromotionResult.Repeats, PromotionReasons.TechnicalSubjectFailed);
         }
 
-        if (failedSubjectStatuses.Any(x => x is RecoveryStatus.PendingCompletive or RecoveryStatus.PendingExtraordinary)
+        if (failedSubjects.Any(x => x.Status is RecoveryStatus.PendingCompletive or RecoveryStatus.PendingExtraordinary)
             || carriedSubjectStatuses.Contains(PendingSubjectStatus.Pending))
         {
-            return PromotionResult.PendingRecovery;
+            return new PromotionSuggestion(PromotionResult.PendingRecovery, null);
         }
 
-        return stillFailed > 0 ? PromotionResult.PromotedWithPending : PromotionResult.Promoted;
+        if (stillFailed.Count == 0)
+        {
+            return new PromotionSuggestion(PromotionResult.Promoted, null);
+        }
+
+        if (settings.UseSpecialEvaluation && stillFailed.Count <= PromotionSettings.SpecialEvaluationMaxSubjects)
+        {
+            return new PromotionSuggestion(PromotionResult.SpecialEvaluation, PromotionReasons.SpecialEvaluation);
+        }
+
+        if (settings.AllowPendingSubjects && stillFailed.Count <= settings.MaxPendingSubjects)
+        {
+            return new PromotionSuggestion(PromotionResult.PromotedWithPending, null);
+        }
+
+        return new PromotionSuggestion(PromotionResult.Repeats, PromotionReasons.TooManyFailedSubjects);
+    }
+}
+
+/// <summary>
+/// Decisión final de promoción tomada por el encargado del curso para una matrícula; reemplaza la sugerencia del sistema.
+/// </summary>
+public sealed class PromotionDecision : TenantScopedEntity
+{
+    public static readonly PromotionResult[] AllowedResults =
+        [PromotionResult.Promoted, PromotionResult.PromotedWithPending, PromotionResult.SpecialEvaluation, PromotionResult.Repeats];
+
+    public const int MaxNoteLength = 500;
+
+    public Guid StudentEnrollmentId { get; private set; }
+    public PromotionResult Outcome { get; private set; }
+    public string? Note { get; private set; }
+    public Guid DecidedByUserId { get; private set; }
+    public DateTimeOffset DecidedAt { get; private set; }
+
+    private PromotionDecision()
+    {
+    }
+
+    public static Result<PromotionDecision> Create(Guid tenantId, Guid studentEnrollmentId, PromotionResult result, string? note, Guid actorUserId)
+    {
+        if (tenantId == Guid.Empty || studentEnrollmentId == Guid.Empty)
+        {
+            return Result.Failure<PromotionDecision>(Error.Validation("PromotionDecision.InvalidIds", "Institución y matrícula son obligatorias."));
+        }
+
+        var decision = new PromotionDecision { Id = Guid.CreateVersion7(), TenantId = tenantId, StudentEnrollmentId = studentEnrollmentId };
+        var changed = decision.Change(result, note, actorUserId);
+        return changed.IsFailure ? Result.Failure<PromotionDecision>(changed.Error) : Result.Success(decision);
+    }
+
+    public Result Change(PromotionResult result, string? note, Guid actorUserId)
+    {
+        if (!AllowedResults.Contains(result))
+        {
+            return Result.Failure(Error.Validation("PromotionDecision.InvalidResult",
+                "El resultado debe ser Promoted, PromotedWithPending, SpecialEvaluation o Repeats."));
+        }
+
+        var trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (trimmed is { Length: > MaxNoteLength })
+        {
+            return Result.Failure(Error.Validation("PromotionDecision.NoteTooLong", $"La nota no puede superar {MaxNoteLength} caracteres."));
+        }
+
+        if (actorUserId == Guid.Empty)
+        {
+            return Result.Failure(Error.Validation("PromotionDecision.InvalidActor", "El autor de la decisión es obligatorio."));
+        }
+
+        Outcome = result;
+        Note = trimmed;
+        DecidedByUserId = actorUserId;
+        DecidedAt = DateTimeOffset.UtcNow;
+        MarkUpdated();
+        return Result.Success();
     }
 }
 

@@ -250,6 +250,7 @@ export interface SubjectDto {
   id: string;
   code: string;
   name: string;
+  isTechnical: boolean;
   assignedSectionsCount: number;
   createdAtUtc: string;
 }
@@ -341,11 +342,13 @@ export interface UpdateSchoolSectionRequest {
 export interface CreateSubjectRequest {
   code: string;
   name: string;
+  isTechnical?: boolean;
 }
 
 export interface UpdateSubjectRequest {
   code: string;
   name: string;
+  isTechnical?: boolean;
 }
 
 export interface AssignTeacherRequest {

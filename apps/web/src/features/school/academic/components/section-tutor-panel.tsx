@@ -18,7 +18,7 @@ export function SectionTutorPanel({
   const teachers = selectAcademicTeachers(members);
   return (
     <SchoolSidePanel
-      title="Tutor de sección"
+      title="Tutor (encargado del curso)"
       subtitle={`${s.section.gradeLevelName} ${s.section.code} · ${s.section.academicYearCode}`}
       busy={s.saving}
       onClose={s.close}
@@ -28,8 +28,9 @@ export function SectionTutorPanel({
       submitDisabled={s.loading || !s.loaded || !teachers.length}
     >
       <p className="text-school-small text-school-secondary">
-        Cada sección tiene un único docente tutor por año escolar. Revisa las finales cuando todas
-        las materias publican P1–P4 y aprueba su publicación en Boletas.
+        Cada sección tiene un único tutor por año escolar. El tutor es el encargado del curso y
+        decide la promoción de sus estudiantes. Revisa las finales cuando todas las materias
+        publican P1–P4 y aprueba su publicación en Boletas.
       </p>
       {s.problem && <ProblemAlert problem={s.problem} />}
       {!s.loading && !s.loaded && (
@@ -56,7 +57,7 @@ export function SectionTutorPanel({
           </p>
           <SchoolFormField
             id="section-tutor-membership"
-            label="Docente tutor *"
+            label="Tutor (encargado del curso) *"
             error={s.form.formState.errors.teacherMembershipId?.message}
           >
             <Controller

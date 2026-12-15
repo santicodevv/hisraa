@@ -2,7 +2,19 @@ using Hisraa.SharedKernel.Results;
 
 namespace Hisraa.Modules.Modules.Enrollments.Contracts;
 
-public sealed record PromotionRuleDto(int MaxPendingSubjects, bool IsDefault);
+/// <summary>Opciones de promoción del colegio. <c>MaxPendingSubjects</c> va de 0 a 20.</summary>
+public sealed record PromotionRuleDto(
+    bool AllowPendingSubjects,
+    int MaxPendingSubjects,
+    bool UseSpecialEvaluation,
+    bool TechnicalFailureRepeats,
+    bool IsDefault);
+
+public sealed record UpdatePromotionRuleCommand(
+    bool AllowPendingSubjects,
+    int MaxPendingSubjects,
+    bool UseSpecialEvaluation,
+    bool TechnicalFailureRepeats);
 
 /// <summary>Asignatura que el estudiante debe del año anterior y salda con un examen aparte.</summary>
 public sealed record CarriedSubjectDto(
@@ -26,7 +38,8 @@ public sealed record SubjectOutcomeDto(
     decimal? CompletiveScore = null,
     decimal? ExtraordinaryScore = null,
     string? RecoveryStatus = null,
-    decimal? RecoveryScore = null);
+    decimal? RecoveryScore = null,
+    bool IsTechnical = false);
 
 public sealed record RecordSubjectRecoveryCommand(
     Guid SourceAcademicYearId,
@@ -56,7 +69,11 @@ public sealed record ReinscriptionRowDto(
     IReadOnlyList<Guid> ReceivedRequirementIds,
     string? Notes,
     IReadOnlyList<Guid> PendingSubjectIds,
-    IReadOnlyList<CarriedSubjectDto> CarriedSubjects);
+    IReadOnlyList<CarriedSubjectDto> CarriedSubjects,
+    string SuggestedResult = "",
+    string? SuggestionReason = null,
+    string DecisionSource = "Suggestion",
+    string? LeaderNote = null);
 
 public sealed record ReinscriptionOverviewDto(
     Guid SourceAcademicYearId,
@@ -75,11 +92,48 @@ public sealed record ReinscriptionItemCommand(
 
 public sealed record SaveReinscriptionsResultDto(int SavedCount, ReinscriptionOverviewDto Overview);
 
+public sealed record PromotionFailedSubjectDto(
+    Guid SubjectId,
+    string Name,
+    bool IsTechnical,
+    decimal? FinalScore,
+    string? RecoveryStatus);
+
+public sealed record PromotionDecisionDto(string Result, string? Note, string? DecidedByName, DateTimeOffset DecidedAt);
+
+public sealed record CoursePromotionRowDto(
+    Guid EnrollmentId,
+    Guid StudentId,
+    string StudentCode,
+    string FullName,
+    string SuggestedResult,
+    string? SuggestionReason,
+    IReadOnlyList<PromotionFailedSubjectDto> FailedSubjects,
+    PromotionDecisionDto? Decision);
+
+public sealed record CoursePromotionDto(
+    Guid SectionId,
+    string SectionName,
+    string GradeName,
+    string YearCode,
+    bool YearClosed,
+    bool CanDecide,
+    PromotionRuleDto Settings,
+    IReadOnlyList<CoursePromotionRowDto> Rows);
+
+public sealed record SetPromotionDecisionCommand(Guid SectionId, Guid EnrollmentId, string Result, string? Note);
+
 public interface IReinscriptionService
 {
+    Task<Result<CoursePromotionDto>> GetCoursePromotionAsync(Guid sectionId, CancellationToken cancellationToken = default);
+
+    Task<Result> SetPromotionDecisionAsync(Guid actorUserId, SetPromotionDecisionCommand command, CancellationToken cancellationToken = default);
+
+    Task<Result> ClearPromotionDecisionAsync(Guid actorUserId, Guid sectionId, Guid enrollmentId, CancellationToken cancellationToken = default);
+
     Task<Result<PromotionRuleDto>> GetRuleAsync(CancellationToken cancellationToken = default);
 
-    Task<Result<PromotionRuleDto>> UpdateRuleAsync(Guid actorUserId, int maxPendingSubjects, CancellationToken cancellationToken = default);
+    Task<Result<PromotionRuleDto>> UpdateRuleAsync(Guid actorUserId, UpdatePromotionRuleCommand command, CancellationToken cancellationToken = default);
 
     Task<Result<ReinscriptionOverviewDto>> GetOverviewAsync(Guid sourceAcademicYearId, Guid targetAcademicYearId, CancellationToken cancellationToken = default);
 

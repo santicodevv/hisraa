@@ -135,7 +135,8 @@ internal sealed class CourseService(
             .OrderBy(x => x.Grade.OfficialGradeNumber).ThenBy(x => x.Section.Code)
             .Select(x => new CourseSummaryDto(x.Section.Id, $"{x.Grade.DisplayName} {x.Section.Code}", yearId, x.YearCode, x.IsClosed,
                 x.Grade.Id, x.Grade.DisplayName, x.Grade.OfficialGradeNumber, x.Section.Code, x.Section.Shift.ToString(),
-                x.Section.Capacity, x.Active, x.TutorName, x.IsTutor, x.MySubjects))
+                x.Section.Capacity, x.Active, x.TutorName, x.IsTutor, x.MySubjects,
+                x.IsTutor))
             .ToList();
     }
 

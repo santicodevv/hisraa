@@ -1,9 +1,11 @@
 using System.Text.Json;
 using Hisraa.Modules.Common.Persistence;
 using Hisraa.Modules.Modules.Audit.Domain;
+using Hisraa.Modules.Modules.Authorization.Contracts;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
 using Hisraa.Modules.Modules.Enrollments.Domain;
 using Hisraa.Modules.Modules.Grading.Contracts;
+using Hisraa.SharedKernel.Authorization;
 using Hisraa.SharedKernel.Results;
 using Hisraa.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -14,9 +16,10 @@ namespace Hisraa.Modules.Modules.Enrollments.Application;
 /// Reinscripción y promoción: calcula el resultado de cada estudiante del año de origen a partir de las notas
 /// finales publicadas (media de P1–P4) y la regla del colegio, y registra la decisión de reinscripción.
 /// </summary>
-internal sealed class ReinscriptionService(
+internal sealed partial class ReinscriptionService(
     ApplicationDbContext dbContext,
-    ITenantContextAccessor tenantContextAccessor) : IReinscriptionService
+    ITenantContextAccessor tenantContextAccessor,
+    ITenantAuthorizationService authorization) : IReinscriptionService
 {
     private const decimal DefaultMinPassingScore = 70m;
 
@@ -33,18 +36,19 @@ internal sealed class ReinscriptionService(
         return Result.Success(await LoadRuleAsync(tenantId, cancellationToken));
     }
 
-    public async Task<Result<PromotionRuleDto>> UpdateRuleAsync(Guid actorUserId, int maxPendingSubjects, CancellationToken cancellationToken = default)
+    public async Task<Result<PromotionRuleDto>> UpdateRuleAsync(Guid actorUserId, UpdatePromotionRuleCommand command, CancellationToken cancellationToken = default)
     {
         if (RequireTenant() is not { } tenantId)
         {
             return Result.Failure<PromotionRuleDto>(TenantRequired());
         }
 
+        var settings = new PromotionSettings(command.AllowPendingSubjects, command.MaxPendingSubjects, command.UseSpecialEvaluation, command.TechnicalFailureRepeats);
         var rule = await dbContext.PromotionRules.FirstOrDefaultAsync(x => x.TenantId == tenantId, cancellationToken);
         Result changed;
         if (rule is null)
         {
-            var created = PromotionRule.Create(tenantId, maxPendingSubjects);
+            var created = PromotionRule.Create(tenantId, settings);
             changed = created.IsSuccess ? Result.Success() : Result.Failure(created.Error);
             if (created.IsSuccess)
             {
@@ -54,7 +58,7 @@ internal sealed class ReinscriptionService(
         }
         else
         {
-            changed = rule.Change(maxPendingSubjects);
+            changed = rule.Change(settings);
         }
 
         if (changed.IsFailure)
@@ -63,9 +67,10 @@ internal sealed class ReinscriptionService(
         }
 
         AddAudit(tenantId, actorUserId, "promotion_rule.updated", nameof(PromotionRule), rule!.Id,
-            $"Regla de promoción: pasa de grado debiendo hasta {maxPendingSubjects} asignaturas.");
+            $"Regla de promoción: pendientes {(settings.AllowPendingSubjects ? $"hasta {settings.MaxPendingSubjects}" : "no permitidas")}, " +
+            $"evaluación especial {(settings.UseSpecialEvaluation ? "sí" : "no")}, materia técnica reprobada repite {(settings.TechnicalFailureRepeats ? "sí" : "no")}.");
         await dbContext.SaveChangesAsync(cancellationToken);
-        return Result.Success(new PromotionRuleDto(rule.MaxPendingSubjects, false));
+        return Result.Success(ToDto(rule.Settings, false));
     }
 
     public async Task<Result<ReinscriptionOverviewDto>> GetOverviewAsync(Guid sourceAcademicYearId, Guid targetAcademicYearId, CancellationToken cancellationToken = default)
@@ -373,9 +378,11 @@ internal sealed class ReinscriptionService(
     private static List<Guid> PendingSubjectIdsOf(ReinscriptionRowDto row) =>
         row.Subjects.Where(x => x.IsFailed && x.RecoveryStatus != nameof(RecoveryStatus.Recovered)).Select(x => x.SubjectId).ToList();
 
-    private async Task<ReinscriptionOverviewDto> BuildOverviewAsync(Guid tenantId, Guid sourceYearId, Guid targetYearId, CancellationToken cancellationToken)
+    private async Task<ReinscriptionOverviewDto> BuildOverviewAsync(Guid tenantId, Guid sourceYearId, Guid targetYearId, CancellationToken cancellationToken,
+        Guid? onlySectionId = null)
     {
         var rule = await LoadRuleAsync(tenantId, cancellationToken);
+        var settings = ToSettings(rule);
         var minPassing = await LoadMinPassingScoreAsync(tenantId, sourceYearId, cancellationToken);
 
         var enrollments = await (
@@ -384,6 +391,7 @@ internal sealed class ReinscriptionService(
             join sec in dbContext.SchoolSections.AsNoTracking() on e.SectionId equals sec.Id
             join g in dbContext.GradeLevels.AsNoTracking() on sec.GradeLevelId equals g.Id
             where e.TenantId == tenantId && e.AcademicYearId == sourceYearId && YearEndStatuses.Contains(e.Status)
+                  && (onlySectionId == null || e.SectionId == onlySectionId)
             orderby g.OfficialGradeNumber, sec.Code, s.LastName, s.FirstName
             select new
             {
@@ -400,7 +408,7 @@ internal sealed class ReinscriptionService(
             from a in dbContext.TeacherAssignments.AsNoTracking()
             join subject in dbContext.Subjects.AsNoTracking() on a.SubjectId equals subject.Id
             where a.TenantId == tenantId && a.AcademicYearId == sourceYearId && sectionIds.Contains(a.SectionId)
-            select new { a.Id, a.SectionId, a.SubjectId, SubjectName = subject.Name }).ToListAsync(cancellationToken);
+            select new { a.Id, a.SectionId, a.SubjectId, SubjectName = subject.Name, subject.IsTechnical }).ToListAsync(cancellationToken);
         var assignmentIds = assignments.Select(x => x.Id).ToArray();
         var publications = await dbContext.GradePeriodPublications.AsNoTracking()
             .Where(p => p.TenantId == tenantId && p.IsCurrent && assignmentIds.Contains(p.TeacherAssignmentId))
@@ -422,6 +430,10 @@ internal sealed class ReinscriptionService(
             .Where(x => x.TenantId == tenantId && enrollmentIds.Contains(x.SourceEnrollmentId))
             .ToDictionaryAsync(x => x.SourceEnrollmentId, cancellationToken);
 
+        var decisions = await dbContext.PromotionDecisions.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && enrollmentIds.Contains(x.StudentEnrollmentId))
+            .ToDictionaryAsync(x => x.StudentEnrollmentId, cancellationToken);
+
         var recoveries = await dbContext.SubjectRecoveries.AsNoTracking()
             .Where(x => x.TenantId == tenantId && enrollmentIds.Contains(x.EnrollmentId))
             .ToDictionaryAsync(x => (x.EnrollmentId, x.SubjectId), cancellationToken);
@@ -438,20 +450,21 @@ internal sealed class ReinscriptionService(
                 decimal? final = complete ? GradingWorkflowRules.Average(GradingWorkflowRules.Periods.Select(p => periods![p])) : null;
                 if (final is not { } finalScore || finalScore >= minPassing)
                 {
-                    return new SubjectOutcomeDto(a.SubjectId, a.SubjectName, final, periods?.Count ?? 0, false);
+                    return new SubjectOutcomeDto(a.SubjectId, a.SubjectName, final, periods?.Count ?? 0, false, IsTechnical: a.IsTechnical);
                 }
 
                 recoveries.TryGetValue((item.Enrollment.Id, a.SubjectId), out var recovery);
                 var (status, recoveryScore) = SubjectRecovery.Resolve(finalScore, recovery?.CompletiveScore, recovery?.ExtraordinaryScore, minPassing);
                 return new SubjectOutcomeDto(a.SubjectId, a.SubjectName, final, periods?.Count ?? 0, true,
-                    recovery?.CompletiveScore, recovery?.ExtraordinaryScore, status.ToString(), recoveryScore);
+                    recovery?.CompletiveScore, recovery?.ExtraordinaryScore, status.ToString(), recoveryScore, a.IsTechnical);
             }).ToList();
             var failed = subjects.Count(x => x.IsFailed);
             var incomplete = subjects.Count(x => x.FinalScore is null);
             var owed = carried.TryGetValue(item.Enrollment.StudentId, out var list) ? list : [];
             var burned = owed.Any(x => x.Status == nameof(PendingSubjectStatus.Failed));
-            var stillFailed = subjects.Count(x => x.RecoveryStatus == nameof(RecoveryStatus.Failed));
-            if (burned || stillFailed > rule.MaxPendingSubjects)
+            var stillFailedSubjects = subjects.Where(x => x.RecoveryStatus == nameof(RecoveryStatus.Failed)).ToList();
+            var technicalBurned = settings.TechnicalFailureRepeats && stillFailedSubjects.Any(x => x.IsTechnical);
+            if (burned || technicalBurned || stillFailedSubjects.Count > settings.MaxFailedBeforeRepeating)
             {
                 // Ya repite: las recuperaciones aún pendientes dejan de aplicar.
                 subjects = subjects.Select(x => x.RecoveryStatus is nameof(RecoveryStatus.PendingCompletive) or nameof(RecoveryStatus.PendingExtraordinary)
@@ -459,14 +472,17 @@ internal sealed class ReinscriptionService(
                     : x).ToList();
             }
 
-            var recoveryStatuses = subjects.Where(x => x.RecoveryStatus is not null and not nameof(RecoveryStatus.NotRequired))
-                .Select(x => Enum.Parse<RecoveryStatus>(x.RecoveryStatus!)).ToList();
+            var recoveryOutcomes = subjects.Where(x => x.RecoveryStatus is not null and not nameof(RecoveryStatus.NotRequired))
+                .Select(x => new FailedSubjectOutcome(Enum.Parse<RecoveryStatus>(x.RecoveryStatus!), x.IsTechnical, x.SubjectName)).ToList();
             // Sin materias asignadas no hay base para promover: se trata como notas incompletas.
-            var computed = PromotionRule.Evaluate(subjects.Count == 0 ? 1 : incomplete, recoveryStatuses,
-                owed.Select(x => Enum.Parse<PendingSubjectStatus>(x.Status)).ToList(), rule.MaxPendingSubjects);
+            var suggestion = PromotionRule.Evaluate(subjects.Count == 0 ? 1 : incomplete, recoveryOutcomes,
+                owed.Select(x => Enum.Parse<PendingSubjectStatus>(x.Status)).ToList(), settings);
+            // El encargado del curso decide: su decisión reemplaza a la sugerencia.
+            decisions.TryGetValue(item.Enrollment.Id, out var leaderDecision);
+            var computed = leaderDecision?.Outcome ?? suggestion.Result;
             var suggested = computed switch
             {
-                PromotionResult.Repeats => item.Grade.Id,
+                PromotionResult.Repeats or PromotionResult.SpecialEvaluation => item.Grade.Id,
                 PromotionResult.Incomplete => (Guid?)null,
                 _ => grades
                     .Where(g => g.OfficialGradeNumber == item.Grade.OfficialGradeNumber + 1)
@@ -480,7 +496,9 @@ internal sealed class ReinscriptionService(
                 failed, incomplete, computed.ToString(), suggested, subjects,
                 reinscription?.Id, reinscription?.Status.ToString(), reinscription?.FinalResult.ToString(),
                 reinscription?.TargetGradeLevelId, reinscription?.ReceivedRequirementIds ?? [], reinscription?.Notes,
-                reinscription?.PendingSubjectIds ?? [], owed);
+                reinscription?.PendingSubjectIds ?? [], owed,
+                suggestion.Result.ToString(), suggestion.Reason,
+                leaderDecision is null ? "Suggestion" : "Leader", leaderDecision?.Note);
         }).ToList();
 
         return new ReinscriptionOverviewDto(sourceYearId, targetYearId, minPassing, rule, rows);
@@ -518,10 +536,18 @@ internal sealed class ReinscriptionService(
 
     private async Task<PromotionRuleDto> LoadRuleAsync(Guid tenantId, CancellationToken cancellationToken)
     {
-        var threshold = await dbContext.PromotionRules.AsNoTracking()
-            .Where(x => x.TenantId == tenantId).Select(x => (int?)x.MaxPendingSubjects).FirstOrDefaultAsync(cancellationToken);
-        return new PromotionRuleDto(threshold ?? PromotionRule.DefaultMaxPendingSubjects, threshold is null);
+        var settings = await dbContext.PromotionRules.AsNoTracking()
+            .Where(x => x.TenantId == tenantId)
+            .Select(x => new PromotionSettings(x.AllowPendingSubjects, x.MaxPendingSubjects, x.UseSpecialEvaluation, x.TechnicalFailureRepeats))
+            .FirstOrDefaultAsync(cancellationToken);
+        return ToDto(settings ?? PromotionSettings.Default, settings is null);
     }
+
+    private static PromotionRuleDto ToDto(PromotionSettings settings, bool isDefault) =>
+        new(settings.AllowPendingSubjects, settings.MaxPendingSubjects, settings.UseSpecialEvaluation, settings.TechnicalFailureRepeats, isDefault);
+
+    private static PromotionSettings ToSettings(PromotionRuleDto rule) =>
+        new(rule.AllowPendingSubjects, rule.MaxPendingSubjects, rule.UseSpecialEvaluation, rule.TechnicalFailureRepeats);
 
     private async Task<decimal> LoadMinPassingScoreAsync(Guid tenantId, Guid yearId, CancellationToken cancellationToken)
     {

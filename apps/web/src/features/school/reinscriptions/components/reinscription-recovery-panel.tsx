@@ -46,6 +46,7 @@ function RecoverySubjectCard({
     <li className={styles.recoveryCard}>
       <div className={styles.recoveryHead}>
         <span className="text-school-button font-semibold">{subject.subjectName}</span>
+        {subject.isTechnical && <Badge variant="secondary">Técnica</Badge>}
         {status && <Badge variant={status.variant}>{status.label}</Badge>}
       </div>
       <p className="text-school-label text-school-secondary">

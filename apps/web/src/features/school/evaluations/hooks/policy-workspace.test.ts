@@ -51,6 +51,7 @@ function state() {
             code: "MAT",
             name: "Matemáticas",
             assignedSectionsCount: 1,
+            isTechnical: false,
             createdAtUtc: "2026-08-01T00:00:00Z",
           },
         ],

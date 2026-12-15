@@ -86,7 +86,8 @@ public sealed record CreateSchoolSectionRequest(
 
 public sealed record CreateSubjectRequest(
     string Code,
-    string Name);
+    string Name,
+    bool IsTechnical = false);
 
 public sealed record AssignTeacherRequest(
     Guid SectionId,

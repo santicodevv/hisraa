@@ -36,7 +36,9 @@ public sealed class ReinscriptionsController(IReinscriptionService reinscription
             return this.ToValidationProblem(validation);
         }
 
-        var result = await reinscriptionService.UpdateRuleAsync(HttpContext.GetAuthenticatedUserId(), request.MaxPendingSubjects, cancellationToken);
+        var result = await reinscriptionService.UpdateRuleAsync(HttpContext.GetAuthenticatedUserId(),
+            new UpdatePromotionRuleCommand(request.AllowPendingSubjects, request.MaxPendingSubjects, request.UseSpecialEvaluation, request.TechnicalFailureRepeats),
+            cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 

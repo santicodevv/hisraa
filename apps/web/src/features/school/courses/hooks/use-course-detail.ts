@@ -14,12 +14,13 @@ export function useCourseDetail(
   detail: CourseDetailDto | null,
   canReadAttendance = false,
   canReadGrading = false,
+  canPromote = false,
 ) {
   const router = useRouter();
   const search = useSearchParams();
   const tabs = useMemo(
-    () => courseTabsFor(canReadAttendance, canReadGrading),
-    [canReadAttendance, canReadGrading],
+    () => courseTabsFor(canReadAttendance, canReadGrading, canPromote),
+    [canReadAttendance, canReadGrading, canPromote],
   );
   const [tab, setTab] = useState<CourseTab>(() => parseCourseTab(search.get("tab"), tabs));
   const unsaved = useRef(false);

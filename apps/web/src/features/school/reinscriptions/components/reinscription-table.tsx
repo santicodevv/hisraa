@@ -260,6 +260,14 @@ export function ReinscriptionTable({ state: s }: { state: ReinscriptionsWorkspac
                   </TableCell>
                   <TableCell data-label="Resultado">
                     <Badge variant={meta.variant}>{meta.label}</Badge>
+                    {row.decisionSource === "Leader" && (
+                      <>
+                        <Badge variant="outline" className={styles.leaderBadge}>
+                          Decidido por el encargado
+                        </Badge>
+                        {row.leaderNote && <p className={styles.meta}>{row.leaderNote}</p>}
+                      </>
+                    )}
                     {resolved.override && (
                       <p className={styles.meta}>
                         Ajustado: {REINSCRIPTION_RESULT_META[resolved.override].label}

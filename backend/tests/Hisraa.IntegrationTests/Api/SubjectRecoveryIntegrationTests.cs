@@ -239,11 +239,11 @@ public sealed class SubjectRecoveryIntegrationTests(PostgresIntegrationDatabaseF
         }
     }
 
-    private static Task<HttpResponseMessage> RecordAsync(HttpClient client, EvaluationScenario.School school, decimal? completive, decimal? extraordinary) =>
+    internal static Task<HttpResponseMessage> RecordAsync(HttpClient client, EvaluationScenario.School school, decimal? completive, decimal? extraordinary) =>
         EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, RecoveryPath,
             new RecordSubjectRecoveryRequest(school.YearId, school.EnrollmentId, school.SubjectId, completive, extraordinary));
 
-    private static async Task GradeAllPeriodsAsync(EvaluationScenario scenario, HttpClient client, EvaluationScenario.School school, decimal score,
+    internal static async Task GradeAllPeriodsAsync(EvaluationScenario scenario, HttpClient client, EvaluationScenario.School school, decimal score,
         EvaluationPolicyVersionDto? policy = null, Guid? subjectId = null)
     {
         policy ??= await EvaluationScenario.CreatePolicyAsync(client, school);

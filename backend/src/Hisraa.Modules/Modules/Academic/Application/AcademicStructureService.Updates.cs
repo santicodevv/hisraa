@@ -182,7 +182,7 @@ internal sealed partial class AcademicStructureService
             return Result.Failure<SubjectDto>(Error.Conflict("Subject.DuplicateCode", $"Ya existe otra materia con el código '{normalizedCode}'."));
         }
 
-        var updateResult = subject.Update(normalizedCode, command.Name);
+        var updateResult = subject.Update(normalizedCode, command.Name, command.IsTechnical);
         if (updateResult.IsFailure)
         {
             return Result.Failure<SubjectDto>(updateResult.Error);
@@ -204,6 +204,6 @@ internal sealed partial class AcademicStructureService
             .AsNoTracking()
             .CountAsync(a => a.TenantId == tenantId && a.SubjectId == subject.Id, cancellationToken);
 
-        return Result.Success(new SubjectDto(subject.Id, subject.Code, subject.Name, assignedCount, subject.CreatedAtUtc));
+        return Result.Success(new SubjectDto(subject.Id, subject.Code, subject.Name, assignedCount, subject.CreatedAtUtc, subject.IsTechnical));
     }
 }

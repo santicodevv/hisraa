@@ -2,7 +2,25 @@ using FluentValidation;
 
 namespace Hisraa.Api.Contracts;
 
-public sealed record UpdatePromotionRuleRequest(int MaxPendingSubjects);
+public sealed record UpdatePromotionRuleRequest(
+    int MaxPendingSubjects,
+    bool AllowPendingSubjects = true,
+    bool UseSpecialEvaluation = false,
+    bool TechnicalFailureRepeats = false);
+
+public sealed record SetPromotionDecisionRequest(string Result, string? Note = null);
+
+public sealed class SetPromotionDecisionRequestValidator : AbstractValidator<SetPromotionDecisionRequest>
+{
+    private static readonly string[] Results = ["Promoted", "PromotedWithPending", "SpecialEvaluation", "Repeats"];
+
+    public SetPromotionDecisionRequestValidator()
+    {
+        RuleFor(x => x.Result).Must(r => r is not null && Results.Contains(r, StringComparer.OrdinalIgnoreCase))
+            .WithMessage("Resultado de promoción no válido.");
+        RuleFor(x => x.Note).MaximumLength(500).WithMessage("La nota no puede superar 500 caracteres.");
+    }
+}
 
 public sealed record ReinscriptionItemRequest(
     Guid SourceEnrollmentId,
@@ -26,7 +44,7 @@ public sealed class UpdatePromotionRuleRequestValidator : AbstractValidator<Upda
 public sealed class SaveReinscriptionsRequestValidator : AbstractValidator<SaveReinscriptionsRequest>
 {
     private static readonly string[] Statuses = ["Reinscribed", "NotReturning"];
-    private static readonly string[] Results = ["Promoted", "PendingRecovery", "Repeats", "Incomplete"];
+    private static readonly string[] Results = ["Promoted", "PendingRecovery", "Repeats", "Incomplete", "PromotedWithPending", "SpecialEvaluation"];
 
     public SaveReinscriptionsRequestValidator()
     {

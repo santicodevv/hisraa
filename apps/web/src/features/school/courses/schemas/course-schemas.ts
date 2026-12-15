@@ -25,6 +25,8 @@ export interface CourseSummaryDto {
   activeCount: number;
   tutorName: string | null;
   isTutor: boolean;
+  /** El usuario que consulta es el encargado del curso (decide la promoción). */
+  isLeader: boolean;
   mySubjectCount: number;
 }
 
@@ -85,15 +87,21 @@ export const COURSE_TABS = [
   { value: "subjects", label: "Materias" },
   { value: "attendance", label: "Asistencia" },
   { value: "grading", label: "Calificaciones" },
+  { value: "promotion", label: "Promoción" },
 ] as const;
 export type CourseTab = (typeof COURSE_TABS)[number]["value"];
 
 /** Asistencia y Calificaciones solo existen para quien puede consultarlas. */
-export function courseTabsFor(canReadAttendance: boolean, canReadGrading = false) {
+export function courseTabsFor(
+  canReadAttendance: boolean,
+  canReadGrading = false,
+  canPromote = false,
+) {
   return COURSE_TABS.filter(
     (tab) =>
       (canReadAttendance || tab.value !== "attendance") &&
-      (canReadGrading || tab.value !== "grading"),
+      (canReadGrading || tab.value !== "grading") &&
+      (canPromote || tab.value !== "promotion"),
   );
 }
 

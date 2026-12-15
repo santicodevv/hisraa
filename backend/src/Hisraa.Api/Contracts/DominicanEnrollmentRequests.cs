@@ -52,7 +52,8 @@ public sealed record UpdateSchoolSectionRequest(
 
 public sealed record UpdateSubjectRequest(
     string Code,
-    string Name);
+    string Name,
+    bool IsTechnical = false);
 
 public sealed record ChangeEnrollmentStatusRequest(
     string TargetStatus,

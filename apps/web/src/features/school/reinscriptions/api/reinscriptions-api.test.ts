@@ -41,12 +41,25 @@ describe("frontera BFF de reinscripciones", () => {
 
   it("actualiza la regla con CSRF", async () => {
     const fetcher = stub();
-    await updateReinscriptionRule(4, csrfToken);
+    await updateReinscriptionRule(
+      {
+        allowPendingSubjects: true,
+        maxPendingSubjects: 4,
+        useSpecialEvaluation: true,
+        technicalFailureRepeats: false,
+      },
+      csrfToken,
+    );
     const call = fetcher.mock.calls[0];
     expect(call?.[0]).toBe("/api/bff/tenant/reinscriptions/rule");
     expect(call?.[1]?.method).toBe("PUT");
     expect(call?.[1]?.headers["X-CSRF-Token"]).toBe(csrfToken);
-    expect(JSON.parse(call?.[1]?.body as string)).toEqual({ maxPendingSubjects: 4 });
+    expect(JSON.parse(call?.[1]?.body as string)).toEqual({
+      allowPendingSubjects: true,
+      maxPendingSubjects: 4,
+      useSpecialEvaluation: true,
+      technicalFailureRepeats: false,
+    });
   });
 
   it("guarda decisiones con CSRF y sin tenantId", async () => {
