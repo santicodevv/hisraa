@@ -479,6 +479,13 @@ internal sealed partial class ReinscriptionService(
                 owed.Select(x => Enum.Parse<PendingSubjectStatus>(x.Status)).ToList(), settings);
             // El encargado del curso decide: su decisión reemplaza a la sugerencia.
             decisions.TryGetValue(item.Enrollment.Id, out var leaderDecision);
+            // Si las notas cambiaron y la sugerencia quedó bloqueada (incompleta o con recuperación pendiente),
+            // la decisión guardada deja de aplicarse hasta que el tutor vuelva a decidir.
+            if (suggestion.Result is PromotionResult.Incomplete or PromotionResult.PendingRecovery)
+            {
+                leaderDecision = null;
+            }
+
             var computed = leaderDecision?.Outcome ?? suggestion.Result;
             var suggested = computed switch
             {
