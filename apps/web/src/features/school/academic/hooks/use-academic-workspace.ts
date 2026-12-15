@@ -1,6 +1,7 @@
 "use client";
 import { useSchoolFeedback } from "../../hooks/use-school-feedback";
 import { useAcademicDeletion } from "./use-academic-deletion";
+import { useAssignmentTeacherChange } from "./use-assignment-teacher-change";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -179,6 +180,13 @@ export function useAcademicWorkspace({
   const deletion = useAcademicDeletion({
     csrfToken,
     onDeleted: async (message) => {
+      setFeedback({ tone: "success", title: message });
+      await refresh();
+    },
+  });
+  const teacherChange = useAssignmentTeacherChange({
+    csrfToken,
+    onChanged: async (message) => {
       setFeedback({ tone: "success", title: message });
       await refresh();
     },
@@ -474,6 +482,7 @@ export function useAcademicWorkspace({
     confirmation,
     confirmYearStatus,
     deletion,
+    teacherChange,
     closeConfirmation: () => {
       if (!isPending) setConfirmation(null);
     },

@@ -421,4 +421,39 @@ public sealed class AcademicController(
         var result = await academicStructureService.DeleteSectionAsync(HttpContext.GetAuthenticatedUserId(), id, cancellationToken);
         return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
     }
+
+    [HttpDelete("subjects/{id:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<IActionResult> DeleteSubject(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await academicStructureService.DeleteSubjectAsync(HttpContext.GetAuthenticatedUserId(), id, cancellationToken);
+        return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
+    }
+
+    [HttpDelete("teacher-assignments/{id:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<IActionResult> DeleteTeacherAssignment(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await academicStructureService.DeleteTeacherAssignmentAsync(HttpContext.GetAuthenticatedUserId(), id, cancellationToken);
+        return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
+    }
+
+    [HttpPut("teacher-assignments/{id:guid}/teacher")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<IActionResult> ChangeAssignmentTeacher(
+        Guid id,
+        [FromBody] ChangeAssignmentTeacherRequest request,
+        [FromServices] IValidator<ChangeAssignmentTeacherRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var result = await academicStructureService.ChangeAssignmentTeacherAsync(
+            HttpContext.GetAuthenticatedUserId(), id, request.TeacherMembershipId, cancellationToken);
+        return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
+    }
 }

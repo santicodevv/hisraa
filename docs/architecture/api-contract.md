@@ -208,6 +208,40 @@ La entrada exige año escolar abierto y grado de la institución (`Admission.Inv
 
 `admission_applications` tiene RLS forzado, claves foráneas compuestas hacia año escolar, grado y estudiante, y una restricción que impide estados incoherentes (aceptada sin estudiante, rechazada sin motivo). Recursos de otro colegio devuelven 404 (`Admission.NotFound`).
 
+## Reinscripción y promoción de fin de año (host `{slug}.*`, `/api/tenant/reinscriptions`)
+
+Fases 2 y 3 de [inscripcion-reinscripcion-rd.md](../product/inscripcion-reinscripcion-rd.md). El resultado de cada estudiante del año de origen se calcula con las notas finales publicadas (media de P1–P4 vigentes por materia), el mínimo aprobatorio de la política de evaluación del año (70 si no hay) y la regla del colegio.
+
+| Método y ruta relativa | Permiso | Entrada | Respuesta |
+| --- | --- | --- | --- |
+| `GET /rule` | `institution.students.read` | — | `{ maxPendingSubjects, isDefault }` (por defecto 3) |
+| `PUT /rule` | `institution.students.manage` | `{ "maxPendingSubjects": 0-20 }` | 200 regla |
+| `GET /?sourceAcademicYearId=&targetAcademicYearId=` | `institution.students.read` | — | `ReinscriptionOverviewDto` |
+| `POST /` | `institution.students.manage` | `{ sourceAcademicYearId, targetAcademicYearId, items[] }` (máx. 1000) | 200 `{ savedCount, overview }` |
+
+Resultado calculado: toda materia reprobada va a recuperación. `Incomplete` si alguna materia no tiene los cuatro períodos publicados o la sección no tiene materias; `PendingRecovery` mientras falte una completiva, una extraordinaria o el examen de una asignatura pendiente del año anterior; tras la extraordinaria, si quedan reprobadas hasta `maxPendingSubjects`, `PromotedWithPending` (pasa debiéndolas, guardadas en `pendingSubjectIds`) y, si quedan más, `Repeats`; `Repeats` también si reprobó el examen de una asignatura que debía; `Promoted` sin reprobadas. El grado sugerido es el siguiente número oficial (mismo nivel y modalidad preferidos) o el mismo grado si repite. Cada ítem guarda `Reinscribed` (exige grado destino y un resultado decidido; `finalResult` permite corregir el calculado) o `NotReturning`. Volver a guardar actualiza la decisión (una por matrícula de origen). Errores: `Reinscription.SameYear`, `InvalidYear`, `TargetBeforeSource`, `TargetClosed`, `InvalidEnrollment`, `InvalidGrade`, `InvalidDocuments`, `ResultRequired`, `GradeRequired`.
+
+### Recuperación de materias (completiva y extraordinaria)
+
+`PUT /recoveries` (`institution.students.manage`) con `{ sourceAcademicYearId, sourceEnrollmentId, subjectId, completiveScore, extraordinaryScore }` → `SubjectOutcomeDto`. Completiva = 50 % nota final + 50 % examen; si no alcanza el mínimo, extraordinaria = 30 % nota final + 70 % examen. El resumen añade a cada materia reprobada `completiveScore`, `extraordinaryScore`, `recoveryStatus` (`PendingCompletive`, `PendingExtraordinary`, `Recovered`, `Failed`, `NotRequired` si el estudiante ya repite) y `recoveryScore`. Exige el año de origen cerrado. Si el estudiante ya tenía decisión guardada y no se corrigió a mano, se actualizan su resultado, grado destino y asignaturas pendientes. Tabla `subject_recoveries` con RLS ENABLE + FORCE. Errores: `SubjectRecovery.CompletiveRequired`, `ExtraordinaryNotNeeded`, `InvalidScore`, `Recovery.SubjectNotFailed`, `YearOpen` (409), `NotRequired` (409), `EnrollmentNotFound` (404).
+
+### Asignaturas pendientes del año anterior
+
+Cada fila del resumen trae `carriedSubjects`: las asignaturas que el estudiante debe del año anterior (`{ sourceEnrollmentId, subjectId, subjectName, originGradeName, originYearCode, minPassingScore, examScore, status }`, con `status` `Pending`, `Passed` o `Failed`). Se saldan solo con un examen aparte; las asignaturas del año en curso se evalúan de forma normal. `PUT /pending-exams` (`institution.students.manage`) con `{ sourceEnrollmentId, subjectId, examScore }` → `CarriedSubjectDto`; se aprueba con el mínimo del año de origen. Errores: `PendingSubject.NotFound` (404), `PendingSubject.YearClosed` (409), `SubjectRecovery.InvalidScore`. La nota se guarda en `subject_recoveries.pending_exam_score`.
+
+`promotion_rules` (una fila por colegio) y `student_reinscriptions` tienen RLS forzado y claves foráneas compuestas hacia estudiante, matrícula de origen, año destino y grado. La ubicación en sección (fase 4) se hará sobre las reinscripciones `Reinscribed`.
+
+## Ubicación en cursos (host `{slug}.*`, `/api/tenant/placements`)
+
+Fase 4 de [inscripcion-reinscripcion-rd.md](../product/inscripcion-reinscripcion-rd.md). Candidatos del año: reinscripciones `Reinscribed` con ese año destino e inscripciones `Accepted` de ese año, de estudiantes activos que aún no tienen matrícula en él.
+
+| Método y ruta relativa | Permiso | Entrada | Respuesta |
+| --- | --- | --- | --- |
+| `GET /?academicYearId=` | `institution.enrollments.read` | — | `PlacementOverviewDto` (candidatos, secciones con cupos, ubicados) |
+| `POST /` | `institution.enrollments.manage` | `{ academicYearId, items: [{ studentId, sectionId }] }` (máx. 1000) | 200 `{ placedCount, overview }` |
+
+La ubicación es todo o nada en una transacción con bloqueo comercial: la sección debe ser del año y del grado decidido (`Placement.GradeMismatch`), con cupos (`Enrollment.SectionCapacityExceeded`, contando el propio lote) y año abierto (`AcademicYear.Closed`). Crea `StudentEnrollment` activo con tipo `Returning` (reinscritos, `IsRepeatingGrade` si repite) o `NewAdmission` (con el centro de procedencia de la solicitud) y audita `enrollment.placed`. Estudiantes de otro colegio o ya ubicados devuelven `Placement.NotCandidate`. No crea tablas nuevas.
+
 ## Matrículas por Año Escolar y Cupos de Aula (host `{slug}.*`, `/api/tenant/enrollments/*`)
 
 | Método y ruta | Permiso | Cuerpo | Respuesta |
@@ -341,3 +375,26 @@ GET `/api/platform/institution-management/dashboard`: contexto Platform y permis
 - Subida y revisión documental comprueban que el estudiante existe y que la matrícula anual pertenece a ese estudiante y colegio antes de subir archivos o crear exoneraciones. Si se omite la matrícula anual se resuelve la última matrícula igual que en la consulta de checklist.
 
 Ver criterios y evidencia en [seguimiento del MVP](../product/mvp-correction-progress.md).
+
+## Cursos (`/api/tenant/courses`)
+
+Un curso es una sección concreta de un grado en un año («1.º de Primaria A»). Permiso de pestaña: `institution.academic.courses.read`.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/tenant/courses?academicYearId=` | Lista de cursos del año (por defecto el abierto). Con `institution.enrollments.read` o `institution.academic.grades.read` se ven todos; si no, solo los cursos donde el usuario imparte clase o es tutor. |
+| GET | `/api/tenant/courses/{sectionId}` | Detalle: lista de estudiantes, materias y docentes, candidatos por ubicar y destinos de traslado (estos dos solo con `institution.enrollments.manage`). Para docentes, `admissionType` e `isRepeatingGrade` vienen en `null`. `404 Course.NotFound` si no existe, es de otro colegio o está fuera del alcance. |
+
+Agregar estudiantes a un curso usa `POST /api/tenant/placements` con el `sectionId` del curso (máx. 1000 por lote).
+
+### Eliminar materia
+
+`DELETE /api/tenant/academic/subjects/{id}` (permiso `institution.academic.manage`) → `204`. `409 Subject.HasDependencies` si tiene asignaciones en Carga docente o calificaciones; `404 Subject.NotFound` si no existe o es de otro colegio. Queda auditado como `academic.subject_deleted`.
+
+### Retirar materia a un docente
+
+`DELETE /api/tenant/academic/teacher-assignments/{id}` (permiso `institution.academic.manage`) → `204`. `409 TeacherAssignment.HasRecords` si la asignación ya tiene asistencia o calificaciones (se conserva el historial); `404 TeacherAssignment.NotFound` si no existe o es de otro colegio. Auditado como `academic.teacher_assignment_deleted`.
+
+### Cambiar docente de una asignación
+
+`PUT /api/tenant/academic/teacher-assignments/{id}/teacher` con `{ teacherMembershipId }` (permiso `institution.academic.manage`) → `204`. La asistencia y las notas ya registradas se conservan. Errores: `TeacherAssignment.SameTeacher`, `TeacherAssignment.NotTeacher`, `TeacherAssignment.InactiveOrMissingMember` (400), `AcademicYear.Closed` (409), `TeacherAssignment.NotFound` (404, también para otro colegio). Auditado como `academic.teacher_assignment_teacher_changed`.

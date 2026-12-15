@@ -5,6 +5,8 @@ import { SchoolPageAccess, type SchoolPageAccessProps } from "./school-page-acce
 import type { TenantContextDto } from "@/lib/api/types";
 import type { StoredSessionRecord } from "@/lib/auth/session-store";
 
+vi.mock("next/font/google", () => ({ DM_Sans: () => ({ variable: "font-auth" }) }));
+
 const mocks = vi.hoisted(() => ({ commercialStatus: vi.fn() }));
 vi.mock("@/features/subscriptions/components/school-commercial-status", () => ({
   SchoolCommercialStatus: mocks.commercialStatus,

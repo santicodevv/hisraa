@@ -13,7 +13,7 @@ export function TeacherGradebook({ state: s }: { state: TeacherGradingState }) {
       <EmptyState
         variant="school"
         title="No se pudo cargar esta materia"
-        description="Vuelve a tus materias asignadas o actualiza la vista."
+        description="Actualiza la vista o elige otra materia."
       />
     );
   if (!s.contextReady)

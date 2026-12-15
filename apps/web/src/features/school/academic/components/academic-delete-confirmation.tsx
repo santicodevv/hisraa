@@ -39,7 +39,7 @@ export function AcademicDeleteConfirmation({ deletion: d }: { deletion: Academic
           </Button>
           {!d.error && (
             <Button variant="destructive" disabled={d.isDeleting} onClick={d.confirm}>
-              {d.isDeleting ? "Eliminando…" : "Eliminar"}
+              {d.isDeleting ? copy.pending : copy.confirm}
             </Button>
           )}
         </div>

@@ -6,10 +6,16 @@ import { ProblemAlert } from "@/components/api/problem-alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SchoolLoginProblem } from "@/features/auth/components/school-login-problem";
 import type { ProblemDetails } from "@/lib/api/types";
 import { MFA_OTP_LENGTH } from "../utils/mfa-utils";
+import { getLoginProblemMessage } from "../utils/login-problem-message";
+import { AuthFormHeader } from "./auth-form-header";
+import { KeyIcon } from "./auth-icons";
+import { AuthSubmitButton } from "./auth-submit-button";
+import { AuthTextField } from "./auth-text-field";
+import { FormFeedback } from "./form-feedback";
 import { OtpCodeInput } from "./otp-code-input";
+import authForm from "./auth-form.module.css";
 
 interface LoginMfaPanelProps {
   variant: "school" | "platform";
@@ -40,34 +46,91 @@ export function LoginMfaPanel({
   const submitDisabled =
     busy || (useRecoveryCode ? code.trim().length < 6 : code.trim().length < MFA_OTP_LENGTH);
 
+  const description = useRecoveryCode
+    ? "Ingresa uno de tus códigos de recuperación de un solo uso."
+    : "Ingresa el código de 6 dígitos de tu aplicación autenticadora.";
+  const toggleLabel = useRecoveryCode
+    ? "Usar código de 6 dígitos"
+    : "Usar un código de recuperación";
+
+  if (variant === "school") {
+    return (
+      <div>
+        <AuthFormHeader
+          id="school-login-title"
+          title="Verificación en dos pasos"
+          description={description}
+        />
+        <form onSubmit={onSubmit} noValidate aria-busy={busy}>
+          {useRecoveryCode ? (
+            <AuthTextField
+              id="login-mfa-recovery"
+              label="Código de recuperación"
+              icon={<KeyIcon />}
+              type="text"
+              autoComplete="off"
+              placeholder="XXXX-XXXX"
+              value={code}
+              onChange={(event) => onCodeChange(event.target.value)}
+              disabled={busy}
+              autoFocus
+              maxLength={16}
+            />
+          ) : (
+            <div className={authForm.otpField}>
+              <label htmlFor="login-mfa-code" className={authForm.fieldLabel}>
+                Código de 6 dígitos
+              </label>
+              <OtpCodeInput
+                id="login-mfa-code"
+                value={code}
+                onChange={onCodeChange}
+                disabled={busy}
+                hasError={Boolean(problem)}
+                autoFocus
+              />
+            </div>
+          )}
+          <AuthSubmitButton
+            label="Verificar y entrar"
+            loadingLabel="Verificando..."
+            loading={busy}
+            disabled={submitDisabled}
+          />
+          <FormFeedback message={problem ? getLoginProblemMessage(problem) : undefined} />
+          <div className={authForm.secondaryActions}>
+            <button
+              type="button"
+              className={authForm.link}
+              onClick={handleToggleMode}
+              disabled={busy}
+            >
+              {toggleLabel}
+            </button>
+            <button type="button" className={authForm.link} onClick={onBack} disabled={busy}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              Volver al inicio de sesión
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div>
         <h2
-          className={
-            variant === "school"
-              ? "text-school-page font-semibold tracking-tight"
-              : "text-3xl font-bold tracking-tight text-slate-950"
-          }
+          className="text-3xl font-bold tracking-tight text-slate-950"
           tabIndex={-1}
           data-login-focus
         >
           Verificación en dos pasos
         </h2>
-        <p className="mt-2 text-sm leading-6 text-neutral-600">
-          {useRecoveryCode
-            ? "Ingresa uno de tus códigos de recuperación de un solo uso."
-            : "Ingresa el código de 6 dígitos de tu aplicación autenticadora."}
-        </p>
+        <p className="mt-2 text-sm leading-6 text-neutral-600">{description}</p>
       </div>
 
-      {problem ? (
-        variant === "school" ? (
-          <SchoolLoginProblem problem={problem} />
-        ) : (
-          <ProblemAlert problem={problem} />
-        )
-      ) : null}
+      {problem ? <ProblemAlert problem={problem} /> : null}
 
       <form onSubmit={onSubmit} className="space-y-4" noValidate aria-busy={busy}>
         {useRecoveryCode ? (
@@ -120,7 +183,7 @@ export function LoginMfaPanel({
             className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-neutral-600 transition-colors hover:text-neutral-950 disabled:opacity-50"
           >
             <KeyRound className="size-3.5" aria-hidden="true" />
-            {useRecoveryCode ? "Usar código de 6 dígitos" : "Usar un código de recuperación"}
+            {toggleLabel}
           </button>
 
           <Button

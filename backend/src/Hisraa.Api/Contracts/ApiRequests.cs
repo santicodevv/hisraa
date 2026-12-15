@@ -180,6 +180,16 @@ public sealed class CreateSubjectRequestValidator : AbstractValidator<CreateSubj
     }
 }
 
+public sealed record ChangeAssignmentTeacherRequest(Guid TeacherMembershipId);
+
+public sealed class ChangeAssignmentTeacherRequestValidator : AbstractValidator<ChangeAssignmentTeacherRequest>
+{
+    public ChangeAssignmentTeacherRequestValidator()
+    {
+        RuleFor(x => x.TeacherMembershipId).NotEmpty().WithMessage("Selecciona el nuevo docente.");
+    }
+}
+
 public sealed class AssignTeacherRequestValidator : AbstractValidator<AssignTeacherRequest>
 {
     public AssignTeacherRequestValidator()

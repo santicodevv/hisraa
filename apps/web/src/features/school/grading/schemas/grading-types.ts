@@ -9,17 +9,6 @@ export interface PeriodPublicationDto {
   isPublished: boolean;
   publishedAtUtc: string | null;
 }
-export interface GradingCourseDto {
-  teacherAssignmentId: string;
-  academicYearId: string;
-  academicYearName: string;
-  sectionId: string;
-  sectionLabel: string;
-  subjectId: string;
-  subjectName: string;
-  isAcademicYearClosed: boolean;
-  periodPublications: PeriodPublicationDto[];
-}
 export interface TeacherGradeRowDto extends StudentGradebookRowDto {
   finalScore: number | null;
   isLocked: boolean;

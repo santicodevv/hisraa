@@ -25,7 +25,10 @@ export function SchoolHomeReview({
           <Badge variant="warning">{unassigned}</Badge>
         </Link>
       )}
-      <Link href="/enrollments" className="flex items-center justify-between gap-3 px-5.5 py-3">
+      <Link
+        href="/academic/courses"
+        className="flex items-center justify-between gap-3 px-5.5 py-3"
+      >
         <span>
           <span className="text-school-ink text-school-small block font-semibold">
             Secciones al límite

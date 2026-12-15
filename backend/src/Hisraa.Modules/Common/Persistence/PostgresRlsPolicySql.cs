@@ -260,6 +260,51 @@ public static partial class PostgresRlsPolicySql
         );
         """;
 
+    public static string BuildReinscriptionsUpSql() => """
+        ALTER TABLE public.promotion_rules ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE public.promotion_rules FORCE ROW LEVEL SECURITY;
+        CREATE POLICY rls_promotion_rules_tenant_isolation
+        ON public.promotion_rules
+        FOR ALL USING (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        ) WITH CHECK (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        );
+        ALTER TABLE public.student_reinscriptions ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE public.student_reinscriptions FORCE ROW LEVEL SECURITY;
+        CREATE POLICY rls_student_reinscriptions_tenant_isolation
+        ON public.student_reinscriptions
+        FOR ALL USING (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        ) WITH CHECK (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        );
+        """;
+
+    public static string BuildSubjectRecoveriesUpSql() => """
+        ALTER TABLE public.subject_recoveries ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE public.subject_recoveries FORCE ROW LEVEL SECURITY;
+        CREATE POLICY rls_subject_recoveries_tenant_isolation
+        ON public.subject_recoveries
+        FOR ALL USING (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        ) WITH CHECK (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        );
+        """;
+
     public static string BuildInvitationUpSql() => """
         ALTER TABLE public.administrator_invitations ENABLE ROW LEVEL SECURITY;
         ALTER TABLE public.administrator_invitations FORCE ROW LEVEL SECURITY;

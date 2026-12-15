@@ -138,13 +138,7 @@ export async function SchoolEvaluationsPage({ path = [] }: { path?: string[] } =
       slug={slug}
       returnTo={"/" + path.join("/")}
       activeTab={
-        path[0] === "grading"
-          ? "grading"
-          : path[0] === "report-cards"
-            ? "report-cards"
-            : path[0] === "settings"
-              ? "settings"
-              : "attendance"
+        path[0] === "grading" ? "grading" : path[0] === "report-cards" ? "report-cards" : "settings"
       }
       contextResult={contextResult}
     >

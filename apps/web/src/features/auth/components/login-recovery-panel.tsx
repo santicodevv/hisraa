@@ -7,8 +7,13 @@ import { Label } from "@/components/ui/label";
 import { FormFieldError } from "@/components/shared/form-field-error";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import type { ProblemDetails } from "@/lib/api/types";
-import { SchoolLoginProblem } from "./school-login-problem";
-import school from "./school-login.module.css";
+import { getLoginProblemMessage } from "../utils/login-problem-message";
+import { AuthFormHeader } from "./auth-form-header";
+import { MailIcon } from "./auth-icons";
+import { AuthSubmitButton } from "./auth-submit-button";
+import { AuthTextField } from "./auth-text-field";
+import { FormFeedback } from "./form-feedback";
+import authForm from "./auth-form.module.css";
 import styles from "./login-recovery.module.css";
 
 export interface LoginRecoveryPanelProps {
@@ -33,7 +38,21 @@ export function LoginRecoveryPanel({
   onBack,
 }: LoginRecoveryPanelProps) {
   const isSchool = variant === "school";
-  const Heading = isSchool ? "h1" : "h2";
+  const title = sent ? "Revisa tu correo" : "Recupera tu acceso";
+  const description = sent
+    ? "Si existe una cuenta con ese correo, recibirás un enlace para crear una nueva contraseña."
+    : "Escribe el correo de tu cuenta y te enviaremos un enlace para restablecer tu contraseña.";
+  const emailField = {
+    ...register("email"),
+    id: "login-recovery-email",
+    type: "email",
+    inputMode: "email",
+    autoComplete: "email",
+    autoCapitalize: "none",
+    spellCheck: false,
+    placeholder: "usuario@colegio.edu.do",
+    disabled: busy,
+  } as const;
   return (
     <div className={styles.panel} data-variant={variant}>
       {sent && (
@@ -41,54 +60,53 @@ export function LoginRecoveryPanel({
           <MailCheck size={25} strokeWidth={1.6} />
         </span>
       )}
-      <Heading
-        id={isSchool ? "school-login-title" : undefined}
-        className={isSchool ? school.title : "text-3xl font-bold tracking-tight text-slate-950"}
-        tabIndex={-1}
-        data-login-focus
-      >
-        {sent ? "Revisa tu correo" : "Recupera tu acceso"}
-      </Heading>
-      <p className={isSchool ? school.description : "mt-3 text-sm leading-6 text-slate-500"}>
-        {sent
-          ? "Si existe una cuenta con ese correo, recibirás un enlace para crear una nueva contraseña."
-          : "Escribe el correo de tu cuenta y te enviaremos un enlace para restablecer tu contraseña."}
-      </p>
+      {isSchool ? (
+        <AuthFormHeader id="school-login-title" title={title} description={description} />
+      ) : (
+        <>
+          <h2
+            className="text-3xl font-bold tracking-tight text-slate-950"
+            tabIndex={-1}
+            data-login-focus
+          >
+            {title}
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-slate-500">{description}</p>
+        </>
+      )}
       {sent ? (
         <p className={styles.sentNote} role="status">
           Revisa también el correo no deseado. El enlace estará disponible durante 30 minutos.
         </p>
+      ) : isSchool ? (
+        <form onSubmit={onSubmit} noValidate aria-busy={busy}>
+          <AuthTextField
+            {...emailField}
+            label="Correo electrónico"
+            icon={<MailIcon />}
+            error={errors.email?.message}
+          />
+          <AuthSubmitButton
+            label="Enviar enlace de recuperación"
+            loadingLabel="Enviando enlace…"
+            loading={busy}
+          />
+          <FormFeedback
+            message={
+              errors.email?.message ??
+              (problem
+                ? `No pudimos enviar el enlace. ${getLoginProblemMessage(problem)}`
+                : undefined)
+            }
+          />
+        </form>
       ) : (
-        <form
-          className={isSchool ? school.form : "mt-8 space-y-5"}
-          onSubmit={onSubmit}
-          noValidate
-          aria-busy={busy}
-        >
-          {problem &&
-            (isSchool ? (
-              <SchoolLoginProblem problem={problem} title="No pudimos enviar el enlace" />
-            ) : (
-              <ProblemAlert problem={problem} />
-            ))}
-          <div className={isSchool ? school.field : "space-y-2"}>
-            <Label
-              htmlFor="login-recovery-email"
-              className={isSchool ? school.fieldLabel : undefined}
-            >
-              Correo electrónico
-            </Label>
+        <form className="mt-8 space-y-5" onSubmit={onSubmit} noValidate aria-busy={busy}>
+          {problem && <ProblemAlert problem={problem} />}
+          <div className="space-y-2">
+            <Label htmlFor={emailField.id}>Correo electrónico</Label>
             <Input
-              {...register("email")}
-              id="login-recovery-email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="usuario@colegio.edu.do"
-              className={isSchool ? school.input : undefined}
-              disabled={busy}
+              {...emailField}
               aria-invalid={Boolean(errors.email)}
               aria-describedby={errors.email ? "login-recovery-email-error" : undefined}
             />
@@ -98,19 +116,14 @@ export function LoginRecoveryPanel({
               </div>
             )}
           </div>
-          <Button
-            type="submit"
-            size="lg"
-            className={isSchool ? school.submit : "mt-2 w-full"}
-            disabled={busy}
-          >
+          <Button type="submit" size="lg" className="mt-2 w-full" disabled={busy}>
             {busy && <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />}
             {busy ? "Enviando enlace…" : "Enviar enlace de recuperación"}
           </Button>
         </form>
       )}
       <button
-        className={`ui-button ${styles.back}`}
+        className={isSchool ? `${authForm.link} ${authForm.back}` : `ui-button ${styles.back}`}
         type="button"
         onClick={onBack}
         disabled={busy}

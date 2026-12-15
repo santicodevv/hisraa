@@ -25,9 +25,6 @@ export function matchesGradingQuery(text: string, query: string) {
 export function gradingPeriod(value?: string): GradingPeriod {
   return GRADING_PERIODS.includes(value as GradingPeriod) ? (value as GradingPeriod) : "P1";
 }
-export function gradingHref(assignmentId: string, period: string) {
-  return `/grading/${encodeURIComponent(assignmentId)}?period=${encodeURIComponent(period)}`;
-}
 export function projectGradeDrafts(
   rows: readonly TeacherGradeRowDto[],
   drafts: Record<string, string>,

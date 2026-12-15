@@ -21,12 +21,12 @@ export function SchoolHomeSections({
       actions={
         allowed && (
           <ButtonLink
-            href="/enrollments"
+            href="/academic/courses"
             variant="outline"
             size={hasData ? "sm" : "default"}
             className={styles.outlineAction}
           >
-            Ver matrículas
+            Ver cursos
           </ButtonLink>
         )
       }

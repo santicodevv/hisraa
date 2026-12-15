@@ -79,12 +79,10 @@ export function attendanceOverview(): TeacherAttendanceOverviewDto {
 
 export function attendanceData(): AttendanceWorkspaceData {
   return {
-    teacherAssignmentId: assignmentId,
+    course: { ...course },
     attendanceDate: "2026-11-30",
     today: "2026-12-01",
-    courses: [{ ...course }],
     overview: attendanceOverview(),
-    initialProblem: null,
     canRead: true,
     canRecord: true,
     csrfToken: "csrf-qa",
@@ -108,6 +106,6 @@ export function attendanceDataWithStudents(count = 23): AttendanceWorkspaceData 
     recordedCount: 0,
     absentCount: 0,
   };
-  data.courses![0] = { ...data.courses![0], activeStudentCount: count, recordedCount: 0 };
+  data.course = { ...data.course, activeStudentCount: count, recordedCount: 0 };
   return data;
 }
