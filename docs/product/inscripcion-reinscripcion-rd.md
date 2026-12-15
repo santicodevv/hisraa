@@ -105,8 +105,13 @@ flujo y los nombres visibles («Ubicación en curso» en vez de «Matrícula»).
 
 ## 5. Decisiones abiertas (pendientes con el colegio piloto)
 
-1. Lista exacta de documentos de inscripción y de reinscripción.
-2. Número de asignaturas reprobadas que obliga a repetir y convocatorias previas.
+1. Lista exacta de documentos de inscripción y de reinscripción. **Decidido (2026-12-13):** no hay lista oficial
+   MINERD para la reinscripción; se ofrece un catálogo inicial editable por colegio (foto 2x2 actualizada,
+   confirmación de datos del tutor y contactos de emergencia, ficha médica/seguro opcional, acta solo si faltaba).
+   El récord del año anterior no se pide porque las notas ya están en Hisraa.
+2. Número de asignaturas reprobadas que obliga a repetir. **Decidido (2026-12-15):** Hisraa calcula una
+   sugerencia según la configuración del colegio (pasar con pendientes y su máximo, evaluación especial MINERD,
+   materia técnica reprobada = repite) y el **tutor del curso decide** el resultado final en la pestaña Promoción.
 3. Quién decide las solicitudes (dirección, secretaría o ambos). Fase 1: cualquier rol con
    `institution.students.write`.
 4. Si el código de expediente se genera automáticamente.
