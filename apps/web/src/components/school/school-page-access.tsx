@@ -1,5 +1,6 @@
 import { SchoolCommercialStatus } from "@/features/subscriptions/components/school-commercial-status";
 import { LoginFormCard } from "@/features/auth/components/login-form-card";
+import { StaleShellReload } from "./stale-shell-reload";
 import { SchoolAccessErrorView } from "@/features/school/components/school-access-error-view";
 import type { SchoolNavigationTab } from "@/features/school/navigation/school-navigation";
 import type { ApiResult, TenantContextDto } from "@/lib/api/types";
@@ -28,13 +29,16 @@ export function SchoolPageAccess({
 }: SchoolPageAccessProps) {
   if (!session)
     return (
-      <LoginFormCard
-        variant="school"
-        title="Portal del colegio"
-        description="Ingresa con el correo y la contraseña de tu cuenta institucional."
-        returnTo={returnTo}
-        hostLabel={rawHost}
-      />
+      <>
+        <StaleShellReload />
+        <LoginFormCard
+          variant="school"
+          title="Portal del colegio"
+          description="Ingresa con el correo y la contraseña de tu cuenta institucional."
+          returnTo={returnTo}
+          hostLabel={rawHost}
+        />
+      </>
     );
   if (!contextResult || !contextResult.ok) {
     const status = contextResult?.status ?? 500;

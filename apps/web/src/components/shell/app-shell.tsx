@@ -10,7 +10,7 @@ export interface AppShellProps {
 export function AppShell({ sidebar, topbar, children }: AppShellProps) {
   if (sidebar.variant === "school")
     return (
-      <div className="bg-school-app min-h-dvh">
+      <div className="bg-school-app min-h-dvh" data-app-shell="">
         <AppSidebar {...sidebar} />
         <main className="school-sidebar-main md:px-school-content-x md:py-school-content-y px-4 pt-18 pb-6">
           {children}
@@ -19,7 +19,7 @@ export function AppShell({ sidebar, topbar, children }: AppShellProps) {
       </div>
     );
   return (
-    <div className="bg-canvas min-h-dvh">
+    <div className="bg-canvas min-h-dvh" data-app-shell="">
       <AppSidebar {...sidebar} />
 
       <div className="md:pl-[222px] xl:pl-[246px]">

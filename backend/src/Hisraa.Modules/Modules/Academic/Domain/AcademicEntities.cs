@@ -341,4 +341,22 @@ public sealed class TeacherAssignment : TenantScopedEntity
             TeacherMembershipId = teacherMembershipId
         });
     }
+
+    /// <summary>Pasa la materia a otro docente; asistencia y notas ya registradas se conservan.</summary>
+    public Result ChangeTeacher(Guid teacherMembershipId)
+    {
+        if (teacherMembershipId == Guid.Empty)
+        {
+            return Result.Failure(Error.Validation("TeacherAssignment.InvalidData", "Selecciona el nuevo docente."));
+        }
+
+        if (teacherMembershipId == TeacherMembershipId)
+        {
+            return Result.Failure(Error.Validation("TeacherAssignment.SameTeacher", "Selecciona un docente distinto al actual."));
+        }
+
+        TeacherMembershipId = teacherMembershipId;
+        MarkUpdated();
+        return Result.Success();
+    }
 }

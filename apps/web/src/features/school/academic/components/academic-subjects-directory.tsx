@@ -97,6 +97,19 @@ export function AcademicSubjectsDirectory({
                             Editar
                           </Button>
                         )}
+                        {canManage && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={s.isPending || s.deletion.isDeleting}
+                            aria-label={`Eliminar materia ${item.name}`}
+                            onClick={() =>
+                              s.deletion.request({ kind: "subject", id: item.id, label: item.name })
+                            }
+                          >
+                            Eliminar
+                          </Button>
+                        )}
                         <Link
                           href="/academic/assignments"
                           aria-label={`Consultar carga docente desde ${item.name}`}
@@ -129,6 +142,19 @@ export function AcademicSubjectsDirectory({
                     onClick={() => s.openEditSubject(item)}
                   >
                     Editar
+                  </Button>
+                )}
+                {canManage && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={s.isPending || s.deletion.isDeleting}
+                    aria-label={`Eliminar materia ${item.name}`}
+                    onClick={() =>
+                      s.deletion.request({ kind: "subject", id: item.id, label: item.name })
+                    }
+                  >
+                    Eliminar
                   </Button>
                 )}
               </li>

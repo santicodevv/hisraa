@@ -386,3 +386,15 @@ Un curso es una sección concreta de un grado en un año («1.º de Primaria A»
 | GET | `/api/tenant/courses/{sectionId}` | Detalle: lista de estudiantes, materias y docentes, candidatos por ubicar y destinos de traslado (estos dos solo con `institution.enrollments.manage`). Para docentes, `admissionType` e `isRepeatingGrade` vienen en `null`. `404 Course.NotFound` si no existe, es de otro colegio o está fuera del alcance. |
 
 Agregar estudiantes a un curso usa `POST /api/tenant/placements` con el `sectionId` del curso (máx. 1000 por lote).
+
+### Eliminar materia
+
+`DELETE /api/tenant/academic/subjects/{id}` (permiso `institution.academic.manage`) → `204`. `409 Subject.HasDependencies` si tiene asignaciones en Carga docente o calificaciones; `404 Subject.NotFound` si no existe o es de otro colegio. Queda auditado como `academic.subject_deleted`.
+
+### Retirar materia a un docente
+
+`DELETE /api/tenant/academic/teacher-assignments/{id}` (permiso `institution.academic.manage`) → `204`. `409 TeacherAssignment.HasRecords` si la asignación ya tiene asistencia o calificaciones (se conserva el historial); `404 TeacherAssignment.NotFound` si no existe o es de otro colegio. Auditado como `academic.teacher_assignment_deleted`.
+
+### Cambiar docente de una asignación
+
+`PUT /api/tenant/academic/teacher-assignments/{id}/teacher` con `{ teacherMembershipId }` (permiso `institution.academic.manage`) → `204`. La asistencia y las notas ya registradas se conservan. Errores: `TeacherAssignment.SameTeacher`, `TeacherAssignment.NotTeacher`, `TeacherAssignment.InactiveOrMissingMember` (400), `AcademicYear.Closed` (409), `TeacherAssignment.NotFound` (404, también para otro colegio). Auditado como `academic.teacher_assignment_teacher_changed`.

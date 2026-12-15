@@ -129,6 +129,17 @@ export async function updateSubject(
   });
 }
 
+export async function changeAssignmentTeacher(
+  assignmentId: string,
+  teacherMembershipId: string,
+  csrfToken: string,
+): Promise<ApiResult<void>> {
+  return bffFetch<void>(
+    `tenant/academic/teacher-assignments/${encodeURIComponent(assignmentId)}/teacher`,
+    { method: "PUT", body: { teacherMembershipId }, csrfToken },
+  );
+}
+
 export async function assignTeacher(
   payload: AssignTeacherRequest,
   csrfToken: string,
@@ -218,6 +229,8 @@ const academicDeletePaths = {
   year: "years",
   grade: "grade-levels",
   section: "sections",
+  subject: "subjects",
+  assignment: "teacher-assignments",
 } as const;
 
 export async function deleteAcademicItem(
