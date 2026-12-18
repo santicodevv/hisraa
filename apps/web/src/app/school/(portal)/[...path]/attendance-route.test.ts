@@ -46,20 +46,15 @@ describe("rutas de asistencia retiradas del menú", () => {
   it("mantiene la ruta de boletas", async () => {
     expect((await route(["report-cards"])).type).toBe(SchoolFinalReviewPage);
   });
-  it("el detalle del curso recibe pestaña, materia y período de la URL", async () => {
+  it("el detalle del curso recibe pestaña y materia de la URL; el período no", async () => {
     const id = "0195b3c4-1111-7000-8000-000000000001";
     const element = await route(["academic", "courses", id], {
       tab: "grading",
       subject: "t2",
-      period: "P3",
     });
     expect(element.type).toBe(SchoolCoursesPage);
-    expect(element.props).toMatchObject({
-      sectionId: id,
-      tab: "grading",
-      subject: "t2",
-      period: "P3",
-    });
+    expect(element.props).toMatchObject({ sectionId: id, tab: "grading", subject: "t2" });
+    expect(element.props).not.toHaveProperty("period");
   });
   it("separa revisión final y administración de políticas", async () => {
     const id = "0195b3c4-1111-7000-8000-000000000001";

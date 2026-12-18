@@ -3,13 +3,18 @@ import Link from "next/link";
 import { ArrowLeft, Lock, ShieldCheck } from "lucide-react";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { EmptyState } from "@/components/shared/empty-state";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Select } from "@/components/ui/select";
 import { placementShiftLabel } from "../../enrollments/schemas/placement-schemas";
 import { useCourseDetail } from "../hooks/use-course-detail";
+import { useCourseGrading } from "../hooks/use-course-grading";
 import { useCoursePlacement } from "../hooks/use-course-placement";
 import { useCourseStudentActions } from "../hooks/use-course-student-actions";
 import { canSeePromotionTab } from "../schemas/course-promotion-schemas";
 import {
   COURSES_HREF,
+  courseRemainingSeats,
+  courseStudentsLabel,
   courseTutorLabel,
   type CourseAttendanceAccess,
   type CourseGradingAccess,
@@ -20,7 +25,6 @@ import { CourseAttendanceTab } from "./course-attendance-tab";
 import { CourseAddStudentsPanel } from "./course-add-students-panel";
 import { CourseGradingTab } from "./course-grading-tab";
 import { CoursePromotionTab } from "./course-promotion-tab";
-import { CourseCapacityBar } from "./course-capacity-bar";
 import { CourseStatusPanel } from "./course-status-panel";
 import { CourseStudentsTab } from "./course-students-tab";
 import { CourseSubjectsTab } from "./course-subjects-tab";
@@ -47,7 +51,9 @@ export function CourseDetailWorkspace({
     attendance.canRead,
     grading.canRead,
     !!detail && canSeePromotionTab(detail.course, detail.canManageStudents),
+    attendance.today,
   );
+  const gradingState = useCourseGrading(detail, grading, csrfToken, s.confirmDiscard);
   const placement = useCoursePlacement(detail, csrfToken, s.refresh);
   const actions = useCourseStudentActions(detail, csrfToken, s.refresh);
   const back = (
@@ -73,10 +79,19 @@ export function CourseDetailWorkspace({
     );
   const { course } = detail;
   const isPromotion = s.tab === "promotion";
+  const showAttendanceControls =
+    s.tab === "attendance" && attendance.canRead && s.ownAttendanceSubjects.length > 0;
+  const showGradingControls =
+    s.tab === "grading" && grading.canRead && gradingState.selectedSubject !== null;
+  const capacityText =
+    courseRemainingSeats(course) === 0
+      ? `${courseStudentsLabel(course)} (Completo)`
+      : courseStudentsLabel(course);
   const subtitle = [
     `Año escolar ${course.academicYearCode}`,
     placementShiftLabel(course.shift),
     courseTutorLabel(course),
+    capacityText,
   ].join(" · ");
   return (
     <div className={styles.workspace} aria-busy={s.refreshing}>
@@ -111,9 +126,53 @@ export function CourseDetailWorkspace({
           </div>
           <p className={styles.detailSubtitle}>{subtitle}</p>
         </div>
-        {!isPromotion && (
-          <div className={styles.headCapacity}>
-            <CourseCapacityBar course={course} />
+        {showAttendanceControls && (
+          <div className={styles.headControls}>
+            {s.ownAttendanceSubjects.length > 1 && (
+              <div className={styles.headSubject}>
+                <Select
+                  name="attendance-subject"
+                  aria-label="Materia"
+                  value={s.attendanceSubjectId ?? ""}
+                  onValueChange={s.changeAttendanceSubject}
+                  options={s.ownAttendanceSubjects.map((subject) => ({
+                    value: subject.teacherAssignmentId,
+                    label: subject.subjectName,
+                  }))}
+                />
+              </div>
+            )}
+            <div className={styles.headDate}>
+              <DatePicker
+                aria-label="Fecha de asistencia"
+                value={s.attendanceDate}
+                max={attendance.today}
+                allowClear={false}
+                onValueChange={s.changeAttendanceDate}
+              />
+            </div>
+          </div>
+        )}
+        {showGradingControls && (
+          <div className={styles.headControls}>
+            {gradingState.availableSubjects.length > 1 ? (
+              <div className={styles.headSubject}>
+                <Select
+                  name="grading-subject"
+                  aria-label="Materia"
+                  value={gradingState.subjectId ?? ""}
+                  onValueChange={gradingState.selectSubject}
+                  options={gradingState.availableSubjects.map((subject) => ({
+                    value: subject.teacherAssignmentId,
+                    label: subject.subjectName,
+                  }))}
+                />
+              </div>
+            ) : (
+              <span className={styles.headSubjectName}>
+                {gradingState.selectedSubject?.subjectName}
+              </span>
+            )}
           </div>
         )}
       </header>
@@ -145,16 +204,16 @@ export function CourseDetailWorkspace({
             detail={detail}
             access={attendance}
             csrfToken={csrfToken}
+            subjectId={s.attendanceSubjectId}
+            date={s.attendanceDate}
             onDirtyChange={s.setUnsaved}
-            confirmDiscard={s.confirmDiscard}
           />
         ) : s.tab === "grading" ? (
           <CourseGradingTab
             detail={detail}
-            access={grading}
+            state={gradingState}
             csrfToken={csrfToken}
             onDirtyChange={s.setUnsaved}
-            confirmDiscard={s.confirmDiscard}
           />
         ) : s.tab === "promotion" ? (
           <CoursePromotionTab course={course} csrfToken={csrfToken} />

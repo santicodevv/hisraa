@@ -2,13 +2,10 @@ import { bffFetch } from "@/lib/api/bff-client";
 import type { GradesBatchRecordResultDto, RecordSectionGradesBatchRequest } from "@/lib/api/types";
 import type { TeacherGradingWorkspaceDto } from "../schemas/grading-types";
 
-export const getTeacherGrades = (
-  teacherAssignmentId: string,
-  periodCode: string,
-  signal?: AbortSignal,
-) =>
+/** Sin período: el servidor abre el primero de P1–P4 que aún no está publicado. */
+export const getTeacherGrades = (teacherAssignmentId: string, signal?: AbortSignal) =>
   bffFetch<TeacherGradingWorkspaceDto>(
-    `tenant/grading?${new URLSearchParams({ teacherAssignmentId, periodCode })}`,
+    `tenant/grading?${new URLSearchParams({ teacherAssignmentId })}`,
     { signal },
   );
 export const saveTeacherGrades = (
@@ -29,14 +26,4 @@ export const publishGradingPeriod = (
   bffFetch<unknown>(
     `tenant/grading/courses/${encodeURIComponent(assignmentId)}/periods/${encodeURIComponent(period)}/publish`,
     { method: "POST", body: { evaluationPolicyVersionId }, csrfToken },
-  );
-export const reopenGradingPeriod = (
-  assignmentId: string,
-  period: string,
-  reason: string,
-  csrfToken: string,
-) =>
-  bffFetch<unknown>(
-    `tenant/grading/courses/${encodeURIComponent(assignmentId)}/periods/${encodeURIComponent(period)}/reopen`,
-    { method: "POST", body: { reason }, csrfToken },
   );

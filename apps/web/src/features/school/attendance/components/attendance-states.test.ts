@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { AttendanceNoteDialog } from "./attendance-note-dialog";
 import { AttendancePanel } from "./attendance-panel";
 import { AttendanceStudentRow } from "./attendance-student-row";
 import { useAttendanceWorkspace } from "../hooks/use-attendance-workspace";
@@ -45,25 +46,51 @@ describe("estados de Asistencia del portal", () => {
     expect(html).not.toContain("QA-011");
   });
   it.each([null, "   "])(
-    "muestra el motivo obligatorio de Excusa sin ocultarlo en un desplegable (%j)",
+    "muestra aviso visible en la fila cuando falta el motivo obligatorio de Excusa (%j)",
     (note) => {
       const html = renderExcuseDraft(note);
-      const field = html.match(/<input[^>]*id="attendance-note-enrollment-a"[^>]*>/)?.[0];
-      expect(field).toContain('required=""');
-      expect(field).toContain('aria-required="true"');
-      expect(field).toContain('aria-invalid="true"');
-      expect(field).toContain('maxLength="300"');
-      expect(html).toContain("Motivo de la excusa (obligatorio)");
       expect(html).toContain("Indica el motivo de la excusa.");
+      expect(html).toContain("Agregar motivo");
       expect(html).not.toContain("<details");
     },
   );
-  it("el motivo completo de Excusa permanece visible sin error", () => {
+  it("el motivo completo de Excusa se muestra debajo del nombre sin error", () => {
     const html = renderExcuseDraft("Cita médica");
-    const field = html.match(/<input[^>]*id="attendance-note-enrollment-a"[^>]*>/)?.[0];
-    expect(field).toContain('value="Cita médica"');
-    expect(field).not.toContain('aria-invalid="true"');
+    expect(html).toContain("Excusa:");
+    expect(html).toContain("Cita médica");
+    expect(html).toContain("Editar motivo");
     expect(html).not.toContain("Indica el motivo de la excusa.");
+  });
+  it("el modal de observación y excusa respeta obligatoriedad y límite de 300 caracteres", () => {
+    const base = {
+      ...attendanceData().overview!.roster[0],
+      isSaved: false,
+      effectiveStatus: "Excused" as const,
+      effectiveJustificationNote: "",
+      isDirty: true,
+    };
+    const excuseHtml = renderToStaticMarkup(
+      createElement(AttendanceNoteDialog, {
+        student: base,
+        onSave: () => {},
+        onClose: () => {},
+      }),
+    );
+    expect(excuseHtml).toContain("Motivo de la excusa (obligatorio)");
+    expect(excuseHtml).toContain('required=""');
+    expect(excuseHtml).toContain('aria-required="true"');
+    expect(excuseHtml).toContain('maxLength="300"');
+
+    const noteHtml = renderToStaticMarkup(
+      createElement(AttendanceNoteDialog, {
+        student: { ...base, effectiveStatus: null },
+        onSave: () => {},
+        onClose: () => {},
+      }),
+    );
+    expect(noteHtml).toContain("Observación de asistencia");
+    expect(noteHtml).toContain("Escribir una observación no marca la asistencia");
+    expect(noteHtml).not.toContain('required=""');
   });
   it("el pase de lista usa estados radio explícitos y observaciones etiquetadas", () => {
     const html = render(attendanceData());
@@ -76,8 +103,7 @@ describe("estados de Asistencia del portal", () => {
     expect(html).not.toContain('id="attendance-note-enrollment-b"');
     expect(html).toContain("1 sin marcar");
     expect(html).toContain("Completar todos los pendientes");
-    expect(html).toContain('maxLength="300"');
-    expect(html).toContain("Escribir una observación no marca la asistencia");
+    expect(html).toContain("Añadir observación");
     expect(html).not.toContain("Asistencia Acumulada");
     expect(html).not.toContain("student-a");
   });

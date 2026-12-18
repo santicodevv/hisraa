@@ -1,7 +1,16 @@
-import { Check, CircleCheck, CircleX, Clock, FileText, Lock, Plus } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  CircleCheck,
+  CircleX,
+  Clock,
+  FileText,
+  Lock,
+  MessageSquare,
+  Plus,
+} from "lucide-react";
 import type { ReactNode } from "react";
-import { SchoolFormField } from "../../components/school-form-field";
-import { ATTENDANCE_NOTE_MAX_LENGTH, ATTENDANCE_OPTIONS } from "../schemas/attendance-view";
+import { ATTENDANCE_OPTIONS } from "../schemas/attendance-view";
 import type { AttendanceStatus } from "@/lib/api/types";
 import type { AttendanceWorkspaceState } from "../hooks/use-attendance-workspace";
 import styles from "./attendance.module.css";
@@ -24,17 +33,29 @@ export function AttendanceStudentRow({
   state: s,
   student,
   index,
+  onEditNote,
 }: {
   state: AttendanceWorkspaceState;
   student: AttendanceWorkspaceState["roster"][number];
   index: number;
+  onEditNote?: (enrollmentId: string) => void;
 }) {
   const status = ATTENDANCE_OPTIONS.find((option) => option.value === student.effectiveStatus);
-  const noteId = `attendance-note-${student.enrollmentId}`;
   const canEdit = s.canEdit && !student.isSaved;
+  const isExcused = student.effectiveStatus === "Excused";
+  const noteText = student.effectiveJustificationNote.trim();
+  const hasNote = noteText.length > 0;
   const activeIndex = ATTENDANCE_OPTIONS.findIndex(
     (option) => option.value === student.effectiveStatus,
   );
+
+  function handleSelectStatus(next: AttendanceStatus) {
+    s.setStudentStatus(student.enrollmentId, next);
+    if (next === "Excused" && !hasNote) {
+      onEditNote?.(student.enrollmentId);
+    }
+  }
+
   return (
     <li
       key={student.enrollmentId}
@@ -69,14 +90,27 @@ export function AttendanceStudentRow({
           {student.isDirty && <span className={styles.dirtyMeta}>· Sin guardar</span>}
         </div>
 
-        {student.isSaved && student.effectiveJustificationNote && (
-          <p className={styles.savedNote}>
-            <Check size={13} aria-hidden="true" />
+        {hasNote ? (
+          <p className={styles.notePreview} data-saved={student.isSaved || undefined}>
+            {student.isSaved ? (
+              <Check size={13} aria-hidden="true" />
+            ) : isExcused ? (
+              <FileText size={13} aria-hidden="true" />
+            ) : (
+              <MessageSquare size={13} aria-hidden="true" />
+            )}
             <span>
-              {student.effectiveStatus === "Excused" ? "Excusa: " : "Observación: "}
-              {student.effectiveJustificationNote}
+              <strong>{isExcused ? "Excusa:" : "Observación:"}</strong> {noteText}
             </span>
           </p>
+        ) : (
+          !student.isSaved &&
+          student.excuseReasonMissing && (
+            <p className={styles.excuseMissing}>
+              <AlertCircle size={13} aria-hidden="true" />
+              <span>Indica el motivo de la excusa.</span>
+            </p>
+          )
         )}
       </div>
 
@@ -112,7 +146,7 @@ export function AttendanceStudentRow({
                     checked={selected}
                     disabled={!canEdit}
                     className="sr-only"
-                    onChange={() => s.setStudentStatus(student.enrollmentId, option.value)}
+                    onChange={() => handleSelectStatus(option.value)}
                   />
                   <span>{option.label}</span>
                 </label>
@@ -129,63 +163,31 @@ export function AttendanceStudentRow({
           </span>
         )}
 
-        {!student.isSaved && student.effectiveStatus !== "Excused" && (
-          <details className={styles.note}>
-            <summary>
-              <Plus size={12} aria-hidden="true" />
-              <span>
-                {student.effectiveJustificationNote
-                  ? `Observación: ${student.effectiveJustificationNote}`
-                  : "Añadir observación"}
-              </span>
-            </summary>
-            <div className={styles.noteDrawer}>
-              <label className="sr-only" htmlFor={noteId}>
-                Observación de {student.studentFullName}
-              </label>
-              <input
-                id={noteId}
-                type="text"
-                className={styles.noteInput}
-                maxLength={ATTENDANCE_NOTE_MAX_LENGTH}
-                value={student.effectiveJustificationNote}
-                disabled={!canEdit}
-                placeholder="Observación opcional"
-                aria-describedby={noteId + "-hint"}
-                onChange={(event) => s.setStudentNote(student.enrollmentId, event.target.value)}
-              />
-              <p id={noteId + "-hint"} className={styles.noteHint}>
-                Máximo 300 caracteres. Escribir una observación no marca la asistencia.
-              </p>
-            </div>
-          </details>
+        {canEdit && (
+          <button
+            type="button"
+            className={styles.noteToggle}
+            data-urgent={student.excuseReasonMissing || undefined}
+            onClick={() => onEditNote?.(student.enrollmentId)}
+          >
+            {isExcused ? (
+              hasNote ? (
+                "Editar motivo"
+              ) : (
+                <>
+                  <Plus size={12} aria-hidden="true" /> Agregar motivo
+                </>
+              )
+            ) : hasNote ? (
+              "Editar observación"
+            ) : (
+              <>
+                <Plus size={12} aria-hidden="true" /> Añadir observación
+              </>
+            )}
+          </button>
         )}
       </div>
-
-      {!student.isSaved && student.effectiveStatus === "Excused" && (
-        <SchoolFormField
-          className={styles.excuseField}
-          id={noteId}
-          label="Motivo de la excusa (obligatorio)"
-          hint="Explica el motivo de la excusa. Máximo 300 caracteres."
-          error={student.excuseReasonMissing ? "Indica el motivo de la excusa." : undefined}
-        >
-          <input
-            id={noteId}
-            type="text"
-            className={styles.noteInput}
-            maxLength={ATTENDANCE_NOTE_MAX_LENGTH}
-            value={student.effectiveJustificationNote}
-            disabled={!canEdit}
-            required
-            aria-required="true"
-            aria-invalid={student.excuseReasonMissing || undefined}
-            aria-describedby={`${noteId}-hint${student.excuseReasonMissing ? ` ${noteId}-error` : ""}`}
-            placeholder="Ej. cita médica o situación familiar"
-            onChange={(event) => s.setStudentNote(student.enrollmentId, event.target.value)}
-          />
-        </SchoolFormField>
-      )}
     </li>
   );
 }

@@ -1,14 +1,10 @@
-import { z } from "zod";
-import { GRADING_PERIODS, type GradingPeriod, type TeacherGradeRowDto } from "./grading-types";
+import {
+  GRADING_PERIODS,
+  type GradeDraftRow,
+  type GradingPeriod,
+  type TeacherGradeRowDto,
+} from "./grading-types";
 
-export const periodCorrectionSchema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(5, "Explica la corrección con al menos 5 caracteres.")
-    .max(400, "El motivo no puede exceder 400 caracteres."),
-});
-export type PeriodCorrectionValues = z.infer<typeof periodCorrectionSchema>;
 export const normalizeGradingText = (value: string) =>
   value
     .normalize("NFD")
@@ -44,4 +40,79 @@ export function projectGradeDrafts(
         : !Number.isFinite(Number(scoreInput)) || Number(scoreInput) !== row.numericScore);
     return { ...row, scoreInput, isDirty };
   });
+}
+
+/** Nota válida de captura: número finito entre 0 y 100. */
+export function parseGradeInput(value: string): number | null {
+  if (!value.trim()) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 100 ? parsed : null;
+}
+
+export type GradeRowState = "blocked" | "invalid" | "dirty" | "published" | "saved" | "empty";
+
+export const GRADE_ROW_STATE_LABELS: Record<GradeRowState, string> = {
+  blocked: "Sin acceso",
+  invalid: "Nota inválida",
+  dirty: "Sin guardar",
+  published: "Publicada",
+  saved: "Guardada",
+  empty: "Sin nota",
+};
+
+export function gradeRowState(row: GradeDraftRow): GradeRowState {
+  if (row.ownershipBlocked) return "blocked";
+  if (row.isDirty)
+    return row.scoreInput.trim() && parseGradeInput(row.scoreInput) === null ? "invalid" : "dirty";
+  if (row.isLocked) return "published";
+  return row.numericScore !== null ? "saved" : "empty";
+}
+
+/** Resultado de la nota visible (incluye borradores) frente a la mínima aprobatoria. */
+export function gradeOutcome(scoreInput: string, minPassing: number | undefined) {
+  const value = parseGradeInput(scoreInput);
+  if (value === null || minPassing === undefined) return null;
+  return value >= minPassing ? "pass" : "fail";
+}
+
+export const GRADING_FILTERS = ["all", "pending", "dirty", "failing"] as const;
+export type GradingFilter = (typeof GRADING_FILTERS)[number];
+export const GRADING_FILTER_LABELS: Record<GradingFilter, string> = {
+  all: "Todos",
+  pending: "Sin nota",
+  dirty: "Sin guardar",
+  failing: "Reprobados",
+};
+
+/**
+ * Los filtros "Sin nota" y "Reprobados" usan la nota guardada para que una fila no
+ * desaparezca mientras el docente escribe.
+ */
+export function matchesGradingFilter(
+  row: GradeDraftRow,
+  filter: GradingFilter,
+  minPassing: number | undefined,
+) {
+  if (filter === "all") return true;
+  if (row.ownershipBlocked) return false;
+  if (filter === "dirty") return row.isDirty;
+  if (filter === "pending") return row.numericScore === null;
+  return minPassing !== undefined && row.numericScore !== null && row.numericScore < minPassing;
+}
+
+export function summarizeGradeRows(rows: readonly GradeDraftRow[], minPassing?: number) {
+  const own = rows.filter((row) => !row.ownershipBlocked);
+  const scored = own.filter((row) => row.numericScore !== null);
+  const total = scored.reduce((sum, row) => sum + (row.numericScore ?? 0), 0);
+  return {
+    total: own.length,
+    graded: scored.length,
+    counts: Object.fromEntries(
+      GRADING_FILTERS.map((filter) => [
+        filter,
+        rows.filter((row) => matchesGradingFilter(row, filter, minPassing)).length,
+      ]),
+    ) as Record<GradingFilter, number>,
+    average: scored.length ? Math.round((total / scored.length) * 10) / 10 : null,
+  };
 }

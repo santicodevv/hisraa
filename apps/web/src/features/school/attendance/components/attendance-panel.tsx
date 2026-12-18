@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { Check, RefreshCw } from "lucide-react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -15,70 +15,71 @@ export interface AttendancePanelProps {
   data: AttendanceWorkspaceData;
   /** Selector de materia u otros controles que se muestran antes de la fecha. */
   leading?: ReactNode;
+  /** Oculta el selector de fecha interno cuando ya se renderiza en el encabezado del curso. */
+  showDatePicker?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function AttendancePanel({ data, leading, onDirtyChange }: AttendancePanelProps) {
+export function AttendancePanel({
+  data,
+  leading,
+  showDatePicker = true,
+  onDirtyChange,
+}: AttendancePanelProps) {
   const s = useAttendanceWorkspace(data, onDirtyChange);
-  const isToday = s.selectedDate === s.today;
-  const canStepNext = s.selectedDate < s.today;
   return (
     <div className={styles.workspace} aria-busy={s.loading || s.saving}>
       <div className={styles.toolbar}>
         <div className={styles.toolbarLeft}>
           {leading}
-          {data.canRead && (
-            <div className={styles.dateNav}>
-              <button
-                type="button"
-                className={styles.dateStepBtn}
-                aria-label="Día anterior"
-                disabled={s.loading || s.saving}
-                onClick={() => s.stepDate(-1)}
-              >
-                <ChevronLeft size={16} aria-hidden="true" />
-              </button>
-              <div className={styles.date}>
-                <DatePicker
-                  aria-label="Fecha de asistencia"
-                  value={s.selectedDate}
-                  max={s.today}
-                  allowClear={false}
-                  disabled={s.saving}
-                  onValueChange={s.changeDate}
-                />
-              </div>
-              <button
-                type="button"
-                className={styles.dateStepBtn}
-                aria-label="Día siguiente"
-                disabled={s.loading || s.saving || !canStepNext}
-                onClick={() => s.stepDate(1)}
-              >
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-              {!isToday && (
-                <button
-                  type="button"
-                  className={styles.todayBtn}
-                  disabled={s.loading || s.saving}
-                  onClick={s.goToToday}
-                >
-                  Hoy
-                </button>
-              )}
+          {showDatePicker && data.canRead && (
+            <div className={styles.date}>
+              <DatePicker
+                aria-label="Fecha de asistencia"
+                value={s.selectedDate}
+                max={s.today}
+                allowClear={false}
+                disabled={s.saving}
+                onValueChange={s.changeDate}
+              />
             </div>
           )}
         </div>
-        <button
-          type="button"
-          className={styles.secondaryAction}
-          disabled={s.loading || s.saving}
-          onClick={s.refresh}
-        >
-          <RefreshCw size={15} className={s.loading ? styles.spin : undefined} aria-hidden="true" />
-          {s.loading ? "Actualizando…" : "Actualizar"}
-        </button>
+        <div className={styles.toolbarRight}>
+          <button
+            type="button"
+            className={styles.secondaryAction}
+            disabled={s.loading || s.saving}
+            onClick={s.refresh}
+          >
+            <RefreshCw
+              size={15}
+              className={s.loading ? styles.spin : undefined}
+              aria-hidden="true"
+            />
+            {s.loading ? "Actualizando…" : "Actualizar"}
+          </button>
+          {data.canRecord && s.overview && s.roster.length > 0 && (
+            <>
+              <button
+                type="button"
+                className={styles.primaryAction}
+                disabled={!s.canEdit || !s.dirtyCount}
+                aria-describedby="attendance-save-scope"
+                onClick={() => void s.save()}
+              >
+                <Check size={15} aria-hidden="true" />
+                {s.saving
+                  ? "Guardando…"
+                  : `Guardar todos los cambios${s.dirtyCount ? ` (${s.dirtyCount})` : ""}`}
+              </button>
+              <span id="attendance-save-scope" className="sr-only">
+                Los cambios de todas las páginas se guardan juntos. Las asistencias guardadas no se
+                pueden modificar; puedes completar después los pendientes.
+              </span>
+            </>
+          )}
+        </div>
       </div>
 
       {s.problem && (

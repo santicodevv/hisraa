@@ -30,82 +30,11 @@
   min-width: 0;
 }
 
-.dateNav {
-  display: inline-flex;
+.toolbarRight {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
-}
-
-.dateStepBtn {
-  display: inline-flex;
-  width: 36px;
-  height: 36px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--at-edge);
-  border-radius: 9px;
-  background: white;
-  color: var(--at-navy);
-  cursor: pointer;
-  transition:
-    background-color 150ms var(--ease-school-out),
-    border-color 150ms var(--ease-school-out),
-    color 150ms var(--ease-school-out),
-    transform 120ms var(--ease-school-out);
-}
-
-.dateStepBtn:hover:not(:disabled) {
-  border-color: #93c5fd;
-  background: var(--at-ice);
-  color: var(--at-blue);
-}
-
-.dateStepBtn:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-.dateStepBtn:focus-visible {
-  outline: 2px solid var(--at-sky);
-  outline-offset: 2px;
-}
-
-.dateStepBtn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.todayBtn {
-  display: inline-flex;
-  height: 36px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 0.72rem;
-  border: 1px solid #bfdbfe;
-  border-radius: 9px;
-  background: var(--at-ice);
-  color: var(--at-blue);
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 150ms var(--ease-school-out),
-    color 150ms var(--ease-school-out),
-    transform 120ms var(--ease-school-out);
-}
-
-.todayBtn:hover:not(:disabled) {
-  background: var(--at-blue);
-  color: white;
-}
-
-.todayBtn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.todayBtn:focus-visible {
-  outline: 2px solid var(--at-sky);
-  outline-offset: 2px;
+  gap: 0.5rem;
 }
 
 .date {
@@ -571,18 +500,43 @@
   font-weight: 600;
 }
 
-.savedNote {
+.notePreview {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 0.35rem;
   margin: 0.1rem 0 0;
   color: #334155;
   font-size: 0.8rem;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-.savedNote svg {
+.notePreview svg {
+  align-self: center;
+  color: var(--at-blue, #2563eb);
+  flex-shrink: 0;
+}
+
+.notePreview[data-saved="true"] svg {
   color: #15803d;
+}
+
+.notePreview strong {
+  color: var(--at-navy, #0f172a);
+  font-weight: 600;
+}
+
+.excuseMissing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  margin: 0.1rem 0 0;
+  color: #dc2626;
+  font-size: 0.78125rem;
+  font-weight: 500;
+}
+
+.excuseMissing svg {
   flex-shrink: 0;
 }
 
@@ -734,80 +688,235 @@
   color: var(--at-blue);
 }
 
-.note {
-  width: 100%;
-  text-align: right;
-}
-
-.note summary {
+.noteToggle {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.14rem 0.35rem;
+  padding: 0.15rem 0.38rem;
+  border: 0;
   border-radius: 6px;
-  cursor: pointer;
-  color: var(--at-blue);
+  background: transparent;
+  color: var(--at-blue, #2563eb);
   font-size: 0.78125rem;
   font-weight: 600;
-  list-style: none;
-  transition: background-color 140ms var(--ease-school-out);
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-school-out),
+    color 140ms var(--ease-school-out);
 }
 
-.note summary::-webkit-details-marker {
-  display: none;
+.noteToggle:hover {
+  background: var(--at-ice, #eff6ff);
+  color: var(--at-blue-hover, #1d4ed8);
 }
 
-.note summary:hover {
-  background: var(--at-ice);
+.noteToggle[data-urgent="true"] {
+  color: #dc2626;
 }
 
-.note summary:focus-visible {
-  outline: 2px solid var(--at-sky);
+.noteToggle[data-urgent="true"]:hover {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.noteToggle:focus-visible {
+  outline: 2px solid var(--at-sky, #38bdf8);
   outline-offset: 1px;
 }
 
-.noteDrawer {
-  margin-top: 0.45rem;
-  text-align: left;
-}
-
-.excuseField {
-  grid-column: 1 / -1;
-}
-
-.noteInput {
-  width: 100%;
-  height: 36px;
-  padding: 0 0.75rem;
-  border: 1px solid var(--at-edge);
-  border-radius: 9px;
+/* Modal de observación / motivo de excusa */
+.noteDialog {
+  max-width: 29rem;
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
   background: white;
-  color: var(--at-navy);
-  font-size: 0.8125rem;
+  box-shadow: 0 20px 45px -16px rgb(15 23 42 / 0.25);
+}
+
+.noteDialogForm {
+  display: flex;
+  flex-direction: column;
+}
+
+.noteDialogHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.15rem 1.25rem 0.9rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.noteDialogTitleWrap {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.noteDialogIcon {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #52617a;
+}
+
+.noteDialogIcon[data-tone="info"] {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.noteDialogTitles {
+  min-width: 0;
+}
+
+.noteDialogTitle {
+  margin: 0;
+  color: #0f172a;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.noteDialogSub {
+  margin: 0.15rem 0 0;
+  color: #52617a;
+  font-size: 0.78125rem;
+}
+
+.noteDialogClose {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-school-out),
+    color 140ms var(--ease-school-out);
+}
+
+.noteDialogClose:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.noteDialogClose:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.noteDialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1rem 1.25rem;
+}
+
+.noteTextarea {
+  width: 100%;
+  min-height: 5.5rem;
+  padding: 0.65rem 0.78rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: white;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.84375rem;
+  line-height: 1.45;
+  resize: vertical;
   outline: none;
   transition:
     border-color 150ms var(--ease-school-out),
     box-shadow 150ms var(--ease-school-out);
 }
 
-.noteInput::placeholder {
-  color: var(--at-soft);
+.noteTextarea::placeholder {
+  color: #94a3b8;
 }
 
-.noteInput:focus {
-  border-color: var(--at-blue);
+.noteTextarea:focus {
+  border-color: #2563eb;
   box-shadow: 0 0 0 3px rgb(37 99 235 / 0.12);
 }
 
-.noteInput[aria-invalid="true"] {
+.noteTextarea[aria-invalid="true"] {
   border-color: #dc2626;
   box-shadow: 0 0 0 3px rgb(220 38 38 / 0.1);
 }
 
-.noteHint {
-  margin: 0.3rem 0 0;
-  color: var(--at-muted);
+.noteDialogError {
+  margin: 0;
+  color: #dc2626;
+  font-size: 0.78125rem;
+  font-weight: 500;
+}
+
+.noteDialogMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: #64748b;
   font-size: 0.725rem;
+}
+
+.noteDialogFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid #f1f5f9;
+  background: #f8fafc;
+}
+
+.noteDialogRemove {
+  display: inline-flex;
+  height: 36px;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-school-out),
+    color 140ms var(--ease-school-out);
+}
+
+.noteDialogRemove:hover {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.noteDialogRemove:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.noteDialogActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
 }
 
 .pager {
@@ -903,86 +1012,6 @@
   color: var(--at-soft);
 }
 
-.saveBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.25rem;
-  padding: 0.85rem 1.15rem;
-  border: 1px solid var(--at-edge);
-  border-radius: 12px;
-  background: white;
-  transition:
-    border-color 180ms var(--ease-school-out),
-    background-color 180ms var(--ease-school-out),
-    box-shadow 180ms var(--ease-school-out);
-}
-
-.saveBar[data-dirty="true"] {
-  position: sticky;
-  bottom: 0.75rem;
-  z-index: 5;
-  border-color: #93c5fd;
-  background: #f0f7ff;
-  box-shadow: 0 10px 24px -10px rgb(37 99 235 / 0.25);
-}
-
-.saveBarText {
-  min-width: 0;
-  flex: 1 1 16rem;
-}
-
-.footerStrong {
-  margin: 0;
-  color: var(--at-navy);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.footerSub {
-  margin: 0.15rem 0 0;
-  color: var(--at-muted);
-  font-size: 0.75rem;
-}
-
-.footerActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.discardBtn {
-  display: inline-flex;
-  height: 36px;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0 0.8rem;
-  border: 1px solid var(--at-edge);
-  border-radius: 9px;
-  background: white;
-  color: var(--at-muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 140ms var(--ease-school-out),
-    border-color 140ms var(--ease-school-out),
-    color 140ms var(--ease-school-out);
-}
-
-.discardBtn:hover:not(:disabled) {
-  border-color: #fecaca;
-  background: #fef2f2;
-  color: #dc2626;
-}
-
-.discardBtn:focus-visible {
-  outline: 2px solid var(--at-sky);
-  outline-offset: 2px;
-}
-
 .loading {
   display: flex;
   flex-direction: column;
@@ -990,11 +1019,8 @@
 }
 
 @media (max-width: 767px) {
-  .dateNav {
-    width: 100%;
-  }
   .date {
-    flex: 1;
+    width: 100%;
   }
   .date [data-ui="date-picker"] {
     width: 100%;
@@ -1032,10 +1058,10 @@
     min-width: 0;
     padding: 0.48rem 0.25rem;
   }
-  .note {
-    text-align: left;
+  .noteToggle {
+    align-self: flex-start;
   }
-  .footerActions {
+  .toolbarRight {
     width: 100%;
   }
   .primaryAction {
@@ -1053,8 +1079,6 @@
   .primaryAction,
   .secondaryAction,
   .completeAllBtn,
-  .dateStepBtn,
-  .todayBtn,
   .spin {
     transition-duration: 1ms;
     animation: none;

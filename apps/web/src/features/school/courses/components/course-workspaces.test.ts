@@ -231,9 +231,12 @@ describe("pestaña Asistencia del curso", () => {
         grading: gradingAccess(),
       }),
     );
-    expect(html).toContain('name="attendance-subject"');
-    expect(html).toMatch(/value="t2"[^>]*checked|checked[^>]*value="t2"/);
-    expect(html).not.toMatch(/value="t1"[^>]*checked|checked[^>]*value="t1"/);
+    const trigger = html.match(
+      /<button[^>]*name="attendance-subject"[^>]*>[\s\S]*?<\/button>/,
+    )?.[0];
+    expect(trigger).toBeTruthy();
+    expect(trigger).toContain("Lengua");
+    expect(trigger).not.toContain("Matemática");
   });
   it("sin materias propias muestra el estado vacío y no permite registrar", () => {
     const html = open(
@@ -271,7 +274,7 @@ describe("pestaña Calificaciones del curso", () => {
     expect(html).not.toContain("Calificaciones");
     expect(html).toContain("Ana Pérez");
   });
-  it("con una sola materia propia la selecciona sin selector y muestra los períodos", () => {
+  it("con una sola materia propia la selecciona sin selector de materia", () => {
     const html = open(
       detail({ subjects: [subject("t1", "Matemática", true), subject("t2", "Lengua", false)] }),
     );
@@ -286,9 +289,10 @@ describe("pestaña Calificaciones del curso", () => {
       gradingAccess({ canRead: true }),
       "tab=grading&subject=t2",
     );
-    expect(html).toContain('name="grading-subject"');
-    expect(html).toMatch(/value="t2"[^>]*checked|checked[^>]*value="t2"/);
-    expect(html).not.toMatch(/value="t1"[^>]*checked|checked[^>]*value="t1"/);
+    const trigger = html.match(/<button[^>]*name="grading-subject"[^>]*>[\s\S]*?<\/button>/)?.[0];
+    expect(trigger).toBeTruthy();
+    expect(trigger).toContain("Lengua");
+    expect(trigger).not.toContain("Matemática");
   });
   it("sin materias propias muestra el estado vacío", () => {
     const html = open(detail({ subjects: [subject("t1", "Matemática", false)] }));
@@ -297,14 +301,13 @@ describe("pestaña Calificaciones del curso", () => {
     );
     expect(html).not.toContain('name="grading-period"');
   });
-  it("usa el cuaderno cargado por el servidor para la materia y período pedidos", () => {
+  it("usa el cuaderno del servidor, abierto en el primer período sin publicar", () => {
     const html = open(
       detail(),
       gradingAccess({
         canRead: true,
         initial: {
           teacherAssignmentId: "t1",
-          period: "P2",
           workspace: {
             ...gradingWorkspace(3),
             selectedTeacherAssignmentId: "t1",
@@ -313,11 +316,12 @@ describe("pestaña Calificaciones del curso", () => {
           problem: null,
         },
       }),
-      "tab=grading&period=P2",
+      "tab=grading",
     );
     expect(html).toContain("Primero A");
-    expect(html).toContain('name="grading-period"');
-    expect(html).toContain("Guardar todos los borradores");
+    expect(html).toContain("Período en curso");
+    expect(html).not.toContain('name="grading-period"');
+    expect(html).toContain('aria-label="Planilla de calificaciones"');
     expect(html).not.toContain("Cargando calificaciones");
     expect(html).toContain("Recuperación");
   });

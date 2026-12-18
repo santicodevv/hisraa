@@ -12,84 +12,65 @@ import {
 
 export type CourseGradingMode = "periods" | "recovery";
 
-/** Materia seleccionada, modo (períodos o recuperación) y sincronización con la URL. */
+/**
+ * Materia y modo (períodos o recuperación) de la pestaña Calificaciones. Vive en el detalle del
+ * curso para que la materia se elija desde el encabezado. El período no se elige: el servidor
+ * abre el primero que aún no está publicado.
+ */
 export function useCourseGrading(
-  detail: CourseDetailDto,
+  detail: CourseDetailDto | null,
   access: CourseGradingAccess,
   csrfToken: string,
   confirmDiscard: () => boolean,
 ) {
   const search = useSearchParams();
-  const ownSubjects = useMemo(() => ownCourseSubjects(detail.subjects), [detail.subjects]);
+  const subjects = useMemo(() => detail?.subjects ?? [], [detail?.subjects]);
+  const ownSubjects = useMemo(() => ownCourseSubjects(subjects), [subjects]);
   const recoveryOnly =
-    ownSubjects.length === 0 && detail.canManageStudents && detail.subjects.length > 0;
-  const availableSubjects = recoveryOnly ? detail.subjects : ownSubjects;
+    ownSubjects.length === 0 && Boolean(detail?.canManageStudents) && subjects.length > 0;
+  const availableSubjects = recoveryOnly ? subjects : ownSubjects;
   const [mode, setMode] = useState<CourseGradingMode>(() =>
     recoveryOnly || search.get("mode") === "recovery" ? "recovery" : "periods",
   );
-  const [selection, setSelection] = useState(() => {
-    const resolved = resolveGradingSelection(
-      detail.subjects,
-      search.get("subject"),
-      search.get("period"),
-    );
-    if (resolved) return resolved;
-    if (recoveryOnly) {
-      const requested = search.get("subject");
-      const subject =
-        detail.subjects.find((item) => item.teacherAssignmentId === requested) ??
-        detail.subjects[0];
-      return subject
-        ? { teacherAssignmentId: subject.teacherAssignmentId, period: "P1" as const }
-        : null;
-    }
-    return null;
+  const [subjectId, setSubjectId] = useState<string | null>(() => {
+    const requested = search.get("subject");
+    if (recoveryOnly)
+      return (
+        subjects.find((item) => item.teacherAssignmentId === requested)?.teacherAssignmentId ??
+        subjects[0]?.teacherAssignmentId ??
+        null
+      );
+    return resolveGradingSelection(subjects, requested)?.teacherAssignmentId ?? null;
   });
-  const subjectId = selection?.teacherAssignmentId ?? null;
   const selectedSubject =
     availableSubjects.find((item) => item.teacherAssignmentId === subjectId) ?? null;
   const initial =
-    access.initial &&
-    selection &&
-    access.initial.teacherAssignmentId === selection.teacherAssignmentId &&
-    access.initial.period === selection.period
-      ? access.initial
-      : null;
+    access.initial && access.initial.teacherAssignmentId === subjectId ? access.initial : null;
   const data: TeacherGradingData | null = useMemo(
     () =>
-      !recoveryOnly && selection
+      !recoveryOnly && subjectId
         ? {
-            assignmentId: selection.teacherAssignmentId,
-            period: selection.period,
+            assignmentId: subjectId,
             workspace: initial?.workspace ?? null,
             initialProblem: initial?.problem ?? null,
             canRead: access.canRead,
             csrfToken,
           }
         : null,
-    [recoveryOnly, selection, initial, access.canRead, csrfToken],
+    [recoveryOnly, subjectId, initial, access.canRead, csrfToken],
   );
   function selectSubject(value: string) {
     if (value === subjectId || !confirmDiscard()) return;
     window.history.replaceState(
       null,
       "",
-      courseGradingHref(window.location.pathname, window.location.search, value, "P1"),
+      courseGradingHref(window.location.pathname, window.location.search, value),
     );
-    setSelection({ teacherAssignmentId: value, period: "P1" });
+    setSubjectId(value);
   }
   function changeMode(next: CourseGradingMode) {
     if (next === mode || (recoveryOnly && next === "periods") || !confirmDiscard()) return;
     setMode(next);
-  }
-  /** Escribe el período elegido en la URL sin recargar el curso. */
-  function periodHref(period: string) {
-    return courseGradingHref(
-      window.location.pathname,
-      window.location.search,
-      subjectId ?? "",
-      period,
-    );
   }
   return {
     ownSubjects,
@@ -101,6 +82,6 @@ export function useCourseGrading(
     data,
     selectSubject,
     changeMode,
-    periodHref,
   };
 }
+export type CourseGradingState = ReturnType<typeof useCourseGrading>;
