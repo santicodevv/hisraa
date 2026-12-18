@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ChevronsUpDown, KeyRound, ShieldCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useAccountMenu } from "./hooks/use-account-menu";
 import type { AppSidebarProps } from "./sidebar-types";
@@ -13,6 +14,8 @@ interface AccountMenuProps {
   /** Sidebar en modo compacto: solo el avatar. */
   compact?: boolean;
   onNavigate?: () => void;
+  placement?: "default" | "sidebar" | "topbar";
+  actions?: ReactNode;
 }
 
 function getInitials(name: string): string {
@@ -36,6 +39,8 @@ export function AccountMenu({
   variant = "school",
   compact = false,
   onNavigate,
+  placement = "default",
+  actions,
 }: AccountMenuProps) {
   const { open, toggle, close, menuId, containerRef, triggerRef } = useAccountMenu();
   const initials = getInitials(user.name);
@@ -47,7 +52,12 @@ export function AccountMenu({
   }
 
   return (
-    <div ref={containerRef} className="relative mb-3">
+    <div
+      ref={containerRef}
+      className={cn("relative", placement === "default" && "mb-3")}
+      data-placement={placement}
+      data-compact={compact}
+    >
       <div
         id={menuId}
         role="region"
@@ -84,6 +94,7 @@ export function AccountMenu({
             <span className="truncate">Cambiar contraseña</span>
           </Link>
         </div>
+        {actions && <div className="mt-1 border-t border-slate-200 pt-1">{actions}</div>}
       </div>
 
       <button
@@ -98,21 +109,32 @@ export function AccountMenu({
           styles.trigger,
           "flex w-full min-w-0 items-center gap-3 rounded-xl border text-left",
           compact && "justify-center",
-          isSchool
-            ? cn(
-                "border-transparent px-2 py-1.5 hover:bg-neutral-100/80",
-                open && "border-school-border bg-school-subtle/70",
-              )
-            : cn(
-                "border-transparent px-2 py-1.5 hover:bg-slate-50",
-                open && "border-slate-200 bg-slate-50",
-              ),
+          placement !== "default"
+            ? compact
+              ? "size-10 border-transparent p-0"
+              : "border-transparent p-2"
+            : isSchool
+              ? cn(
+                  "border-transparent px-2 py-1.5 hover:bg-neutral-100/80",
+                  open && "border-school-border bg-school-subtle/70",
+                )
+              : cn(
+                  "border-transparent px-2 py-1.5 hover:bg-slate-50",
+                  open && "border-slate-200 bg-slate-50",
+                ),
         )}
       >
         {isSchool ? (
           <span
             aria-hidden="true"
-            className="bg-school-subtle text-school-ink text-school-small flex size-9 shrink-0 items-center justify-center rounded-full font-semibold"
+            className={cn(
+              "flex shrink-0 items-center justify-center rounded-full font-semibold",
+              placement === "sidebar"
+                ? "size-8 bg-blue-600 text-xs text-white"
+                : placement === "topbar"
+                  ? styles.topbarAvatar
+                  : "bg-school-subtle text-school-ink text-school-small size-9",
+            )}
           >
             {initials}
           </span>
@@ -129,13 +151,24 @@ export function AccountMenu({
           <p
             className={cn(
               "truncate font-semibold",
-              isSchool ? "text-school-ink text-school-small" : "text-sm text-slate-900",
+              placement === "sidebar"
+                ? "text-[13px] text-white"
+                : isSchool
+                  ? "text-school-ink text-school-small"
+                  : "text-sm text-slate-900",
             )}
           >
             {user.name}
           </p>
           {isSchool ? (
-            <p className="text-school-secondary text-school-label truncate">
+            <p
+              className={cn(
+                "truncate",
+                placement === "sidebar"
+                  ? "text-xs text-slate-300"
+                  : "text-school-secondary text-school-label",
+              )}
+            >
               {user.roleLabels?.length ? user.roleLabels.join(", ") : user.email}
             </p>
           ) : (
@@ -164,7 +197,7 @@ export function AccountMenu({
           className={cn(
             "size-4 shrink-0 transition-colors",
             compact && "hidden",
-            isSchool ? "text-school-muted" : "text-slate-400",
+            isSchool && placement === "default" ? "text-school-muted" : "text-slate-400",
           )}
           aria-hidden="true"
         />

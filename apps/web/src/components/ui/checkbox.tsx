@@ -7,10 +7,7 @@ export function Checkbox({ className, ...props }: Omit<ComponentProps<"input">, 
       {...props}
       type="checkbox"
       data-ui="checkbox"
-      className={cn(
-        "accent-school-ink size-5 shrink-0 disabled:cursor-not-allowed disabled:opacity-50",
-        className,
-      )}
+      className={cn("shrink-0 disabled:cursor-not-allowed disabled:opacity-50", className)}
     />
   );
 }

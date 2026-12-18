@@ -37,7 +37,7 @@ export function SchoolShell(props: SchoolPageAccessProps) {
           footer: (
             <LogoutButton
               csrfToken={session.csrfToken}
-              className="school:min-h-10 school:text-school-small school:font-normal w-full"
+              className="school:min-h-9 school:text-school-small school:font-normal w-full"
             />
           ),
         }}

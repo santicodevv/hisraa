@@ -2,10 +2,9 @@
 import { cn } from "@/lib/utils";
 import styles from "./school-sidebar-content.module.css";
 
-/** Logos de Hisraa del pack de marca (versión a color para fondo claro). */
 export const HISRAA_LOGOS = {
-  horizontal: "/brand/hisraa-horizontal-color.svg",
-  symbol: "/brand/hisraa-simbolo-color.svg",
+  horizontal: "/brand/hisraa-horizontal-blanco.svg",
+  symbol: "/brand/hisraa-simbolo-blanco.svg",
 } as const;
 
 interface SidebarBrandLogoProps {
@@ -56,8 +55,8 @@ export function SidebarBrandLogo({ variant, schoolName, schoolLogo }: SidebarBra
         <img
           src={HISRAA_LOGOS.horizontal}
           alt="Hisraa"
-          width={128}
-          height={26}
+          width={114}
+          height={28}
           className={styles.logo}
         />
       )}

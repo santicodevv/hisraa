@@ -6,6 +6,7 @@ import { useMobileSidebar } from "./hooks/use-mobile-sidebar";
 import { useSidebarCompact } from "./hooks/use-sidebar-compact";
 import type { AppSidebarProps } from "./sidebar-types";
 import { cn } from "@/lib/utils";
+import schoolStyles from "./school-sidebar-content.module.css";
 export type { AppSidebarProps, AppSidebarIconName, AppSidebarNavItem } from "./sidebar-types";
 export function AppSidebar(props: AppSidebarProps) {
   if (props.variant === "school") return <SchoolSidebar {...props} />;
@@ -13,11 +14,11 @@ export function AppSidebar(props: AppSidebarProps) {
 }
 
 function SchoolSidebar(props: AppSidebarProps) {
-  const { setMobileOpen, dialogRef } = useMobileSidebar();
+  const { setMobileOpen, dialogRef } = useMobileSidebar(981);
   const { compact, setCompact } = useSidebarCompact();
   return (
     <>
-      <aside className="school-sidebar-aside fixed inset-y-0 left-0 z-30 hidden md:block">
+      <aside className="school-sidebar-aside fixed inset-y-0 left-0 z-30 hidden min-[981px]:block">
         <SchoolSidebarContent
           {...props}
           compact={compact}
@@ -27,7 +28,10 @@ function SchoolSidebar(props: AppSidebarProps) {
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="border-school-border text-school-secondary fixed top-4 left-3 z-40 flex size-9 items-center justify-center rounded-lg border bg-white md:hidden"
+        className={cn(
+          schoolStyles.mobileTrigger,
+          "fixed top-4 left-3 z-40 flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700 min-[981px]:hidden",
+        )}
         aria-label="Abrir menú de navegación"
       >
         <Menu className="size-5" />
@@ -39,7 +43,10 @@ function SchoolSidebar(props: AppSidebarProps) {
           event.preventDefault();
           setMobileOpen(false);
         }}
-        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-transparent p-0 backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm"
+        className={cn(
+          schoolStyles.drawer,
+          "fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-transparent p-0 backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm",
+        )}
       >
         <button
           type="button"
@@ -47,11 +54,16 @@ function SchoolSidebar(props: AppSidebarProps) {
           aria-label="Cerrar fondo del menú"
           onClick={() => setMobileOpen(false)}
         />
-        <div className="absolute inset-y-0 left-0 w-[290px] max-w-[88%] shadow-2xl">
+        <div
+          className={cn(
+            schoolStyles.drawerPanel,
+            "absolute inset-y-0 left-0 w-[260px] max-w-[88%] shadow-2xl",
+          )}
+        >
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="text-school-secondary hover:bg-school-subtle hover:text-school-ink absolute top-[18px] right-5 z-10 flex size-8 items-center justify-center rounded-lg"
+            className="absolute top-[21px] right-4 z-10 flex size-8 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
             aria-label="Cerrar menú de navegación"
           >
             <X className="size-4" />

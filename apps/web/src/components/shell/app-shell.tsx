@@ -1,5 +1,7 @@
 import { AppSidebar, type AppSidebarProps } from "@/components/shell/app-sidebar";
+import { SchoolMobileTopbar } from "@/components/shell/school-mobile-topbar";
 import { MfaEnrollmentPrompt } from "@/features/auth/components/mfa-enrollment-prompt";
+import { authFont } from "@/lib/fonts/auth-font";
 
 export interface AppShellProps {
   sidebar: AppSidebarProps;
@@ -10,9 +12,14 @@ export interface AppShellProps {
 export function AppShell({ sidebar, topbar, children }: AppShellProps) {
   if (sidebar.variant === "school")
     return (
-      <div className="bg-school-app min-h-dvh" data-app-shell="">
+      <div className={`bg-school-app min-h-dvh ${authFont.variable}`} data-app-shell="">
         <AppSidebar {...sidebar} />
-        <main className="school-sidebar-main md:px-school-content-x md:py-school-content-y px-4 pt-18 pb-6">
+        <SchoolMobileTopbar
+          brandName={sidebar.brandName}
+          brandLogoUrl={sidebar.brandLogoUrl}
+          user={sidebar.user}
+        />
+        <main className="school-sidebar-main md:px-school-content-x min-[981px]:py-school-content-y px-4 pt-18 pb-6">
           {children}
         </main>
         <MfaEnrollmentPrompt />

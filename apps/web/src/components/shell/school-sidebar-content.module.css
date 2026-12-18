@@ -1,50 +1,41 @@
-/* Sidebar del portal escolar · tema claro del portal (tokens school-*) con logo de Hisraa a color. */
 .root {
-  --sb-bg: var(--color-school-surface);
-  --sb-line: var(--color-school-border);
-  --sb-text: var(--color-school-secondary);
-  --sb-strong: var(--color-school-ink);
-  --sb-muted: var(--color-school-muted);
-  --sb-hover: var(--color-school-subtle);
-  --sb-icon: var(--color-school-secondary);
-  --sb-active: var(--color-school-ink);
-  --sb-on-active: var(--color-school-surface);
-  --sb-focus: #2563eb;
+  --sb-bg: #0f172a;
+  --sb-line: #ffffff20;
+  --sb-text: #f8fafc;
+  --sb-muted: #b6c6de;
+  --sb-hover: #ffffff12;
+  --sb-active: #1e385c;
+  --sb-focus: #38bdf8;
   display: flex;
   height: 100%;
   flex-direction: column;
-  border-right: 1px solid var(--sb-line);
   background: var(--sb-bg);
   color: var(--sb-text);
-  font-family: var(--font-school), ui-sans-serif, system-ui, sans-serif;
-  font-size: 0.875rem;
+  font-family: var(--font-auth-sans), system-ui, sans-serif;
+  font-size: 0.9375rem;
   line-height: 1.42;
 }
 
-/* Encabezado de marca: medidas fijas para que el logo nunca se deforme ni cambie de tamaño. */
 .header {
   display: flex;
-  height: 68px;
+  height: 74px;
   flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin: 0 14px;
-  padding: 0 4px 0 12px;
-  border-bottom: 1px solid var(--sb-line);
+  gap: 6px;
+  padding: 0 14px 0 23px;
 }
 
 .brand {
   display: flex;
-  flex: none;
+  min-width: 0;
   align-items: center;
   border-radius: 8px;
 }
 
-/* Cajas fijas del logo: el contenido nunca cambia el tamaño del encabezado. */
 .logoBox {
   display: flex;
-  width: 168px;
+  width: 156px;
   height: 40px;
   align-items: center;
   overflow: hidden;
@@ -55,41 +46,37 @@
   width: 36px;
   height: 36px;
   place-items: center;
-  overflow: hidden;
 }
 
-/* Logo horizontal de Hisraa: 128 × 26 px (proporción 353:72 del archivo de marca). */
-.logo {
-  display: block;
-  width: 128px;
-  height: 26px;
-  object-fit: contain;
-  object-position: left center;
-}
-
-/* Símbolo de Hisraa (modo compacto): 32 × 32 px. */
+.logo,
 .symbol {
   display: block;
-  width: 32px;
-  height: 32px;
   object-fit: contain;
 }
 
-/* Logos subidos por el colegio: ocupan la caja completa sin deformarse. */
-.schoolLogo {
+.logo {
+  width: 114px;
+  height: auto;
+  object-position: left center;
+}
+
+.symbol {
+  width: 30px;
+  height: 30px;
+}
+
+.schoolLogo,
+.schoolSymbol {
   display: block;
-  width: 168px;
-  height: 40px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   object-position: left center;
+  transition: opacity 160ms var(--ease-school-out);
 }
 
 .schoolSymbol {
-  display: block;
-  width: 36px;
-  height: 36px;
   border-radius: 8px;
-  object-fit: contain;
 }
 
 .logoPending {
@@ -98,60 +85,59 @@
 
 .toggle {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
+  flex: none;
   place-items: center;
   border-radius: 8px;
-  color: var(--sb-icon);
+  color: var(--sb-muted);
 }
 
 .toggle:hover {
   background: var(--sb-hover);
-  color: var(--sb-strong);
+  color: white;
 }
 
 .nav {
-  display: flex;
-  margin-top: 4px;
+  min-height: 0;
   flex: 1;
-  flex-direction: column;
   overflow-y: auto;
-  padding: 4px 14px 12px;
-  scrollbar-color: var(--color-school-border) transparent;
+  padding: 0 13px 14px;
+  scrollbar-color: #314662 transparent;
   scrollbar-width: thin;
 }
 
-.section {
-  margin-bottom: 6px;
+.section + .section {
+  margin-top: 24px;
 }
 
 .sectionTitle {
-  margin: 16px 12px 8px;
+  margin: 13px 12px 8px;
   color: var(--sb-muted);
-  font-size: 0.65625rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
 }
 
 .item {
   display: flex;
   width: 100%;
-  min-height: 42px;
+  min-height: 43px;
   align-items: center;
-  gap: 12px;
+  gap: 13px;
   margin: 2px 0;
-  padding: 0 12px;
+  padding: 7px 12px;
   border-radius: 10px;
   color: var(--sb-text);
   font-weight: 500;
   text-align: left;
-  white-space: nowrap;
 }
 
-.item:hover {
+.item:hover,
+.subItem:hover {
   background: var(--sb-hover);
-  color: var(--sb-strong);
+  color: white;
 }
 
 .item:focus-visible,
@@ -162,11 +148,21 @@
   outline-offset: -2px;
 }
 
-.icon {
-  width: 19px;
-  height: 19px;
+.icon,
+.chevron {
+  width: 20px;
+  height: 20px;
   flex: none;
-  color: var(--sb-icon);
+}
+
+.chevron {
+  width: 15px;
+  height: 15px;
+  color: var(--sb-muted);
+}
+
+.chevron[data-expanded="true"] {
+  transform: rotate(180deg);
 }
 
 .label {
@@ -174,60 +170,39 @@
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.item[aria-current="page"] {
-  background: var(--sb-active);
-  color: var(--sb-on-active);
-  font-weight: 600;
-}
-
-.item[aria-current="page"] .icon {
-  color: var(--sb-on-active);
-}
-
-.item[aria-expanded="true"],
-.item[aria-expanded="true"] .icon,
-.item[data-contains-active="true"],
-.item[data-contains-active="true"] .icon {
-  color: var(--sb-strong);
-  font-weight: 600;
+  white-space: nowrap;
 }
 
 .badge {
-  margin-left: auto;
-  padding: 1px 7px;
-  border-radius: 7px;
-  background: var(--sb-active);
-  color: var(--sb-on-active);
-  font-size: 0.6875rem;
-  font-style: normal;
-  font-weight: 600;
-}
-
-.chevron {
-  margin-left: auto;
-  flex: none;
   color: var(--sb-muted);
-  transform: rotate(0deg);
+  font-size: 0.75rem;
+  font-style: normal;
 }
 
-.chevron[data-expanded="true"] {
-  color: var(--sb-strong);
-  transform: rotate(-180deg);
+.item[aria-current="page"],
+.subItem[aria-current="page"],
+.root[data-compact="true"] .item[data-contains-active="true"] {
+  background: var(--sb-active);
+  color: var(--sb-focus);
+  font-weight: 700;
+}
+
+.item[aria-expanded="true"],
+.item[data-contains-active="true"] {
+  font-weight: 700;
 }
 
 .group {
   display: grid;
+  visibility: hidden;
   grid-template-rows: 0fr;
   opacity: 0;
-  visibility: hidden;
 }
 
 .group[data-expanded="true"] {
+  visibility: visible;
   grid-template-rows: 1fr;
   opacity: 1;
-  visibility: visible;
 }
 
 .groupContent {
@@ -236,71 +211,45 @@
 }
 
 .subList {
-  display: flex;
-  flex-direction: column;
-  margin: 2px 0 6px 21px;
+  margin: 2px 0 2px 23px;
   padding-left: 12px;
-  border-left: 1px solid var(--sb-line);
+  border-left: 1px solid #536682;
 }
 
 .subItem {
-  display: flex;
-  min-height: 34px;
-  align-items: center;
-  margin: 1px 0;
-  padding: 0 10px;
+  display: block;
+  min-height: 36px;
+  padding: 8px 9px;
   border-radius: 8px;
-  color: var(--sb-text);
-  font-size: 0.8125rem;
-}
-
-.subItem:hover {
-  background: var(--sb-hover);
-  color: var(--sb-strong);
-}
-
-.subItem[aria-current="page"] {
-  background: var(--color-school-subtle);
-  color: var(--sb-strong);
-  font-weight: 600;
+  color: #cbd8eb;
+  font-size: 0.875rem;
 }
 
 .footer {
   flex: none;
-  padding: 10px 14px 4px;
+  padding: 10px 12px 15px;
   border-top: 1px solid var(--sb-line);
 }
 
-/* Modo compacto: solo íconos. */
 .root[data-compact="true"] .header {
-  height: 112px;
+  height: 105px;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
-  margin: 0 12px;
   padding: 0;
 }
 
-.root[data-compact="true"] .sectionTitle,
-.root[data-compact="true"] .label,
-.root[data-compact="true"] .chevron,
-.root[data-compact="true"] .badge,
-.root[data-compact="true"] .group {
+.root[data-compact="true"] :is(.sectionTitle, .label, .chevron, .badge, .group) {
   display: none;
 }
 
 .root[data-compact="true"] .nav {
-  padding: 4px 12px 12px;
+  padding-inline: 10px;
 }
 
-.root[data-compact="true"] .section {
-  margin: 0 0 10px;
-  padding-top: 10px;
+.root[data-compact="true"] .section + .section {
+  margin-top: 9px;
+  padding-top: 9px;
   border-top: 1px solid var(--sb-line);
-}
-
-.root[data-compact="true"] .section:first-child {
-  border-top: 0;
 }
 
 .root[data-compact="true"] .item {
@@ -308,39 +257,80 @@
   padding: 0;
 }
 
-.root[data-compact="true"] .item[data-contains-active="true"] {
-  background: var(--sb-active);
-}
-
-.root[data-compact="true"] .item[data-contains-active="true"] .icon {
-  color: var(--sb-on-active);
-}
-
 .root[data-compact="true"] .footer {
-  padding: 10px 12px 4px;
+  padding-inline: 16px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .item,
-  .subItem,
-  .toggle {
-    transition:
-      background-color 140ms ease,
-      color 140ms ease;
+.drawer {
+  transition:
+    display 220ms allow-discrete,
+    overlay 220ms allow-discrete;
+}
+
+.drawer::backdrop {
+  opacity: 0;
+  transition:
+    opacity 220ms var(--ease-school-out),
+    display 220ms allow-discrete,
+    overlay 220ms allow-discrete;
+}
+
+.drawer[open]::backdrop {
+  opacity: 1;
+}
+
+.drawerPanel {
+  transform: translateX(-100%);
+  transition: transform 220ms var(--ease-school-out);
+}
+
+@media (max-width: 650px) {
+  .mobileTrigger {
+    top: 12px;
+    border-color: transparent;
+    background: transparent;
+    color: white;
   }
 
-  .group {
-    transition:
-      grid-template-rows 200ms var(--ease-school-out),
-      opacity 160ms var(--ease-school-out),
-      visibility 0s linear 200ms;
+  .mobileTrigger:hover {
+    background: #ffffff18;
+    color: white;
+  }
+}
+
+.drawer[open] .drawerPanel {
+  transform: translateX(0);
+}
+
+@starting-style {
+  .drawer[open] .drawerPanel {
+    transform: translateX(-100%);
   }
 
-  .group[data-expanded="true"] {
-    transition-delay: 0s;
+  .drawer[open]::backdrop {
+    opacity: 0;
   }
+}
 
-  .chevron {
-    transition: transform 200ms var(--ease-school-out);
-  }
+.item,
+.subItem,
+.toggle {
+  transition:
+    background-color 160ms,
+    color 160ms;
+}
+
+.group {
+  transition:
+    grid-template-rows 210ms var(--ease-school-out),
+    opacity 180ms var(--ease-school-out),
+    visibility 0s linear 210ms;
+}
+
+.group[data-expanded="true"] {
+  transition-delay: 0s;
+}
+
+.chevron {
+  transition: transform 210ms var(--ease-school-out);
 }

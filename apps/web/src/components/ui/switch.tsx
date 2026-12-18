@@ -9,7 +9,7 @@ export function Switch({ className, ...props }: Omit<ComponentProps<"input">, "t
       role="switch"
       data-ui="switch"
       className={cn(
-        "ui-switch bg-school-border checked:bg-school-ink h-6.5 w-11 shrink-0 cursor-pointer appearance-none rounded-full disabled:cursor-not-allowed disabled:opacity-50",
+        "ui-switch h-6.5 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-[#cbd5e1] checked:bg-[#2563eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38bdf8] disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
     />
