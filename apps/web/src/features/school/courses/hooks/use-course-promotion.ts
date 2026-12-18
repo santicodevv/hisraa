@@ -130,7 +130,7 @@ export function useCoursePromotion(sectionId: string, csrfToken: string) {
   }
 
   const choose = (row: PromotionRowDto, result: PromotionOption) => {
-    if (!canDecide || locked || isAwaitingGrades(row)) return;
+    if (!canDecide || locked || row.autoRepeats || isAwaitingGrades(row)) return;
     const build = buildPromotionRequest({ result, note: "", dirty: true });
     if (build.ok) void persist(row, build.request);
   };

@@ -46,9 +46,28 @@ public sealed class SubjectRecoveryTests
         Assert.Equal(PromotionReasons.CarriedSubjectFailed, burned.Reason);
         Assert.Equal(PromotionResult.PendingRecovery, Eval([], carried: [PendingSubjectStatus.Pending]));
         Assert.Equal(PromotionResult.Promoted, Eval([], carried: [PendingSubjectStatus.Passed]));
-        Assert.Equal(PendingSubjectStatus.Failed, SubjectRecovery.ResolvePendingExam(69.99m, 70m));
-        Assert.Equal(PendingSubjectStatus.Passed, SubjectRecovery.ResolvePendingExam(70m, 70m));
-        Assert.Equal(PendingSubjectStatus.Pending, SubjectRecovery.ResolvePendingExam(null, 70m));
+    }
+
+    [Fact]
+    public void PendingExamAttempts_ResolveStatus_AndOnlyAFailedAttemptOpensARetry()
+    {
+        var tenant = Guid.NewGuid();
+        var admin = Guid.NewGuid();
+        var first = PendingExamAttempt.CreateFirst(tenant, Guid.NewGuid(), Guid.NewGuid()).Value;
+        Assert.Equal(PendingSubjectStatus.Pending, PendingExamAttempt.Resolve([], 70m));
+        Assert.Equal(PendingSubjectStatus.Pending, PendingExamAttempt.Resolve([first], 70m));
+
+        Assert.True(first.Record(69.99m, admin).IsSuccess);
+        Assert.Equal(PendingSubjectStatus.Failed, PendingExamAttempt.Resolve([first], 70m));
+        Assert.Equal("PendingExam.ReasonRequired", PendingExamAttempt.CreateRetry(tenant, first, 70m, admin, " ").Error.Code);
+
+        var second = PendingExamAttempt.CreateRetry(tenant, first, 70m, admin, "Certificado médico").Value;
+        Assert.Equal(2, second.Number);
+        Assert.Equal(PendingSubjectStatus.Pending, PendingExamAttempt.Resolve([second, first], 70m));
+        Assert.True(second.Record(70m, admin).IsSuccess);
+        Assert.Equal(PendingSubjectStatus.Passed, PendingExamAttempt.Resolve([first, second], 70m));
+        Assert.Equal("PendingExam.RetryNotAllowed", PendingExamAttempt.CreateRetry(tenant, second, 70m, admin, "Otra vez").Error.Code);
+        Assert.Equal("PendingExam.InvalidScore", second.Record(101m, admin).Error.Code);
     }
 
     [Fact]

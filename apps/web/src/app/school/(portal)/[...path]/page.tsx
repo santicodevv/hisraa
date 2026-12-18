@@ -4,6 +4,7 @@ import { SchoolStudentsPage } from "@/features/school/server/students-page";
 import { SchoolAdmissionsPage } from "@/features/school/server/admissions-page";
 import { SchoolReinscriptionsPage } from "@/features/school/server/reinscriptions-page";
 import { SchoolCoursesPage } from "@/features/school/server/courses-page";
+import { SchoolPendingExamsPage } from "@/features/school/server/pending-exams-page";
 import { SchoolAcademicPage } from "@/features/school/server/academic-page";
 import { SchoolEvaluationsPage } from "@/features/school/server/evaluations-page";
 import { SchoolFinalReviewPage } from "@/features/school/server/final-review-page";
@@ -29,6 +30,8 @@ async function SchoolRouteContent({ params, searchParams }: RouteProps) {
   if (area === "guardians" && (path.length === 1 || (view === "new" && path.length === 2)))
     return <SchoolStudentsPage path={path} />;
   if (area === "academic" && view === "courses" && path.length === 2) return <SchoolCoursesPage />;
+  if (area === "academic" && view === "pending-exams" && path.length === 2)
+    return <SchoolPendingExamsPage />;
   if (
     area === "academic" &&
     view === "courses" &&

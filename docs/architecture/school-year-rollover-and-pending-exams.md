@@ -46,12 +46,13 @@ Conclusión: **los datos ya están separados por año**. Las fallas están en c�
 
 ## 4. Fases
 
-### Fase 0 — Promoción sin sugerencias (lista, falta subir)
+### Fase 0 — Promoción sin sugerencias ✅ (PR #105)
 - En la pestaña Promoción no hay resultado preseleccionado ni botones de "Aceptar sugerencia".
 - El resumen cuenta solo las decisiones del tutor.
 - Se sube como un PR pequeño antes de la Fase 1.
 
-### Fase 1 — Año de trabajo en todo el portal (prioridad alta)
+### Fase 1 — Año de trabajo en todo el portal ✅ (PR #106)
+- Ajuste posterior: el año se elige con el selector de **Inicio** (no hay selector en el menú lateral).
 - Se agrega un selector de **año de trabajo** en la barra superior del portal.
   - Se guarda en una cookie del portal; no es dato del cliente que el backend acepte para permisos.
   - El valor por defecto es el año actual.
@@ -62,7 +63,8 @@ Conclusión: **los datos ya están separados por año**. Las fallas están en c�
 - El backend valida que el año pertenezca al colegio, como ya lo hace `Course.InvalidYear`.
 - **Hecho cuando:** al cambiar de año en cualquier pantalla, todas muestran solo los datos de ese año, y hay tests que lo verifican.
 
-### Fase 2 — Preparar el año siguiente
+### Fase 2 — Preparar el año siguiente ✅ (PR #107)
+- En Años escolares, cada año vigente tiene **«Preparar año siguiente»**: muestra qué se copia y, si el año siguiente no existe, permite ajustar sus fechas (código sugerido `2027-2028`).
 - El backend calcula el año actual y el año siguiente a partir de las fechas, sin que el usuario elija pares de años.
 - Se agrega la acción **"Preparar {año siguiente}"** para la administración (`institution.academic.manage`):
   - Crea el año siguiente si no existe.
@@ -76,7 +78,9 @@ Conclusión: **los datos ya están separados por año**. Las fallas están en c�
   - Los estudiantes reinscritos se colocan en esos cursos.
   - Hay tests de integración con dos colegios (colegio-a y colegio-b).
 
-### Fase 3 — Exámenes de asignaturas pendientes (sección propia)
+### Fase 3 — Exámenes de asignaturas pendientes (sección propia) ✅ (implementada)
+- Ruta: **Académico → Exámenes pendientes** (`/academic/pending-exams`). La ven quienes ven Cursos; el docente solo sus materias.
+- Corregir una nota ya registrada es solo de la administración, para que «otra oportunidad» siga siendo decisión suya.
 - Se agrega una sección **"Exámenes pendientes"** en el menú del portal, al nivel de Materias o Estudiantes, filtrada por el año de trabajo.
   - Lista a quienes deben materias, con la materia, el grado y año de origen, el estado y los intentos.
   - Tiene paginación de 10 en 10, búsqueda y filtros por estado.

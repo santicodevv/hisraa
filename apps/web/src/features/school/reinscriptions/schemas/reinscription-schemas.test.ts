@@ -21,22 +21,17 @@ import {
   type ReinscriptionRowDto,
   type ReinscriptionSubjectDto,
   paginateReinscriptionRows,
-  PENDING_EXAM_STATUS_META,
   REINSCRIPTION_DECIDED_RESULT_OPTIONS,
   REINSCRIPTION_RESULT_META,
   REINSCRIPTION_RESULT_ORDER,
-  buildPendingExamRequest,
-  describePendingExamHelp,
   describePromotionRule,
   describePromotionSettings,
   DEFAULT_REINSCRIPTION_RULE,
   ruleToFormValues,
   REINSCRIPTION_PAGE_SIZE,
-  filterPendingExamRows,
   listCarryOverSubjects,
   listPendingExamRows,
   countReinscriptionDecisions,
-  summarizePendingExams,
   type CarriedSubjectDto,
 } from "./reinscription-schemas";
 import type { DocumentRequirementDto } from "../../admissions/schemas/admission-schemas";
@@ -416,55 +411,6 @@ describe("promoción con pendientes", () => {
   });
 });
 
-describe("asignaturas pendientes del año anterior", () => {
-  it("rotula los estados", () => {
-    expect(PENDING_EXAM_STATUS_META.Pending.label).toBe("Pendiente");
-    expect(PENDING_EXAM_STATUS_META.Passed.label).toBe("Aprobada");
-    expect(PENDING_EXAM_STATUS_META.Failed.label).toBe("Reprobada — repite el grado");
-    expect(describePendingExamHelp(70)).toContain("Se aprueba con 70.");
-  });
-
-  it("arma la solicitud sin tenantId y acepta coma decimal", () => {
-    const subjectDto = carried({ examScore: 80 });
-    const built = buildPendingExamRequest(subjectDto, "72,5");
-    expect(built).toEqual({
-      ok: true,
-      changed: true,
-      request: {
-        sourceEnrollmentId: subjectDto.sourceEnrollmentId,
-        subjectId: subjectDto.subjectId,
-        examScore: 72.5,
-      },
-    });
-    expect(built.ok && built.request).not.toHaveProperty("tenantId");
-    expect(buildPendingExamRequest(subjectDto, undefined)).toMatchObject({ changed: false });
-    expect(buildPendingExamRequest(subjectDto, "")).toMatchObject({
-      ok: true,
-      request: { examScore: null },
-    });
-    expect(buildPendingExamRequest(subjectDto, "101").ok).toBe(false);
-    expect(buildPendingExamRequest(subjectDto, "abc").ok).toBe(false);
-  });
-
-  it("lista y filtra solo estudiantes que deben asignaturas", () => {
-    const ana = row({
-      studentFullName: "Ana Pérez",
-      carriedSubjects: [carried({ status: "Pending" })],
-    });
-    const luis = row({
-      studentFullName: "Luis Gómez",
-      carriedSubjects: [carried({ status: "Failed", examScore: 40 })],
-    });
-    const none = row({ studentFullName: "Sin deuda" });
-    const rows = [ana, luis, none];
-    expect(listPendingExamRows(rows)).toEqual([ana, luis]);
-    expect(filterPendingExamRows(rows, { status: "all", query: "" })).toHaveLength(2);
-    expect(filterPendingExamRows(rows, { status: "Pending", query: "" })).toEqual([ana]);
-    expect(filterPendingExamRows(rows, { status: "Failed", query: "" })).toEqual([luis]);
-    expect(filterPendingExamRows(rows, { status: "all", query: "gomez" })).toEqual([luis]);
-  });
-});
-
 describe("decisión del encargado y evaluación especial", () => {
   it("etiqueta la evaluación especial y la ofrece como decisión", () => {
     expect(REINSCRIPTION_RESULT_META.SpecialEvaluation.label).toBe("Evaluación especial");
@@ -515,7 +461,7 @@ describe("decisión del encargado y evaluación especial", () => {
     expect(paginateReinscriptionRows(items, 3).items).toHaveLength(3);
   });
 
-  it("resume conteos de decisiones y exámenes pendientes para las barras de filtros", () => {
+  it("resume conteos de decisiones y cuenta quién debe asignaturas para las barras de filtros", () => {
     const rows = [
       row({ status: null, carriedSubjects: [carried({ status: "Pending" })] }),
       row({ status: "Reinscribed", carriedSubjects: [carried({ status: "Failed" })] }),
@@ -527,6 +473,6 @@ describe("decisión del encargado y evaluación especial", () => {
       Reinscribed: 1,
       NotReturning: 1,
     });
-    expect(summarizePendingExams(rows)).toEqual({ all: 2, Pending: 1, Failed: 1 });
+    expect(listPendingExamRows(rows)).toHaveLength(2);
   });
 });

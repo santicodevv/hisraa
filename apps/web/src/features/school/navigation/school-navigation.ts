@@ -95,6 +95,14 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   },
   {
     tab: "academic",
+    href: "/academic/pending-exams",
+    label: "Exámenes pendientes",
+    icon: "clipboardCheck",
+    group: "Académico",
+    permission: "institution.academic.courses.read",
+  },
+  {
+    tab: "academic",
     href: "/academic/subjects",
     label: "Materias",
     icon: "book",

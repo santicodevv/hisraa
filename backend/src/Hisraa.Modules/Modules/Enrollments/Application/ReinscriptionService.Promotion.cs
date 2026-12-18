@@ -36,8 +36,9 @@ internal sealed partial class ReinscriptionService
             var decision = decisions.TryGetValue(row.SourceEnrollmentId, out var d)
                 ? new PromotionDecisionDto(d.Outcome.ToString(), d.Note, d.DecidedByName, d.DecidedAt)
                 : null;
+            var autoRepeats = row.CarriedSubjects.Any(x => x.Status == nameof(PendingSubjectStatus.Failed));
             return new CoursePromotionRowDto(row.SourceEnrollmentId, row.StudentId, row.StudentCode, row.StudentFullName,
-                row.SuggestedResult, row.SuggestionReason, failed, decision);
+                row.SuggestedResult, row.SuggestionReason, failed, autoRepeats ? null : decision, row.CarriedSubjects, autoRepeats);
         }).ToList();
 
         return Result.Success(new CoursePromotionDto(sectionId, course.SectionName, course.GradeName, course.YearCode,
@@ -72,6 +73,18 @@ internal sealed partial class ReinscriptionService
         }
 
         var suggestion = Enum.Parse<PromotionResult>(row.SuggestedResult);
+        if (row.CarriedSubjects.Any(x => x.Status == nameof(PendingSubjectStatus.Failed)))
+        {
+            return Result.Failure(Error.Conflict("PromotionDecision.CarriedSubjectFailed",
+                "El estudiante reprobó el examen de una asignatura pendiente y no tiene otra oportunidad: repite automáticamente."));
+        }
+
+        if (row.CarriedSubjects.Any(x => x.Status == nameof(PendingSubjectStatus.Pending)))
+        {
+            return Result.Failure(Error.Conflict("PromotionDecision.PendingExam",
+                "El estudiante tiene exámenes de asignaturas pendientes sin aprobar: no se puede decidir su promoción todavía."));
+        }
+
         if (suggestion is PromotionResult.Incomplete or PromotionResult.PendingRecovery)
         {
             return Result.Failure(Error.Conflict("PromotionDecision.GradesIncomplete",

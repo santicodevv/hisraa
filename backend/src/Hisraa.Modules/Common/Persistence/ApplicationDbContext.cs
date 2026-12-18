@@ -102,6 +102,8 @@ public sealed partial class ApplicationDbContext(
 
     public DbSet<PromotionDecision> PromotionDecisions => Set<PromotionDecision>();
 
+    public DbSet<PendingExamAttempt> PendingExamAttempts => Set<PendingExamAttempt>();
+
     // 10. Attendance
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<CourseAttendanceRecord> CourseAttendanceRecords => Set<CourseAttendanceRecord>();

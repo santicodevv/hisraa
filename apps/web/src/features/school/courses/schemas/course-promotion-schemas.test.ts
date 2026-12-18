@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  awaitingGradesMessage,
   blockedTitle,
+  decidedResult,
+  matchesPromotionFilter,
   filterPromotionList,
   formatDecidedDate,
   pageWindow,
@@ -62,12 +65,33 @@ describe("promoción del curso", () => {
       ],
     });
     expect(promotionReasonText(failed)).toBe("Reprobó: Electricidad");
-    expect(promotionReasonText(row({ suggestionReason: "CarriedSubjectFailed" }))).toContain(
-      "año anterior",
+    expect(promotionReasonText(row({ carriedSubjects: [carriedSubject("Failed", 2)] }))).toBe(
+      "Matemáticas (2026-2027): examen reprobado, intento 2",
     );
     expect(promotionReasonText(row({ suggestedResult: "Repeats" }))).toBe(
       "Aprobó todas las materias",
     );
+  });
+
+  it("con examen pendiente bloquea y con examen reprobado repite automáticamente", () => {
+    const waiting = row({
+      suggestedResult: "Promoted",
+      carriedSubjects: [carriedSubject("Pending")],
+    });
+    expect(isAwaitingGrades(waiting)).toBe(true);
+    expect(blockedTitle(waiting)).toBe("Bloqueado: Examen pendiente");
+    expect(awaitingGradesMessage(waiting)).toContain("Matemáticas (2026-2027): examen pendiente");
+
+    const burned = row({
+      suggestedResult: "Repeats",
+      autoRepeats: true,
+      carriedSubjects: [carriedSubject("Failed")],
+      decision: null,
+    });
+    expect(isAwaitingGrades(burned)).toBe(false);
+    expect(decidedResult(burned)).toBe("Repeats");
+    expect(matchesPromotionFilter(burned, "decided")).toBe(true);
+    expect(promotionCounts([burned]).results.Repeats).toBe(1);
   });
 
   it("bloquea la decisión mientras faltan notas o recuperaciones", () => {
@@ -214,3 +238,17 @@ describe("lista de promoción tipo mockup", () => {
     expect(pageWindow(6, 12)).toEqual([1, "gap-start", 5, 6, 7, "gap-end", 12]);
   });
 });
+
+function carriedSubject(status: "Pending" | "Passed" | "Failed", attempt = 1) {
+  return {
+    sourceEnrollmentId: "e1",
+    subjectId: "s1",
+    subjectName: "Matemáticas",
+    originGradeName: "5.º de Secundaria",
+    originYearCode: "2026-2027",
+    minPassingScore: 70,
+    examScore: status === "Pending" ? null : status === "Passed" ? 80 : 50,
+    status,
+    attempt,
+  };
+}

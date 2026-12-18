@@ -3,18 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import toast from "react-hot-toast";
 import { useSchoolFeedback } from "../../hooks/use-school-feedback";
 import { usePanelExitRegistration } from "../../hooks/use-school-panel-motion";
-import {
-  fetchReinscriptionOverview,
-  saveReinscriptions,
-  savePendingExam,
-} from "../api/reinscriptions-api";
+import { fetchReinscriptionOverview, saveReinscriptions } from "../api/reinscriptions-api";
 import {
   REINSCRIPTION_MAX_ITEMS,
   buildReinscriptionItems,
-  buildPendingExamRequest,
-  filterPendingExamRows,
   listPendingExamRows,
-  pendingExamDraftKey,
   countReinscriptionDecisions,
   describeBlockers,
   describePromotionSettings,
@@ -27,8 +20,6 @@ import {
   selectReinscriptionRequirements,
   summarizeReinscriptions,
   toSaveReinscriptionsRequest,
-  type PendingExamDrafts,
-  type PendingExamFilter,
   type ReinscriptionDecisionFilter,
   type ReinscriptionDraft,
   type ReinscriptionDrafts,
@@ -54,8 +45,6 @@ export interface UseReinscriptionsWorkspaceParams {
 function toProblem(result: { problem: ProblemDetails; status: number }): ProblemDetails {
   return localizeReinscriptionProblem({ ...result.problem, status: result.status });
 }
-
-export type WorkspaceView = "endOfYear" | "pending";
 
 export function useReinscriptionsWorkspace({
   initialOverview,
@@ -83,11 +72,6 @@ export function useReinscriptionsWorkspace({
   const [drafts, setDrafts] = useState<ReinscriptionDrafts>({});
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [panelRowId, setPanelRowId] = useState<string | null>(null);
-  const [view, setView] = useState<WorkspaceView>("endOfYear");
-  const [pendingFilter, setPendingFilter] = useState<PendingExamFilter>("all");
-  const [pendingQuery, setPendingQuery] = useState("");
-  const [pendingPage, setPendingPageState] = useState({ key: "", page: 1 });
-  const [pendingDrafts, setPendingDrafts] = useState<PendingExamDrafts>({});
   const [problem, setProblem] = useState<ProblemDetails | null>(initialProblem);
   const [formProblem, setFormProblem] = useState<ProblemDetails | null>(null);
   const [blockMessage, setBlockMessage] = useState<string | null>(null);
@@ -157,23 +141,6 @@ export function useReinscriptionsWorkspace({
     [filterKey],
   );
   const pendingRows = useMemo(() => listPendingExamRows(rows), [rows]);
-  const pendingFiltered = useMemo(
-    () => filterPendingExamRows(rows, { status: pendingFilter, query: pendingQuery }),
-    [rows, pendingFilter, pendingQuery],
-  );
-  const pendingKey = `${pendingFilter}|${pendingQuery}|${overview?.sourceAcademicYearId ?? ""}`;
-  const pendingPaged = useMemo(
-    () =>
-      paginateReinscriptionRows(
-        pendingFiltered,
-        pendingPage.key === pendingKey ? pendingPage.page : 1,
-      ),
-    [pendingFiltered, pendingPage, pendingKey],
-  );
-  const setPendingPage = useCallback(
-    (page: number) => setPendingPageState({ key: pendingKey, page }),
-    [pendingKey],
-  );
   const panelRow = useMemo(
     () => rows.find((row) => row.sourceEnrollmentId === panelRowId) ?? null,
     [rows, panelRowId],
@@ -187,7 +154,6 @@ export function useReinscriptionsWorkspace({
     setDrafts({});
     setExpanded(new Set());
     setPanelRowId(null);
-    setPendingDrafts({});
     setBlockMessage(null);
   };
 
@@ -214,8 +180,6 @@ export function useReinscriptionsWorkspace({
     setDecisionFilter("all");
     setSectionFilter("all");
     setQuery("");
-    setPendingFilter("all");
-    setPendingQuery("");
     setFormProblem(null);
     resetWorkingState();
     loadOverview(sourceId, targetId);
@@ -246,41 +210,6 @@ export function useReinscriptionsWorkspace({
   const closePanel = () => {
     setPanelRowId(null);
     setFormProblem(null);
-  };
-
-  const updatePendingDraft = (enrollmentId: string, subjectId: string, value: string) => {
-    setFormProblem(null);
-    const key = pendingExamDraftKey(enrollmentId, subjectId);
-    setPendingDrafts((current) => ({ ...current, [key]: value }));
-  };
-  /** Guarda el examen de una asignatura pendiente y recarga la vista general. */
-  const savePendingScore = (enrollmentId: string, subjectId: string) => {
-    if (!canManage) return;
-    const subject = rows
-      .find((row) => row.sourceEnrollmentId === enrollmentId)
-      ?.carriedSubjects.find((item) => item.subjectId === subjectId);
-    if (!subject) return;
-    const key = pendingExamDraftKey(enrollmentId, subjectId);
-    const build = buildPendingExamRequest(subject, pendingDrafts[key]);
-    if (!build.ok) {
-      setProblem({ title: "Nota inválida", detail: build.message, status: 400 });
-      return;
-    }
-    setProblem(null);
-    startTransition(async () => {
-      const result = await savePendingExam(build.request, csrfToken);
-      if (!result.ok) {
-        setProblem(toProblem(result));
-        return;
-      }
-      setPendingDrafts((current) =>
-        Object.fromEntries(Object.entries(current).filter(([item]) => item !== key)),
-      );
-      const refreshed = await fetchReinscriptionOverview(sourceYearId, targetYearId);
-      if (refreshed.ok) setOverview(refreshed.data);
-      else setProblem(toProblem(refreshed));
-      setFeedback({ tone: "success", title: `Examen de ${subject.subjectName} guardado` });
-    });
   };
 
   const submit = (targets: readonly ReinscriptionRowDto[], status: ReinscriptionStatus) => {
@@ -342,19 +271,7 @@ export function useReinscriptionsWorkspace({
     filtered,
     paged,
     setPage,
-    view,
-    setView,
     pendingRows,
-    pendingFiltered,
-    pendingPaged,
-    setPendingPage,
-    pendingFilter,
-    setPendingFilter,
-    pendingQuery,
-    setPendingQuery,
-    pendingDrafts,
-    updatePendingDraft,
-    savePendingScore,
     summary,
     decisionCounts,
     requirements,

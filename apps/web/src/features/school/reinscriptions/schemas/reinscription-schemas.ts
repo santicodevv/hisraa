@@ -57,6 +57,8 @@ export interface CarriedSubjectDto {
   minPassingScore: number;
   examScore: number | null;
   status: PendingExamStatus;
+  /** Intento en curso (1 si todavía no hay nota). */
+  attempt?: number;
 }
 
 export interface ReinscriptionRowDto {
@@ -692,38 +694,6 @@ export function listCarryOverSubjects(
 
 // ---- Asignaturas pendientes del año anterior (exámenes de saldo) ----
 
-export type PendingExamFilter = "all" | "Pending" | "Failed";
-
-export const PENDING_EXAM_STATUS_META: Record<
-  PendingExamStatus,
-  { label: string; variant: "success" | "warning" | "destructive" }
-> = {
-  Pending: { label: "Pendiente", variant: "warning" },
-  Passed: { label: "Aprobada", variant: "success" },
-  Failed: { label: "Reprobada — repite el grado", variant: "destructive" },
-};
-
-export const PENDING_EXAM_FILTER_OPTIONS: Array<{ value: PendingExamFilter; label: string }> = [
-  { value: "all", label: "Todos" },
-  { value: "Pending", label: "Pendientes" },
-  { value: "Failed", label: "Reprobados" },
-];
-
-/** Conteos por estado del examen para la barra de filtros de asignaturas pendientes. */
-export function summarizePendingExams(
-  rows: readonly ReinscriptionRowDto[],
-): Record<PendingExamFilter, number> {
-  const debtors = rows.filter((row) => row.carriedSubjects.length > 0);
-  const withStatus = (status: PendingExamStatus) =>
-    debtors.filter((row) => row.carriedSubjects.some((subject) => subject.status === status))
-      .length;
-  return { all: debtors.length, Pending: withStatus("Pending"), Failed: withStatus("Failed") };
-}
-
-export function describePendingExamHelp(minPassingScore: number): string {
-  return `El examen salda la asignatura que debe del año anterior. Se aprueba con ${minPassingScore}. Si lo reprueba, repite el grado que cursa.`;
-}
-
 export const hasCarriedSubjects = (row: ReinscriptionRowDto) => row.carriedSubjects.length > 0;
 
 export function listPendingExamRows(rows: readonly ReinscriptionRowDto[]): ReinscriptionRowDto[] {
@@ -732,59 +702,4 @@ export function listPendingExamRows(rows: readonly ReinscriptionRowDto[]): Reins
 
 export function describeCarriedCount(count: number): string {
   return `Debe ${count}`;
-}
-
-export function filterPendingExamRows(
-  rows: readonly ReinscriptionRowDto[],
-  filters: { status: PendingExamFilter; query: string },
-): ReinscriptionRowDto[] {
-  const search = normalize(filters.query);
-  return listPendingExamRows(rows).filter((row) => {
-    if (
-      filters.status !== "all" &&
-      !row.carriedSubjects.some((subject) => subject.status === filters.status)
-    ) {
-      return false;
-    }
-    return (
-      !search || [row.studentFullName, row.studentCode].some((v) => normalize(v).includes(search))
-    );
-  });
-}
-
-export const pendingExamDraftKey = (enrollmentId: string, subjectId: string) =>
-  `${enrollmentId}:${subjectId}`;
-export type PendingExamDrafts = Record<string, string>;
-
-export function resolvePendingExamInput(
-  subject: CarriedSubjectDto,
-  draft: string | undefined,
-): string {
-  return draft ?? formatRecoveryInput(subject.examScore);
-}
-
-export interface SavePendingExamRequest {
-  sourceEnrollmentId: string;
-  subjectId: string;
-  examScore: number | null;
-}
-
-export type PendingExamBuild =
-  { ok: true; request: SavePendingExamRequest; changed: boolean } | { ok: false; message: string };
-
-export function buildPendingExamRequest(
-  subject: CarriedSubjectDto,
-  draft: string | undefined,
-): PendingExamBuild {
-  const examScore = parseRecoveryScore(resolvePendingExamInput(subject, draft));
-  if (examScore === undefined) return { ok: false, message: "La nota debe estar entre 0 y 100." };
-  return {
-    ok: true,
-    changed: examScore !== subject.examScore,
-    request: {
-      sourceEnrollmentId: subject.sourceEnrollmentId,
-      subjectId: subject.subjectId,
-      examScore,
-    },
-  };
 }

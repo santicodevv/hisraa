@@ -37,7 +37,8 @@ export function CoursePromotionRow({
   const id = row.enrollmentId;
   const blocked = isAwaitingGrades(row);
   const resolved = s.resolve(row);
-  const editable = s.canDecide && !blocked;
+  const automatic = row.autoRepeats === true;
+  const editable = s.canDecide && !blocked && !automatic;
   const busy = s.busyId === id;
   const current = decidedResult(row);
   const reason = blocked ? awaitingGradesMessage(row) : promotionReasonText(row);
@@ -69,6 +70,7 @@ export function CoursePromotionRow({
               <span className={styles.pStatusPill} data-tone={statusTone}>
                 {current && RESULT_ICONS[current]}
                 {current ? promotionResultLabel(current) : "Por decidir"}
+                {automatic && " · automático"}
               </span>
               {reason && <span className={styles.pReason}>· {reason}</span>}
             </>
@@ -100,11 +102,16 @@ export function CoursePromotionRow({
           name={`promotion-result-${id}`}
           label={`Resultado de ${row.fullName}`}
           options={s.options}
-          value={blocked ? null : resolved.result}
+          value={blocked ? null : automatic ? "Repeats" : resolved.result}
           disabled={!editable || s.locked}
           onChange={(value) => s.choose(row, value)}
         />
-        {!blocked && decided && (
+        {automatic && (
+          <span className={styles.pMeta}>
+            Repite porque reprobó el examen y no tiene otra oportunidad.
+          </span>
+        )}
+        {!blocked && !automatic && decided && (
           <div className={styles.pActions}>
             <span className={styles.pMeta} data-saved={s.savedId === id}>
               <Check size={13} aria-hidden="true" className={styles.pCheck} />

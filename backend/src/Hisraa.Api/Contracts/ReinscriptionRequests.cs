@@ -101,6 +101,19 @@ public sealed class RecordCourseRecoveryRequestValidator : AbstractValidator<Rec
 
 public sealed record RecordPendingExamRequest(Guid SourceEnrollmentId, Guid SubjectId, decimal? ExamScore);
 
+public sealed record GrantPendingExamRetryRequest(Guid SourceEnrollmentId, Guid SubjectId, string Reason);
+
+public sealed class GrantPendingExamRetryRequestValidator : AbstractValidator<GrantPendingExamRetryRequest>
+{
+    public GrantPendingExamRetryRequestValidator()
+    {
+        RuleFor(x => x.SourceEnrollmentId).NotEmpty().WithMessage("Selecciona el estudiante.");
+        RuleFor(x => x.SubjectId).NotEmpty().WithMessage("Selecciona la asignatura.");
+        RuleFor(x => x.Reason).NotEmpty().WithMessage("Escribe el motivo de la nueva oportunidad.")
+            .MinimumLength(3).MaximumLength(300);
+    }
+}
+
 public sealed class RecordPendingExamRequestValidator : AbstractValidator<RecordPendingExamRequest>
 {
     public RecordPendingExamRequestValidator()

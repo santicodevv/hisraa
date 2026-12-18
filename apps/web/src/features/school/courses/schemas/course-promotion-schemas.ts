@@ -1,4 +1,5 @@
 import type {
+  CarriedSubjectDto,
   ReinscriptionResult,
   ReinscriptionRuleDto,
   RecoveryStatus,
@@ -32,6 +33,28 @@ export interface PromotionRowDto {
   suggestionReason: string | null;
   failedSubjects: PromotionFailedSubjectDto[];
   decision: PromotionDecisionDto | null;
+  /** Asignaturas que debe del año anterior, con el estado de su examen. */
+  carriedSubjects?: CarriedSubjectDto[] | null;
+  /** Reprobó un examen de asignatura pendiente sin nueva oportunidad: repite sin decisión del tutor. */
+  autoRepeats?: boolean;
+}
+
+type CarriedRow = Pick<PromotionRowDto, "carriedSubjects">;
+
+/** Exámenes de asignaturas pendientes que todavía no se aprueban ni se reprueban. */
+export function pendingExams(row: CarriedRow): CarriedSubjectDto[] {
+  return (row.carriedSubjects ?? []).filter((subject) => subject.status === "Pending");
+}
+
+/** "Matemáticas (2026-2027): examen reprobado, intento 1" */
+export function describeCarriedSubject(subject: CarriedSubjectDto): string {
+  const state =
+    subject.status === "Failed"
+      ? "examen reprobado"
+      : subject.status === "Passed"
+        ? "examen aprobado"
+        : "examen pendiente";
+  return `${subject.subjectName} (${subject.originYearCode}): ${state}, intento ${subject.attempt ?? 1}`;
 }
 
 export interface CoursePromotionDto {
@@ -75,12 +98,24 @@ export function isPromotionOption(result: ReinscriptionResult): result is Promot
   return result in OPTION_LABELS;
 }
 
-/** Faltan notas o recuperaciones: aún no se puede decidir. */
-export function isAwaitingGrades(row: Pick<PromotionRowDto, "suggestedResult">): boolean {
-  return row.suggestedResult === "Incomplete" || row.suggestedResult === "PendingRecovery";
+/** Faltan notas, recuperaciones o un examen de asignatura pendiente: aún no se puede decidir. */
+export function isAwaitingGrades(
+  row: Pick<PromotionRowDto, "suggestedResult" | "autoRepeats"> & CarriedRow,
+): boolean {
+  if (row.autoRepeats) return false;
+  return (
+    pendingExams(row).length > 0 ||
+    row.suggestedResult === "Incomplete" ||
+    row.suggestedResult === "PendingRecovery"
+  );
 }
 
-export function awaitingGradesMessage(row: Pick<PromotionRowDto, "suggestedResult">): string {
+export function awaitingGradesMessage(
+  row: Pick<PromotionRowDto, "suggestedResult"> & CarriedRow,
+): string {
+  const exams = pendingExams(row);
+  if (exams.length > 0)
+    return `${exams.map(describeCarriedSubject).join("; ")}. Podrás decidir cuando lo apruebe.`;
   return row.suggestedResult === "PendingRecovery"
     ? "Faltan recuperaciones por registrar. Podrás decidir cuando estén completas."
     : "Faltan notas por publicar. Podrás decidir cuando estén completas.";
@@ -181,18 +216,21 @@ export const PROMOTION_FILTER_LABELS: Record<PromotionFilter, string> = {
 };
 
 /** Resultado vigente: solo la decisión del tutor; el sistema no propone resultados. */
-export function decidedResult(row: Pick<PromotionRowDto, "decision">): PromotionOption | null {
+export function decidedResult(
+  row: Pick<PromotionRowDto, "decision" | "autoRepeats">,
+): PromotionOption | null {
+  if (row.autoRepeats) return "Repeats";
   return row.decision?.result ?? null;
 }
 
 export function matchesPromotionFilter(row: PromotionRowDto, filter: PromotionFilter): boolean {
   switch (filter) {
     case "decided":
-      return row.decision !== null;
+      return decidedResult(row) !== null;
     case "blocked":
       return isAwaitingGrades(row);
     case "undecided":
-      return row.decision === null && !isAwaitingGrades(row);
+      return decidedResult(row) === null && !isAwaitingGrades(row);
     default:
       return true;
   }
@@ -216,7 +254,7 @@ export function promotionCounts(rows: readonly PromotionRowDto[]): PromotionCoun
     results: { Promoted: 0, PromotedWithPending: 0, SpecialEvaluation: 0, Repeats: 0 },
   };
   for (const row of rows) {
-    if (row.decision) counts.decided += 1;
+    if (decidedResult(row)) counts.decided += 1;
     if (isAwaitingGrades(row)) {
       counts.blocked += 1;
       continue;
@@ -248,12 +286,10 @@ export const PROMOTION_OPTION_LABELS: Record<PromotionOption, { long: string; sh
 
 /** Hechos de la fila para que el tutor decida: materias reprobadas o aprobación completa. */
 export function promotionReasonText(
-  row: Pick<PromotionRowDto, "suggestionReason" | "failedSubjects">,
+  row: Pick<PromotionRowDto, "failedSubjects"> & CarriedRow,
 ): string {
-  const carried =
-    row.suggestionReason === "CarriedSubjectFailed"
-      ? "Reprobó el examen de una asignatura pendiente del año anterior."
-      : null;
+  const burned = (row.carriedSubjects ?? []).filter((subject) => subject.status === "Failed");
+  const carried = burned.length ? burned.map(describeCarriedSubject).join("; ") : null;
   if (row.failedSubjects.length > 0) {
     const failed = `Reprobó: ${row.failedSubjects.map((subject) => subject.name).join(", ")}`;
     return carried ? `${failed}. ${carried}` : failed;
@@ -261,7 +297,8 @@ export function promotionReasonText(
   return carried ?? "Aprobó todas las materias";
 }
 
-export function blockedTitle(row: Pick<PromotionRowDto, "suggestedResult">): string {
+export function blockedTitle(row: Pick<PromotionRowDto, "suggestedResult"> & CarriedRow): string {
+  if (pendingExams(row).length > 0) return "Bloqueado: Examen pendiente";
   return row.suggestedResult === "PendingRecovery"
     ? "Bloqueado: Recuperación pendiente"
     : "Bloqueado: Notas incompletas";
