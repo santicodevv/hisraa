@@ -1,5 +1,5 @@
 "use client";
-import { CircleCheck, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SchoolIcon } from "@/components/shared/school-icon";
@@ -56,8 +56,6 @@ export function CoursePromotionTab({
         </div>
       </div>
     );
-  const accepting = s.bulk !== null;
-  const acceptDisabled = !s.canDecide || s.acceptableCount === 0 || s.locked;
   return (
     <section className={styles.pTab} aria-label="Promoción del curso" aria-busy={s.loading}>
       <CoursePromotionSummary
@@ -99,33 +97,7 @@ export function CoursePromotionTab({
             );
           })}
         </div>
-        <button
-          type="button"
-          className={styles.pAcceptAll}
-          disabled={acceptDisabled}
-          onClick={() => void s.acceptAll()}
-        >
-          <CircleCheck size={15} aria-hidden="true" />
-          {accepting ? (
-            `Aceptando… ${s.bulk?.done}/${s.bulk?.total}`
-          ) : (
-            <>
-              <span className={styles.pLongLabel}>
-                Aceptar todas las sugerencias ({s.acceptableCount})
-              </span>
-              <span className={styles.pShortLabel}>Aceptar sugerencias ({s.acceptableCount})</span>
-            </>
-          )}
-        </button>
       </div>
-      {accepting && (
-        <progress
-          className={styles.pProgress}
-          value={s.bulk?.done}
-          max={s.bulk?.total}
-          aria-label="Progreso de aceptación"
-        />
-      )}
       {s.paged.total === 0 ? (
         <div className={styles.emptySurface}>
           <EmptyState

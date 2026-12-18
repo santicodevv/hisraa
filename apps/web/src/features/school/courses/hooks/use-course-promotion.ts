@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSchoolFeedback } from "../../hooks/use-school-feedback";
 import { localizeReinscriptionProblem } from "../../reinscriptions/schemas/reinscription-schemas";
 import {
   clearCoursePromotionDecision,
@@ -8,7 +7,6 @@ import {
   saveCoursePromotionDecision,
 } from "../api/course-promotion-api";
 import {
-  acceptableRows,
   buildPromotionRequest,
   filterPromotionList,
   isAwaitingGrades,
@@ -31,7 +29,7 @@ function withoutKey<T>(record: Record<string, T>, key: string): Record<string, T
   return Object.fromEntries(Object.entries(record).filter(([item]) => item !== key));
 }
 
-/** Promoción del curso: sugerencia calculada y decisión final del tutor (0% JSX). */
+/** Promoción del curso: el tutor decide el resultado de cada estudiante (0% JSX). */
 export function useCoursePromotion(sectionId: string, csrfToken: string) {
   const [data, setData] = useState<CoursePromotionDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,13 +40,9 @@ export function useCoursePromotion(sectionId: string, csrfToken: string) {
   const [page, setPage] = useState(1);
   const [drafts, setDrafts] = useState<PromotionDrafts>({});
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
-  const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({});
   const [savedId, setSavedId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ tone: "success"; title: string } | null>(null);
   const [rowProblems, setRowProblems] = useState<Record<string, ProblemDetails>>({});
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useSchoolFeedback(feedback);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -82,9 +76,8 @@ export function useCoursePromotion(sectionId: string, csrfToken: string) {
   const filtered = useMemo(() => filterPromotionList(rows, query, filter), [rows, query, filter]);
   const paged = useMemo(() => paginatePromotionRows(filtered, page), [filtered, page]);
   const counts = useMemo(() => promotionCounts(rows), [rows]);
-  const acceptable = useMemo(() => acceptableRows(rows, available), [rows, available]);
   const canDecide = !!data?.canDecide;
-  const locked = busyId !== null || bulk !== null;
+  const locked = busyId !== null;
 
   function setQuery(value: string) {
     setQueryState(value);
@@ -104,12 +97,6 @@ export function useCoursePromotion(sectionId: string, csrfToken: string) {
       ...current,
       [enrollmentId]: localizeReinscriptionProblem({ ...result.problem, status: result.status }),
     }));
-  const changeNote = (enrollmentId: string, note: string) => {
-    clearRowProblem(enrollmentId);
-    setDrafts((current) => ({ ...current, [enrollmentId]: { ...current[enrollmentId], note } }));
-  };
-  const toggleNote = (enrollmentId: string) =>
-    setOpenNotes((current) => ({ ...current, [enrollmentId]: !current[enrollmentId] }));
 
   async function refresh() {
     const refreshed = await fetchCoursePromotion(sectionId);
@@ -124,54 +111,28 @@ export function useCoursePromotion(sectionId: string, csrfToken: string) {
   }
 
   /** Autoguardado de una fila: la selección se mueve de inmediato y se revierte si falla. */
-  async function persist(
-    row: PromotionRowDto,
-    request: SavePromotionDecisionRequest,
-    closeNote = false,
-  ) {
+  async function persist(row: PromotionRowDto, request: SavePromotionDecisionRequest) {
     const id = row.enrollmentId;
     clearRowProblem(id);
-    setDrafts((current) => ({ ...current, [id]: { ...current[id], result: request.result } }));
+    setDrafts((current) => ({ ...current, [id]: { result: request.result } }));
     setBusyId(id);
     const result = await saveCoursePromotionDecision(sectionId, id, request, csrfToken);
     if (!result.ok) {
       failRow(id, result);
-      setDrafts((current) => {
-        const { result: _discarded, ...rest } = current[id] ?? {};
-        void _discarded;
-        return { ...current, [id]: rest };
-      });
+      setDrafts((current) => withoutKey(current, id));
       setBusyId(null);
       return;
     }
     await refresh();
     setDrafts((current) => withoutKey(current, id));
-    if (closeNote) setOpenNotes((current) => ({ ...current, [id]: false }));
     setBusyId(null);
     flashSaved(id);
   }
 
   const choose = (row: PromotionRowDto, result: PromotionOption) => {
     if (!canDecide || locked || isAwaitingGrades(row)) return;
-    const build = buildPromotionRequest({ result, note: resolve(row).note, dirty: true });
+    const build = buildPromotionRequest({ result, note: "", dirty: true });
     if (build.ok) void persist(row, build.request);
-  };
-  const acceptSuggestion = (row: PromotionRowDto) => {
-    if (isAwaitingGrades(row)) return;
-    const suggested = row.suggestedResult;
-    if (available.includes(suggested as PromotionOption)) choose(row, suggested as PromotionOption);
-  };
-  const saveNote = (row: PromotionRowDto) => {
-    if (!canDecide || locked || isAwaitingGrades(row)) return;
-    const build = buildPromotionRequest(resolve(row));
-    if (!build.ok) {
-      setRowProblems((current) => ({
-        ...current,
-        [row.enrollmentId]: { title: "Datos inválidos", detail: build.message, status: 400 },
-      }));
-      return;
-    }
-    void persist(row, build.request, true);
   };
   const revert = async (row: PromotionRowDto) => {
     if (!canDecide || locked) return;
@@ -189,35 +150,6 @@ export function useCoursePromotion(sectionId: string, csrfToken: string) {
     setBusyId(null);
   };
 
-  /** Guarda la sugerencia de cada fila pendiente, una por una, y recarga al final. */
-  const acceptAll = async () => {
-    if (!canDecide || locked || acceptable.length === 0) return;
-    const targets = acceptable;
-    setBulk({ done: 0, total: targets.length });
-    let done = 0;
-    for (const row of targets) {
-      const result = await saveCoursePromotionDecision(
-        sectionId,
-        row.enrollmentId,
-        { result: row.suggestedResult as PromotionOption, note: "" },
-        csrfToken,
-      );
-      if (!result.ok) {
-        failRow(row.enrollmentId, result);
-        break;
-      }
-      done += 1;
-      setBulk({ done, total: targets.length });
-    }
-    await refresh();
-    setBulk(null);
-    if (done > 0)
-      setFeedback({
-        tone: "success",
-        title: `${done} ${done === 1 ? "sugerencia aceptada" : "sugerencias aceptadas"}`,
-      });
-  };
-
   return {
     data,
     loading,
@@ -232,16 +164,8 @@ export function useCoursePromotion(sectionId: string, csrfToken: string) {
     paged,
     setPage,
     counts,
-    acceptableCount: acceptable.length,
-    bulk,
-    acceptAll,
     resolve,
     choose,
-    acceptSuggestion,
-    changeNote,
-    saveNote,
-    toggleNote,
-    openNotes,
     revert,
     busyId,
     locked,
