@@ -6,6 +6,8 @@ import {
   filterStudents,
   linkedGuardianStudents,
   paginateRecords,
+  summarizeGuardianDirectory,
+  summarizeStudentDirectory,
   summarizeStudentGuardians,
 } from "./student-directory";
 
@@ -169,5 +171,53 @@ describe("paginación del directorio", () => {
     expect(paginateRecords(rows, -4).page).toBe(1);
     expect(paginateRecords(rows, 1, 0).rows).toHaveLength(1);
     expect(paginateRecords(rows, 1, Infinity).rows).toHaveLength(10);
+  });
+});
+
+describe("resumen numérico del directorio", () => {
+  it("calcula totales reales de activos, matriculados, sin matrícula e inactivos", () => {
+    const activeEnrollment = {
+      enrollmentId: randomUUID(),
+      academicYearId: randomUUID(),
+      academicYearCode: "2026-2027",
+      sectionId: randomUUID(),
+      sectionCode: "A",
+      gradeLevelCode: "P1",
+      gradeLevelName: "1.º de Primaria",
+      status: "Active" as const,
+    };
+    const counts = summarizeStudentDirectory([
+      student({ isActive: true, latestEnrollment: activeEnrollment }),
+      student({ isActive: true, latestEnrollment: null }),
+      student({ isActive: false, latestEnrollment: { ...activeEnrollment, status: "Withdrawn" } }),
+    ]);
+    expect(counts).toEqual({ all: 3, active: 2, enrolled: 1, unassigned: 2, inactive: 1 });
+  });
+
+  it("resume y filtra responsables con estudiantes y sin vínculos", () => {
+    const linked = guardian({ fullName: "Ana Madre", linkedStudentsCount: 1 });
+    const unlinked = guardian({ fullName: "Carlos Sin Hijos", linkedStudentsCount: 0 });
+    const child = student({
+      guardians: [
+        {
+          linkId: randomUUID(),
+          guardianId: linked.id,
+          fullName: linked.fullName,
+          email: linked.email,
+          phoneNumber: null,
+          relationshipType: "Madre",
+          hasAcademicAccess: true,
+          hasFinancialResponsibility: true,
+          hasPickupAuthorization: true,
+        },
+      ],
+    });
+    expect(summarizeGuardianDirectory([linked, unlinked], [child])).toEqual({
+      all: 2,
+      linked: 1,
+      unlinked: 1,
+    });
+    expect(filterGuardians([linked, unlinked], "", "linked", [child])).toEqual([linked]);
+    expect(filterGuardians([linked, unlinked], "", "unlinked", [child])).toEqual([unlinked]);
   });
 });

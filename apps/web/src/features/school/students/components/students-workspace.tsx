@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Upload } from "lucide-react";
+import { Plus, RefreshCw, Upload } from "lucide-react";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -12,7 +12,6 @@ import { StudentProfile } from "./student-profile";
 import { StudentActionDialog } from "./student-action-dialog";
 import { GuardianDirectory } from "./guardian-directory";
 import { EnrollmentDirectory } from "./enrollment-directory";
-import { StudentIcon } from "./student-icon";
 import { useGuardianDocuments } from "../hooks/use-guardian-documents";
 import { GuardianDocumentsPanel } from "./guardian-documents-panel";
 import { useStudentHealth } from "../hooks/use-student-health";
@@ -88,12 +87,12 @@ export function StudentsWorkspace({
   return (
     <div className={styles.workspace} aria-busy={s.isPending}>
       {!profile && (
-        <header className="flex flex-wrap items-center gap-4">
-          <div className="min-w-0 basis-full lg:flex-1 lg:basis-0">
-            <h1 className="text-school-page">
+        <header className={styles.pageHeader}>
+          <div className={styles.pageHeaderText}>
+            <h1 className={styles.pageTitle}>
               {area === "enrollments" ? "Matrículas" : guardian ? "Responsables" : "Estudiantes"}
             </h1>
-            <p className="text-school-body text-school-secondary mt-1.5">
+            <p className={styles.pageSubtitle}>
               {area === "enrollments"
                 ? "Consulta cupos y administra matrículas por sección y año escolar."
                 : guardian
@@ -101,22 +100,42 @@ export function StudentsWorkspace({
                   : "Expedientes permanentes, consultas y vínculos con responsables."}
             </p>
           </div>
-          <Button variant="outline" disabled={s.isPending} onClick={s.handleRefresh}>
-            <StudentIcon name="refresh" />
-            {s.isPending ? "Actualizando…" : "Actualizar"}
-          </Button>
-          {area !== "enrollments" && create && !guardian && (
-            <Button variant="outline" disabled={s.isPending} onClick={csvImport.openPanel}>
-              <Upload aria-hidden="true" />
-              Importar CSV
-            </Button>
-          )}
-          {area !== "enrollments" && create && (
-            <Button onClick={() => s.toggleDrawer(guardian ? "guardian" : "student")}>
-              <StudentIcon name="plus" />
-              {guardian ? "Nuevo responsable" : "Nuevo estudiante"}
-            </Button>
-          )}
+          <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={styles.secondaryAction}
+              disabled={s.isPending}
+              onClick={s.handleRefresh}
+            >
+              <RefreshCw
+                size={15}
+                aria-hidden="true"
+                className={s.isPending ? styles.spin : undefined}
+              />
+              {s.isPending ? "Actualizando…" : "Actualizar"}
+            </button>
+            {area !== "enrollments" && create && !guardian && (
+              <button
+                type="button"
+                className={styles.secondaryAction}
+                disabled={s.isPending}
+                onClick={csvImport.openPanel}
+              >
+                <Upload size={15} aria-hidden="true" />
+                Importar CSV
+              </button>
+            )}
+            {area !== "enrollments" && create && (
+              <button
+                type="button"
+                className={styles.primaryAction}
+                onClick={() => s.toggleDrawer(guardian ? "guardian" : "student")}
+              >
+                <Plus size={16} aria-hidden="true" />
+                {guardian ? "Nuevo responsable" : "Nuevo estudiante"}
+              </button>
+            )}
+          </div>
         </header>
       )}
       {problem && <ProblemAlert problem={problem} />}

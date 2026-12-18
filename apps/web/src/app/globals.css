@@ -25,7 +25,7 @@
   --radius-school-card: 1rem;
   --radius-school-panel: 1.25rem;
   --spacing-school-unit: 0.25rem;
-  --spacing-school-sidebar: 16.5rem;
+  --spacing-school-sidebar: 15rem;
   --spacing-school-content-x: 2.5rem;
   --spacing-school-content-y: 2.25rem;
   --spacing-school-panel: 30rem;
@@ -232,17 +232,22 @@ body {
   .school-sidebar-aside {
     width: var(--spacing-school-sidebar);
   }
-  @media (min-width: 48rem) {
+  @media (max-width: 1190px) {
+    [data-app-shell]:has(.school-sidebar-aside) {
+      --spacing-school-sidebar: 218px;
+    }
+  }
+  @media (min-width: 981px) {
     .school-sidebar-main {
       margin-left: var(--spacing-school-sidebar);
     }
   }
   html[data-school-sidebar="mini"] .school-sidebar-aside {
-    width: 78px;
+    width: 72px;
   }
-  @media (min-width: 48rem) {
+  @media (min-width: 981px) {
     html[data-school-sidebar="mini"] .school-sidebar-main {
-      margin-left: 78px;
+      margin-left: 72px;
     }
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -286,5 +291,46 @@ body {
     [data-ui="dialog"][open]::backdrop {
       background-color: transparent;
     }
+  }
+
+  /* Casilla nativa estilizada con Paleta Hisraa (sin caja negra del navegador). */
+  [data-ui="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    margin: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 5px;
+    background-color: #ffffff;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 12px 12px;
+    cursor: pointer;
+    transition:
+      background-color 140ms var(--ease-school-out),
+      border-color 140ms var(--ease-school-out),
+      box-shadow 140ms var(--ease-school-out),
+      transform 120ms var(--ease-school-out);
+  }
+  [data-ui="checkbox"]:hover:not(:disabled):not(:checked) {
+    border-color: #2563eb;
+    background-color: #eff6ff;
+  }
+  [data-ui="checkbox"]:checked {
+    border-color: #2563eb;
+    background-color: #2563eb;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.25 6.25L4.85 8.85L9.75 3.4' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  [data-ui="checkbox"]:checked:hover:not(:disabled) {
+    border-color: #1d4ed8;
+    background-color: #1d4ed8;
+  }
+  [data-ui="checkbox"]:active:not(:disabled) {
+    transform: scale(0.93);
+  }
+  [data-ui="checkbox"]:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
   }
 }

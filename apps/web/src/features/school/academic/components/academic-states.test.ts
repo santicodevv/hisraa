@@ -121,12 +121,12 @@ function panel(
   return renderToStaticMarkup(createElement(Harness));
 }
 describe("estados y permisos de organización académica", () => {
-  it("bloquea la ruta directa de crear año hasta cerrar el vigente", () => {
+  it("permite crear otro año aunque exista uno vigente e informa que nace cerrado", () => {
     const input = props();
     input.path = ["academic", "years", "new"];
     const html = render(input);
-    expect(html).toContain("Cierra el año escolar QA-YEAR antes de crear o reabrir otro");
-    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
+    expect(html).toContain("El año escolar se creará en estado cerrado.");
+    expect(html).not.toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
     expect(html).toContain("Cancelar");
   });
   it("el panel de docente conserva campos sin duplicar el aviso operacional del toast", () => {

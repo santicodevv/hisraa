@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-export function useMobileSidebar() {
+export function useMobileSidebar(desktopMinWidth = 768) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -10,7 +10,7 @@ export function useMobileSidebar() {
     if (!mobileOpen) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const media = window.matchMedia("(min-width: 768px)");
+    const media = window.matchMedia(`(min-width: ${desktopMinWidth}px)`);
     const closeOnDesktop = () => {
       if (media.matches) setMobileOpen(false);
     };
@@ -19,6 +19,6 @@ export function useMobileSidebar() {
       document.body.style.overflow = previous;
       media.removeEventListener("change", closeOnDesktop);
     };
-  }, [mobileOpen]);
+  }, [desktopMinWidth, mobileOpen]);
   return { setMobileOpen, dialogRef };
 }

@@ -39,7 +39,7 @@ export function AdmissionFormPanel({ state: s }: { state: AdmissionsWorkspaceSta
 
       <fieldset className="space-y-4">
         <legend className={styles.sectionTitle}>Grado solicitado</legend>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StudentFormField
             id="admission-year"
             label="Año escolar *"
@@ -99,7 +99,7 @@ export function AdmissionFormPanel({ state: s }: { state: AdmissionsWorkspaceSta
 
       <fieldset className="border-school-border space-y-4 border-t pt-4">
         <legend className={styles.sectionTitle}>Datos del estudiante</legend>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StudentFormField
             id="admission-firstName"
             label="Nombres *"
@@ -153,7 +153,7 @@ export function AdmissionFormPanel({ state: s }: { state: AdmissionsWorkspaceSta
             )}
           />
         </StudentFormField>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StudentFormField id="admission-sex" label="Sexo" error={errors.sex?.message}>
             <Controller
               name="sex"
@@ -187,7 +187,7 @@ export function AdmissionFormPanel({ state: s }: { state: AdmissionsWorkspaceSta
             />
           </StudentFormField>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StudentFormField
             id="admission-birthPlace"
             label="Lugar de nacimiento"
@@ -213,7 +213,7 @@ export function AdmissionFormPanel({ state: s }: { state: AdmissionsWorkspaceSta
             />
           </StudentFormField>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StudentFormField
             id="admission-province"
             label="Provincia"
@@ -263,7 +263,7 @@ export function AdmissionFormPanel({ state: s }: { state: AdmissionsWorkspaceSta
 
       <fieldset className="border-school-border space-y-4 border-t pt-4">
         <legend className={styles.sectionTitle}>Centro de procedencia</legend>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StudentFormField
             id="admission-previousSchool"
             label="Nombre del centro"
@@ -292,7 +292,7 @@ export function AdmissionFormPanel({ state: s }: { state: AdmissionsWorkspaceSta
 
       <fieldset className="border-school-border space-y-4 border-t pt-4">
         <legend className={styles.sectionTitle}>Tutor principal</legend>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StudentFormField
             id="admission-guardianName"
             label="Nombre completo *"
@@ -320,7 +320,7 @@ export function AdmissionFormPanel({ state: s }: { state: AdmissionsWorkspaceSta
             />
           </StudentFormField>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StudentFormField
             id="admission-guardianPhone"
             label="Teléfono"
@@ -376,8 +376,13 @@ export function AdmissionFormPanel({ state: s }: { state: AdmissionsWorkspaceSta
                 {s.requirements.map((item) => {
                   const checked = field.value.includes(item.id);
                   return (
-                    <label key={item.id} className={styles.checkRow}>
+                    <label
+                      key={item.id}
+                      className={styles.checkRow}
+                      data-checked={checked || undefined}
+                    >
                       <Checkbox
+                        className={styles.checkBox}
                         checked={checked}
                         disabled={busy}
                         onChange={() =>
@@ -388,15 +393,17 @@ export function AdmissionFormPanel({ state: s }: { state: AdmissionsWorkspaceSta
                           )
                         }
                       />
-                      <span className="min-w-0">
-                        <span className="text-school-button font-semibold">
-                          {item.displayName}
-                          {item.isMandatory ? " *" : ""}
+                      <span className={styles.checkContent}>
+                        <span className={styles.checkTitleRow}>
+                          <span className={styles.checkTitle}>{item.displayName}</span>
+                          {item.isMandatory && (
+                            <span className={styles.checkBadge} data-checked={checked || undefined}>
+                              {checked ? "Recibido" : "Obligatorio"}
+                            </span>
+                          )}
                         </span>
                         {item.description && (
-                          <span className="text-school-label text-school-secondary block">
-                            {item.description}
-                          </span>
+                          <span className={styles.checkDesc}>{item.description}</span>
                         )}
                       </span>
                     </label>

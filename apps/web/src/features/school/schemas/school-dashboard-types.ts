@@ -9,6 +9,7 @@ import type {
 import type { EffectiveAccess } from "@/features/subscriptions/schemas/subscription-schemas";
 
 export type SchoolDashboardYear = Pick<AcademicYearDto, "id" | "code" | "startDate" | "isClosed">;
+export type SchoolDashboardMonth = { key: string; label: string; count: number };
 export type SchoolDashboardSection = Pick<
   SectionCapacitySnapshotDto,
   | "sectionId"
@@ -25,9 +26,11 @@ export interface SchoolDashboardProblem {
 }
 export interface SchoolDashboardData {
   name: string;
+  tenantName?: string;
+  brandLogoUrl?: string | null;
   institutionStatus: InstitutionStatus;
   academic: { academicYears: SchoolDashboardYear[] } | null;
-  directory: { students: Pick<StudentDto, "id" | "isActive">[] } | null;
+  directory: { students: Pick<StudentDto, "id" | "isActive" | "createdAtUtc">[] } | null;
   enrollments: {
     enrollments: Pick<
       StudentEnrollmentDto,

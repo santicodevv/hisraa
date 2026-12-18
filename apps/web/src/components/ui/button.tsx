@@ -20,22 +20,22 @@ const sizes = {
 };
 const schoolTones = {
   default:
-    "school:border-transparent school:bg-school-ink school:text-school-surface school:shadow-none school:hover:bg-school-ink school:hover:opacity-80 school:active:bg-school-ink",
+    "school:border-transparent school:bg-[#2563EB] school:text-white school:shadow-xs school:shadow-blue-600/15 school:hover:bg-[#1D4ED8] school:active:bg-[#1E40AF]",
   outline:
-    "school:border-school-border school:bg-school-surface school:text-school-ink school:shadow-none school:hover:border-school-border school:hover:bg-school-app school:hover:text-school-ink",
+    "school:border-[#E2E8F0] school:bg-white school:text-[#0F172A] school:shadow-none school:hover:border-[#93C5FD] school:hover:bg-[#EFF6FF] school:hover:text-[#2563EB]",
   secondary:
-    "school:border-transparent school:bg-school-subtle school:text-school-ink school:hover:bg-school-subtle school:hover:opacity-80",
+    "school:border-transparent school:bg-[#F1F5F9] school:text-[#0F172A] school:hover:bg-[#EFF6FF] school:hover:text-[#2563EB]",
   ghost:
-    "school:border-transparent school:text-school-secondary school:hover:bg-school-subtle school:hover:text-school-ink",
+    "school:border-transparent school:text-[#52617A] school:hover:bg-[#EFF6FF] school:hover:text-[#2563EB]",
   destructive:
-    "school:bg-school-error school:text-school-surface school:hover:bg-school-error school:hover:opacity-80",
-  link: "school:text-school-ink",
+    "school:border-transparent school:bg-red-600 school:text-white school:hover:bg-red-700 school:active:bg-red-800",
+  link: "school:text-[#2563EB] school:hover:text-[#1D4ED8]",
 };
 const schoolSizes = {
-  default: "school:min-h-11 school:px-4.5 school:py-2.5",
-  sm: "school:min-h-9 school:px-3 school:py-2 school:text-school-small",
-  lg: "school:min-h-12 school:px-5 school:py-3",
-  icon: "school:size-10 school:min-h-10 school:p-2.5",
+  default: "school:min-h-10 school:px-4 school:py-2",
+  sm: "school:min-h-9 school:px-3 school:py-1.5 school:text-school-small",
+  lg: "school:min-h-11 school:px-5 school:py-2.5",
+  icon: "school:size-9 school:min-h-9 school:p-2",
 };
 type Appearance = { variant?: keyof typeof tones; size?: keyof typeof sizes; className?: string };
 export function buttonStyles({
@@ -48,7 +48,7 @@ export function buttonStyles({
     "inline-flex items-center justify-center gap-2 rounded-[9px] border font-semibold leading-5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-600 disabled:shadow-none [&_svg]:size-4 [&_svg]:shrink-0",
     tones[variant],
     sizes[size],
-    "school:rounded-school-control school:border-[1.5px] school:text-school-button school:transition-none school:focus-visible:outline-school-ink school:disabled:border-school-border school:disabled:bg-school-subtle school:disabled:text-school-muted school:disabled:opacity-100 school:[&_svg]:size-4.5",
+    "school:rounded-[10px] school:border school:text-school-button school:transition-colors school:duration-150 school:focus-visible:outline-[#38BDF8] school:disabled:border-[#E2E8F0] school:disabled:bg-[#F1F5F9] school:disabled:text-[#94A3B8] school:disabled:opacity-100 school:[&_svg]:size-4",
     schoolTones[variant],
     schoolSizes[size],
     className,

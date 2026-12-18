@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
+import { Plus, RefreshCw } from "lucide-react";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { useUnsavedChanges } from "@/features/platform/hooks/use-unsaved-changes";
-import { StudentIcon } from "../../students/components/student-icon";
 import { useAdmissionsWorkspace } from "../hooks/use-admissions-workspace";
 import type { AdmissionApplicationDto, DocumentRequirementDto } from "../schemas/admission-schemas";
 import type { AcademicYearDto, GradeLevelDto, ProblemDetails } from "@/lib/api/types";
@@ -32,24 +32,35 @@ export function AdmissionsWorkspace({ canRead, ...data }: Props) {
   const available = canRead && s.available;
   return (
     <div className={styles.workspace} aria-busy={s.isPending}>
-      <header className="flex flex-wrap items-center gap-4">
-        <div className="min-w-0 basis-full lg:flex-1 lg:basis-0">
-          <h1 className="text-school-page">Inscripciones</h1>
-          <p className="text-school-body text-school-secondary mt-1.5">
+      <header className={styles.pageHeader}>
+        <div className={styles.pageHeaderText}>
+          <h1 className={styles.pageTitle}>Inscripciones</h1>
+          <p className={styles.pageSubtitle}>
             Solicitudes de estudiantes nuevos. Al aceptarlas se crea el expediente.
           </p>
         </div>
         {available && (
-          <Button variant="outline" disabled={s.isPending} onClick={s.handleRefresh}>
-            <StudentIcon name="refresh" />
-            {s.isPending ? "Actualizando…" : "Actualizar"}
-          </Button>
-        )}
-        {available && s.canManage && (
-          <Button onClick={s.openCreate}>
-            <StudentIcon name="plus" />
-            Nueva solicitud
-          </Button>
+          <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={styles.secondaryAction}
+              disabled={s.isPending}
+              onClick={s.handleRefresh}
+            >
+              <RefreshCw
+                size={15}
+                className={s.isPending ? styles.spin : undefined}
+                aria-hidden="true"
+              />
+              {s.isPending ? "Actualizando…" : "Actualizar"}
+            </button>
+            {s.canManage && (
+              <button type="button" className={styles.primaryAction} onClick={s.openCreate}>
+                <Plus size={16} aria-hidden="true" />
+                Nueva solicitud
+              </button>
+            )}
+          </div>
         )}
       </header>
       {s.problem && (
@@ -64,7 +75,7 @@ export function AdmissionsWorkspace({ canRead, ...data }: Props) {
             <span>
               Se creó el expediente {s.accepted.studentCode} de {s.accepted.fullName}.
             </span>
-            <span className="flex gap-2">
+            <span className="flex items-center gap-2">
               {s.accepted.studentId && (
                 <Link className={styles.studentLink} href={`/students/${s.accepted.studentId}`}>
                   Ver expediente
@@ -78,10 +89,10 @@ export function AdmissionsWorkspace({ canRead, ...data }: Props) {
         </Alert>
       )}
       {!available ? (
-        <section className={styles.directory}>
+        <section className={styles.emptySurface}>
           <EmptyState
             variant="school"
-            className="animate-fade-in-up"
+            className="animate-fade-in-up flex-1"
             title={
               s.problem
                 ? "No se pudo cargar la información"
@@ -96,9 +107,14 @@ export function AdmissionsWorkspace({ canRead, ...data }: Props) {
             }
             action={
               s.problem && canRead ? (
-                <Button variant="outline" disabled={s.isPending} onClick={s.handleRefresh}>
+                <button
+                  type="button"
+                  className={styles.secondaryAction}
+                  disabled={s.isPending}
+                  onClick={s.handleRefresh}
+                >
                   Reintentar
-                </Button>
+                </button>
               ) : undefined
             }
           />

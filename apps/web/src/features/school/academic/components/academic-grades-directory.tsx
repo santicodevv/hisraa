@@ -1,8 +1,6 @@
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Plus, Users } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
-import { AcademicIcon } from "./academic-icon";
-import { Select } from "@/components/ui/select";
+import type { EducationalStage } from "@/lib/api/types";
 import {
   getEducationalStageMeta,
   getGradeCycleMeta,
@@ -14,6 +12,16 @@ import type { AcademicState } from "../hooks/use-academic-workspace";
 import type { SectionTutorEntry } from "../hooks/use-section-tutor";
 import { SectionTutorSummary } from "./section-tutor-summary";
 import styles from "./academic.module.css";
+
+type StageFilterValue = "all" | EducationalStage;
+
+const STAGE_TABS: { value: StageFilterValue; label: string }[] = [
+  { value: "all", label: "Todos" },
+  { value: "EarlyChildhood", label: "Inicial" },
+  { value: "Primary", label: "Primaria" },
+  { value: "Secondary", label: "Secundaria" },
+];
+
 export function AcademicGradesDirectory({
   state: s,
   canManage,
@@ -25,152 +33,250 @@ export function AcademicGradesDirectory({
   onManageTutor?: (sectionId: string) => void;
   tutors?: Record<string, SectionTutorEntry>;
 }) {
-  const grades = s.overview.gradeLevels.filter(
-    (item) => s.gradeFilterId === "all" || item.id === s.gradeFilterId,
-  );
-  const grade = s.overview.gradeLevels.find((item) => item.id === s.selectedGradeLevelId);
+  const stageFilter = (s.stageFilter ?? "all") as StageFilterValue;
+  const allGrades = s.overview.gradeLevels;
+  const stageCounts: Record<StageFilterValue, number> = {
+    all: allGrades.length,
+    EarlyChildhood: allGrades.filter((g) => g.stage === "EarlyChildhood").length,
+    Primary: allGrades.filter((g) => g.stage === "Primary").length,
+    Secondary: allGrades.filter((g) => g.stage === "Secondary").length,
+  };
+  const grades = allGrades.filter((item) => stageFilter === "all" || item.stage === stageFilter);
+  const grade =
+    grades.find((item) => item.id === s.selectedGradeLevelId) ??
+    allGrades.find((item) => item.id === s.selectedGradeLevelId);
+
+  const countSectionsForGrade = (gradeId: string) =>
+    s.overview.sections.filter(
+      (sec) =>
+        sec.gradeLevelId === gradeId &&
+        (s.selectedAcademicYearId === "all" ||
+          !s.selectedAcademicYearId ||
+          sec.academicYearId === s.selectedAcademicYearId),
+    ).length;
+
+  const canCreateSection = Boolean(grade && s.activeAcademicYear && !s.activeAcademicYear.isClosed);
+
+  const selectStage = (next: StageFilterValue) => {
+    s.setStageFilter?.(next);
+    const matching = allGrades.filter((item) => next === "all" || item.stage === next);
+    if (matching.length && !matching.some((item) => item.id === s.selectedGradeLevelId)) {
+      s.setSelectedGradeLevelId?.(matching[0].id);
+    }
+  };
+
   return (
-    <>
-      <div className={styles.filters}>
+    <div className={styles.gradesWrap}>
+      <div className={styles.gradesToolbar}>
         <AcademicYearFilter state={s} />
-        <Select
-          aria-label="Filtrar grado"
-          leadingLabel="Grado"
-          value={s.gradeFilterId}
-          onValueChange={(value) => {
-            s.setGradeFilterId(value);
-            s.setSelectedGradeLevelId(
-              value === "all" ? (s.overview.gradeLevels[0]?.id ?? "") : value,
+
+        <fieldset className={styles.filterGroup}>
+          <legend className="sr-only">Filtrar grados por nivel educativo</legend>
+          {STAGE_TABS.map((tab) => {
+            const active = stageFilter === tab.value;
+            return (
+              <label key={tab.value} className={styles.filterOption} data-active={active}>
+                <input
+                  type="radio"
+                  name="academic-grade-stage"
+                  value={tab.value}
+                  checked={active}
+                  onChange={() => selectStage(tab.value)}
+                  className="sr-only"
+                />
+                <span>
+                  {tab.label} ({stageCounts[tab.value]})
+                </span>
+              </label>
             );
-          }}
-          options={[
-            { value: "all", label: "Todos los grados" },
-            ...s.overview.gradeLevels.map((item) => ({ value: item.id, label: item.displayName })),
-          ]}
-        />
+          })}
+        </fieldset>
       </div>
+
       <div className={styles.gradeLayout}>
         <section className={styles.surface} aria-label="Grados">
           <div className={styles.panelHeading}>
-            <div>
-              <h2 className="text-school-card">Grados</h2>
-              <p className="text-school-small text-school-secondary mt-1">
-                {grades.length} grado{grades.length === 1 ? "" : "s"} registrado
-                {grades.length === 1 ? "" : "s"}
-              </p>
+            <div className={styles.panelTitleGroup}>
+              <h2 className={styles.panelTitle}>Grados</h2>
+              <span className={styles.countPill}>{grades.length}</span>
             </div>
           </div>
-          <div className={styles.gradeList}>
-            {grades.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                className={"ui-button " + styles.gradeItem}
-                aria-pressed={item.id === s.selectedGradeLevelId}
-                onClick={() => s.setSelectedGradeLevelId(item.id)}
-              >
-                <span className="text-school-button block font-semibold">{item.displayName}</span>
-                <span className="text-school-label text-school-secondary mt-1 block">
-                  {item.code} · {getEducationalStageMeta(item.stage).label}
-                  {item.cycle ? ` · ${getGradeCycleMeta(item.cycle).label}` : ""}
-                  {item.modality && item.modality !== "General"
-                    ? ` · ${getGradeModalityMeta(item.modality).label}`
-                    : ""}
-                </span>
-              </button>
-            ))}
-            {!grades.length && (
-              <p className="text-school-secondary text-school-small p-3">
-                No hay grados registrados.
-              </p>
-            )}
-          </div>
+
+          {!grades.length ? (
+            <p className={styles.gradeEmpty}>No hay grados registrados en este nivel.</p>
+          ) : (
+            <div className={styles.gradeList}>
+              {grades.map((item) => {
+                const secCount = countSectionsForGrade(item.id);
+                const selected = item.id === s.selectedGradeLevelId;
+                return (
+                  <button
+                    type="button"
+                    key={item.id}
+                    className={styles.gradeItem}
+                    aria-pressed={selected}
+                    onClick={() => s.setSelectedGradeLevelId(item.id)}
+                  >
+                    <span className={styles.gradeItemTop}>
+                      <span className={styles.gradeItemName}>{item.displayName}</span>
+                      <span
+                        className={styles.gradeItemCount}
+                        data-has-sections={secCount > 0 || undefined}
+                      >
+                        {secCount} {secCount === 1 ? "sec." : "sec."}
+                      </span>
+                    </span>
+                    <span className={styles.gradeItemMeta}>
+                      {item.code} · {getEducationalStageMeta(item.stage).label}
+                      {item.cycle ? ` · ${getGradeCycleMeta(item.cycle).label}` : ""}
+                      {item.modality && item.modality !== "General"
+                        ? ` · ${getGradeModalityMeta(item.modality).label}`
+                        : ""}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
+
         <section className={styles.surface} aria-label="Secciones del grado">
           <header className={styles.panelHeading}>
-            <div>
-              <h2 className="text-school-card">{grade?.displayName ?? "Secciones del grado"}</h2>
-              <p className="text-school-small text-school-secondary mt-1">
+            <div className="min-w-0">
+              <h2 className={styles.panelTitle}>{grade?.displayName ?? "Secciones del grado"}</h2>
+              <p className={styles.panelSubtitle}>
                 {s.filteredSections.length} sección{s.filteredSections.length === 1 ? "" : "es"}
-                {s.activeAcademicYear ? " en " + s.activeAcademicYear.code : ""}
+                {s.activeAcademicYear ? ` en ${s.activeAcademicYear.code}` : ""}
+                {grade?.cycle ? ` · ${getGradeCycleMeta(grade.cycle).label}` : ""}
               </p>
             </div>
             {canManage && (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className={styles.panelHeaderActions}>
                 {grade && (
-                  <Button
-                    variant="outline"
-                    disabled={s.isPending}
-                    onClick={() => s.openEditGradeLevel(grade)}
+                  <div
+                    className={styles.cardActionGroup}
+                    role="group"
+                    aria-label={`Acciones para ${grade.displayName}`}
                   >
-                    Editar grado
-                  </Button>
+                    <button
+                      type="button"
+                      className={styles.cardActionBtn}
+                      disabled={s.isPending}
+                      onClick={() => s.openEditGradeLevel(grade)}
+                    >
+                      Editar grado
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.cardActionBtn}
+                      data-danger="true"
+                      disabled={s.isPending || s.deletion.isDeleting}
+                      aria-label={`Eliminar grado ${grade.displayName}`}
+                      onClick={() =>
+                        s.deletion.request({
+                          kind: "grade",
+                          id: grade.id,
+                          label: grade.displayName,
+                        })
+                      }
+                    >
+                      Eliminar grado
+                    </button>
+                  </div>
                 )}
-                {grade && (
-                  <Button
-                    variant="outline"
-                    disabled={s.isPending || s.deletion.isDeleting}
-                    aria-label={`Eliminar grado ${grade.displayName}`}
-                    onClick={() =>
-                      s.deletion.request({ kind: "grade", id: grade.id, label: grade.displayName })
-                    }
-                  >
-                    Eliminar grado
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  disabled={!grade || !s.activeAcademicYear || s.activeAcademicYear.isClosed}
+                <button
+                  type="button"
+                  className={styles.compactPrimaryAction}
+                  disabled={!canCreateSection}
                   onClick={() => s.toggleDrawer("section")}
                 >
-                  <AcademicIcon name="plus-dark" />
+                  <Plus size={15} aria-hidden="true" />
                   Crear sección
-                </Button>
+                </button>
               </div>
             )}
           </header>
+
           {!s.filteredSections.length ? (
             <EmptyState
               variant="school"
+              className="animate-fade-in-up flex-1"
               title={grade ? "Aún no hay secciones" : "Selecciona o registra un grado"}
               description={
                 s.activeAcademicYear?.isClosed
                   ? "Este año está cerrado. Puedes consultar la estructura existente."
-                  : "Las secciones pertenecen a un grado y un año escolar."
+                  : "Crea la primera sección para asignar tutor, materias y estudiantes."
+              }
+              action={
+                canManage && canCreateSection ? (
+                  <button
+                    type="button"
+                    className={styles.primaryAction}
+                    onClick={() => s.toggleDrawer("section")}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    Crear sección
+                  </button>
+                ) : undefined
               }
             />
           ) : (
             <div className={styles.sections}>
-              {s.filteredSections.map((section) => {
+              {s.filteredSections.map((section, index) => {
                 const occupancy = s.sectionCapacities?.find(
                   (item) => item.sectionId === section.id,
                 );
+                const sectionYearClosed =
+                  s.overview.academicYears.find((year) => year.id === section.academicYearId)
+                    ?.isClosed !== false;
+                const shiftMeta = getSchoolShiftMeta(section.shift);
+                const ratio = occupancy
+                  ? Math.round(
+                      (occupancy.activeEnrollmentsCount / Math.max(1, occupancy.capacity)) * 100,
+                    )
+                  : null;
+                const occTone =
+                  ratio === null
+                    ? "normal"
+                    : ratio >= 100
+                      ? "full"
+                      : ratio >= 90
+                        ? "high"
+                        : "normal";
                 return (
-                  <article key={section.id} className={styles.section}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-school-card">Sección {section.code}</h3>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary">
-                          {getSchoolShiftMeta(section.shift).shortLabel}
-                        </Badge>
-                        {canManage &&
-                          s.overview.academicYears.find(
-                            (year) => year.id === section.academicYearId,
-                          )?.isClosed === false && (
-                            <Button
-                              variant="outline"
-                              size="sm"
+                  <article
+                    key={section.id}
+                    className={styles.sectionCard}
+                    style={{ animationDelay: `${Math.min(index, 8) * 25}ms` }}
+                  >
+                    <div className={styles.sectionHead}>
+                      <div className={styles.sectionTitleRow}>
+                        <h3 className={styles.sectionTitle}>Sección {section.code}</h3>
+                        <span className={styles.shiftChip} data-shift={section.shift}>
+                          {shiftMeta.shortLabel}
+                        </span>
+                      </div>
+                      {canManage && (
+                        <div
+                          className={styles.cardActionGroup}
+                          role="group"
+                          aria-label={`Acciones para sección ${section.code}`}
+                        >
+                          {!sectionYearClosed && (
+                            <button
+                              type="button"
+                              className={styles.cardActionBtn}
                               disabled={s.isPending}
                               aria-label={`Editar sección ${section.code}`}
                               onClick={() => s.openEditSection(section)}
                             >
                               Editar
-                            </Button>
+                            </button>
                           )}
-                        {canManage && (
-                          <Button
-                            variant="outline"
-                            size="sm"
+                          <button
+                            type="button"
+                            className={styles.cardActionBtn}
+                            data-danger="true"
                             disabled={s.isPending || s.deletion.isDeleting}
                             aria-label={`Eliminar sección ${section.code}`}
                             onClick={() =>
@@ -182,40 +288,46 @@ export function AcademicGradesDirectory({
                             }
                           >
                             Eliminar
-                          </Button>
-                        )}
-                      </div>
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <p className="text-school-small text-school-secondary mt-3">
-                      Año escolar {section.academicYearCode}
-                    </p>
+
                     <SectionTutorSummary
                       entry={tutors?.[section.id]}
                       sectionLabel={`${section.gradeLevelName} ${section.code}`}
-                      canManage={canManage && !!onManageTutor}
-                      disabled={
-                        s.isPending ||
-                        s.overview.academicYears.find((year) => year.id === section.academicYearId)
-                          ?.isClosed !== false
-                      }
+                      canManage={canManage && Boolean(onManageTutor)}
+                      disabled={s.isPending || sectionYearClosed}
                       onManage={onManageTutor ? () => onManageTutor(section.id) : undefined}
                     />
-                    <div className="mt-4 flex items-center gap-2">
+
+                    <div className={styles.occupancyBox} data-tone={occTone}>
                       {occupancy ? (
                         <>
+                          <div className={styles.occupancyMeta}>
+                            <span className={styles.occupancyLabel}>
+                              <Users size={12} aria-hidden="true" />
+                              Ocupación
+                            </span>
+                            <strong>
+                              {occupancy.activeEnrollmentsCount}/{occupancy.capacity}
+                              <span> ({ratio}%)</span>
+                            </strong>
+                          </div>
                           <progress
                             value={occupancy.activeEnrollmentsCount}
                             max={Math.max(1, occupancy.capacity)}
                             aria-label={`Ocupación de la sección ${section.code}`}
                           />
-                          <span className="text-school-label text-school-secondary shrink-0">
-                            {occupancy.activeEnrollmentsCount}/{occupancy.capacity}
-                          </span>
                         </>
                       ) : (
-                        <p className="text-school-label text-school-secondary">
-                          Capacidad registrada: {section.capacity}
-                        </p>
+                        <div className={styles.occupancyMeta}>
+                          <span className={styles.occupancyLabel}>
+                            <Users size={12} aria-hidden="true" />
+                            Capacidad registrada
+                          </span>
+                          <strong>{section.capacity} cupos</strong>
+                        </div>
                       )}
                     </div>
                   </article>
@@ -225,6 +337,6 @@ export function AcademicGradesDirectory({
           )}
         </section>
       </div>
-    </>
+    </div>
   );
 }

@@ -68,4 +68,40 @@ public sealed class CoursesController(ICourseService courseService, IReinscripti
         var result = await reinscriptionService.ClearPromotionDecisionAsync(HttpContext.GetAuthenticatedUserId(), sectionId, enrollmentId, cancellationToken);
         return result.IsSuccess ? NoContent() : this.ToProblemResult(result.Error);
     }
+
+    /// <summary>Estudiantes reprobados en una materia del curso para registrar completiva y extraordinaria.</summary>
+    [HttpGet("{sectionId:guid}/subjects/{subjectId:guid}/recoveries")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicCoursesRead)]
+    public async Task<ActionResult<CourseSubjectRecoveryDto>> GetSubjectRecoveries(
+        Guid sectionId,
+        Guid subjectId,
+        CancellationToken cancellationToken)
+    {
+        var result = await reinscriptionService.GetCourseSubjectRecoveriesAsync(sectionId, subjectId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    /// <summary>Registra completiva y extraordinaria de un estudiante en la materia del curso (docente asignado o administración).</summary>
+    [HttpPut("{sectionId:guid}/subjects/{subjectId:guid}/recoveries/{enrollmentId:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicCoursesRead)]
+    public async Task<ActionResult<CourseRecoveryRowDto>> RecordSubjectRecovery(
+        Guid sectionId,
+        Guid subjectId,
+        Guid enrollmentId,
+        [FromBody] RecordCourseRecoveryRequest request,
+        [FromServices] IValidator<RecordCourseRecoveryRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var result = await reinscriptionService.RecordCourseRecoveryAsync(
+            HttpContext.GetAuthenticatedUserId(),
+            new RecordCourseRecoveryCommand(sectionId, subjectId, enrollmentId, request.CompletiveScore, request.ExtraordinaryScore),
+            cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
 }

@@ -52,7 +52,8 @@ public sealed class AcademicYear : TenantScopedEntity
         string code,
         string name,
         DateOnly startDate,
-        DateOnly endDate)
+        DateOnly endDate,
+        bool isClosed = false)
     {
         if (tenantId == Guid.Empty)
         {
@@ -77,7 +78,7 @@ public sealed class AcademicYear : TenantScopedEntity
             Name = name.Trim(),
             StartDate = startDate,
             EndDate = endDate,
-            IsClosed = false
+            IsClosed = isClosed
         });
     }
 

@@ -101,37 +101,36 @@ const openYear: AcademicStructureOverviewDto["academicYears"][number] = {
 };
 
 describe("un único año escolar abierto", () => {
-  it("avisa cuál cerrar al intentar crear otro y no abre el formulario", () => {
+  it("permite abrir el formulario y crear otro año cerrado aunque exista uno vigente", async () => {
+    mocks.createYear.mockResolvedValue({
+      ok: true,
+      status: 201,
+      data: { ...openYear, id: "year-next", code: "2027-2028", isClosed: true },
+    });
     const s = state({ ...overview, academicYears: [openYear] });
     s.toggleDrawer("year");
-    expect(mocks.stateUpdates).toHaveBeenLastCalledWith({
-      tone: "error",
-      title: "Cierra el año escolar vigente",
-      detail: s.yearCreationBlockedReason,
-      status: 409,
-    });
-    expect(mocks.stateUpdates).not.toHaveBeenCalledWith("year");
-  });
-  it("no envía otro año aunque sus fechas sean posteriores al abierto", async () => {
-    const s = state({ ...overview, academicYears: [openYear] });
-    const reset = vi.spyOn(s.yearForm, "reset");
+    expect(mocks.stateUpdates).toHaveBeenLastCalledWith("year");
     s.yearForm.setValue("code", "2027-2028");
     s.yearForm.setValue("name", "Año escolar siguiente");
     s.yearForm.setValue("startDate", "2027-08-01");
     s.yearForm.setValue("endDate", "2028-06-30");
     await s.submitCreateYear();
     await Promise.all(mocks.transitions);
-    expect(mocks.createYear).not.toHaveBeenCalled();
-    expect(mocks.stateUpdates).toHaveBeenCalledWith(
-      expect.objectContaining({ tone: "error", detail: s.yearCreationBlockedReason }),
+    expect(mocks.createYear).toHaveBeenCalledWith(
+      {
+        code: "2027-2028",
+        name: "Año escolar siguiente",
+        startDate: "2027-08-01",
+        endDate: "2028-06-30",
+      },
+      "csrf-qa",
     );
-    expect(reset).not.toHaveBeenCalled();
   });
-  it("bloquea reabrir otro año, pero permite solicitar el cierre del vigente", () => {
+  it("bloquea abrir otro año mientras haya uno vigente, pero permite cerrar el vigente", () => {
     const s = state({ ...overview, academicYears: [openYear] });
     s.handleToggleYearStatus("year-closed", "2025-2026", true);
     expect(mocks.stateUpdates).toHaveBeenLastCalledWith(
-      expect.objectContaining({ tone: "error", detail: s.yearCreationBlockedReason }),
+      expect.objectContaining({ tone: "error", detail: s.yearReopenBlockedReason }),
     );
     expect(mocks.stateUpdates).not.toHaveBeenCalledWith(
       expect.objectContaining({ id: "year-closed" }),
@@ -144,10 +143,10 @@ describe("un único año escolar abierto", () => {
       closed: false,
     });
   });
-  it("permite crear y solicitar reapertura cuando todos los años están cerrados", () => {
+  it("permite crear y abrir cuando todos los años están cerrados", () => {
     const closedYear = { ...openYear, isClosed: true };
     const s = state({ ...overview, academicYears: [closedYear] });
-    expect(s.yearCreationBlockedReason).toBeNull();
+    expect(s.yearReopenBlockedReason).toBeNull();
     s.toggleDrawer("year");
     expect(mocks.stateUpdates).toHaveBeenLastCalledWith("year");
     s.handleToggleYearStatus(closedYear.id, closedYear.code, true);

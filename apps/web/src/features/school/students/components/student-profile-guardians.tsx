@@ -1,11 +1,9 @@
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { BookOpenCheck, Car, CircleDollarSign, Plus, UserPlus } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
-import { StudentIcon } from "./student-icon";
-import { studentInitials } from "../schemas/student-directory";
 import type { ReturnTypeOfStudents } from "../hooks/use-students-workspace";
 import type { GuardianDocumentsState } from "../hooks/use-guardian-documents";
 import styles from "./students.module.css";
+
 export function StudentProfileGuardians({
   state: s,
   canManage,
@@ -17,83 +15,140 @@ export function StudentProfileGuardians({
 }) {
   const student = s.selectedStudent;
   if (!student) return null;
+
   return (
-    <section aria-label="Responsables del estudiante" className="space-y-4">
+    <section aria-label="Responsables del estudiante" className={styles.tabSection}>
+      <header className={styles.tabSectionHead}>
+        <div>
+          <h2 className={styles.profileCardTitle}>Responsables vinculados</h2>
+          <p className={styles.profileCardDesc}>
+            Padres, madres o tutores con autorización sobre este expediente.
+          </p>
+        </div>
+        {canManage && (
+          <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={styles.secondaryAction}
+              disabled={s.isPending}
+              onClick={() => s.toggleDrawer("guardian")}
+            >
+              <UserPlus size={15} aria-hidden="true" />
+              Nuevo responsable
+            </button>
+            <button
+              id={s.linkGuardianButtonId}
+              type="button"
+              className={styles.primaryAction}
+              disabled={s.isPending}
+              onClick={() => s.toggleDrawer("link-guardian")}
+            >
+              <Plus size={16} aria-hidden="true" />
+              Vincular responsable
+            </button>
+          </div>
+        )}
+      </header>
+
       {student.guardians.length ? (
-        student.guardians.map((g) => (
-          <article key={g.linkId} className={`${styles.guardianCard} flex-wrap`}>
-            <span className={styles.avatar}>{studentInitials(g.fullName)}</span>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-school-body font-semibold">{g.fullName}</h2>
-              <p className="text-school-small text-school-secondary mt-1 break-words">
-                {[
-                  g.relationshipType,
-                  g.email || null,
-                  g.phoneNumber || null,
-                  g.nationalIdNumber ? `Cédula ${g.nationalIdNumber}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {g.hasAcademicAccess && <Badge variant="secondary">Acceso académico</Badge>}
-              {g.hasFinancialResponsibility && (
-                <Badge variant="secondary">Responsabilidad financiera</Badge>
-              )}
-              {g.hasPickupAuthorization && <Badge variant="secondary">Recogida autorizada</Badge>}
-            </div>
-            {documents?.canRead && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={s.isPending}
-                aria-label={`Ver documentos de ${g.fullName}`}
-                onClick={() => documents.open(g.guardianId, g.fullName)}
+        <ul className={styles.cardList}>
+          {student.guardians.map((g, index) => {
+            const contactLine = [
+              g.phoneNumber || null,
+              g.email || null,
+              g.nationalIdNumber ? `Cédula ${g.nationalIdNumber}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+
+            const hasActions = Boolean(documents?.canRead || canManage);
+
+            return (
+              <li
+                key={g.linkId}
+                className={styles.studentCard}
+                style={{ animationDelay: `${Math.min(index, 8) * 25}ms` }}
               >
-                Documentos
-              </Button>
-            )}
-            {canManage && (
-              <Button
-                variant="outline"
-                size="sm"
-                className={styles.unlinkGuardian}
-                disabled={s.isPending}
-                aria-label={`Desvincular a ${g.fullName}`}
-                onClick={() => s.handleUnlinkGuardian(student.id, g.guardianId, g.fullName)}
-              >
-                Desvincular
-              </Button>
-            )}
-          </article>
-        ))
+                <div className={styles.cardMain}>
+                  <div className={styles.cardTitleLine}>
+                    <h3 className={styles.cardName}>{g.fullName}</h3>
+                    <span className={styles.cardCode}>· {g.relationshipType}</span>
+                  </div>
+
+                  {contactLine && <p className={styles.cardDetail}>{contactLine}</p>}
+
+                  {(g.hasAcademicAccess ||
+                    g.hasFinancialResponsibility ||
+                    g.hasPickupAuthorization) && (
+                    <ul className={styles.chipRow} aria-label="Autorizaciones">
+                      {g.hasAcademicAccess && (
+                        <li className={styles.infoChip} data-tone="section">
+                          <BookOpenCheck size={12} aria-hidden="true" />
+                          Acceso académico
+                        </li>
+                      )}
+                      {g.hasFinancialResponsibility && (
+                        <li className={styles.infoChip} data-tone="success">
+                          <CircleDollarSign size={12} aria-hidden="true" />
+                          Responsabilidad financiera
+                        </li>
+                      )}
+                      {g.hasPickupAuthorization && (
+                        <li className={styles.infoChip} data-tone="warning">
+                          <Car size={12} aria-hidden="true" />
+                          Recogida autorizada
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+
+                {hasActions && (
+                  <div className={styles.cardSide}>
+                    <div
+                      className={styles.cardActionGroup}
+                      role="group"
+                      aria-label={`Acciones para ${g.fullName}`}
+                    >
+                      {documents?.canRead && (
+                        <button
+                          type="button"
+                          className={styles.cardActionBtn}
+                          disabled={s.isPending}
+                          aria-label={`Ver documentos de ${g.fullName}`}
+                          onClick={() => documents.open(g.guardianId, g.fullName)}
+                        >
+                          Documentos
+                        </button>
+                      )}
+                      {canManage && (
+                        <button
+                          type="button"
+                          className={styles.cardActionBtn}
+                          data-danger="true"
+                          disabled={s.isPending}
+                          aria-label={`Desvincular a ${g.fullName}`}
+                          onClick={() =>
+                            s.handleUnlinkGuardian(student.id, g.guardianId, g.fullName)
+                          }
+                        >
+                          Desvincular
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       ) : (
-        <div className="bg-school-surface rounded-school-card">
+        <div className={styles.emptySurface}>
           <EmptyState
             variant="school"
             title="Sin responsables vinculados"
             description="Vincula un responsable registrado al expediente."
           />
-        </div>
-      )}
-      {canManage && (
-        <div className="flex flex-wrap gap-3">
-          <Button
-            id={s.linkGuardianButtonId}
-            disabled={s.isPending}
-            onClick={() => s.toggleDrawer("link-guardian")}
-          >
-            <StudentIcon name="plus" />
-            Vincular responsable
-          </Button>
-          <Button
-            disabled={s.isPending}
-            variant="outline"
-            onClick={() => s.toggleDrawer("guardian")}
-          >
-            Nuevo responsable
-          </Button>
         </div>
       )}
     </section>

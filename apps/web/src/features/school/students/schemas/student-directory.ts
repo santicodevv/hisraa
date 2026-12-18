@@ -1,6 +1,28 @@
 import type { GuardianDto, StudentDto, StudentGuardianSummaryDto } from "@/lib/api/types";
 
 export type StudentStatusFilter = "all" | "active" | "inactive" | "unassigned";
+
+export interface StudentDirectoryCounts {
+  all: number;
+  active: number;
+  enrolled: number;
+  unassigned: number;
+  inactive: number;
+}
+
+export function summarizeStudentDirectory(students: readonly StudentDto[]): StudentDirectoryCounts {
+  let active = 0;
+  let enrolled = 0;
+  let unassigned = 0;
+  let inactive = 0;
+  for (const student of students) {
+    if (student.isActive) active += 1;
+    else inactive += 1;
+    if (student.latestEnrollment?.status === "Active") enrolled += 1;
+    else unassigned += 1;
+  }
+  return { all: students.length, active, enrolled, unassigned, inactive };
+}
 const normalize = (value: string) =>
   value
     .normalize("NFD")
@@ -25,18 +47,55 @@ export function filterStudents(
     );
   });
 }
-export function filterGuardians(guardians: readonly GuardianDto[], query: string) {
+export type GuardianLinkFilter = "all" | "linked" | "unlinked";
+
+export interface GuardianDirectoryCounts {
+  all: number;
+  linked: number;
+  unlinked: number;
+}
+
+function hasLinkedStudents(guardian: GuardianDto, students: readonly StudentDto[]) {
+  return students.length > 0
+    ? linkedGuardianStudents(students, guardian.id).length > 0
+    : guardian.linkedStudentsCount > 0;
+}
+
+export function summarizeGuardianDirectory(
+  guardians: readonly GuardianDto[],
+  students: readonly StudentDto[],
+): GuardianDirectoryCounts {
+  let linked = 0;
+  let unlinked = 0;
+  for (const guardian of guardians) {
+    if (hasLinkedStudents(guardian, students)) linked += 1;
+    else unlinked += 1;
+  }
+  return { all: guardians.length, linked, unlinked };
+}
+
+export function filterGuardians(
+  guardians: readonly GuardianDto[],
+  query: string,
+  linkFilter: GuardianLinkFilter = "all",
+  students: readonly StudentDto[] = [],
+) {
   const search = normalize(query);
-  return guardians.filter(
-    (guardian) =>
+  return guardians.filter((guardian) => {
+    if (linkFilter === "linked" && !hasLinkedStudents(guardian, students)) return false;
+    if (linkFilter === "unlinked" && hasLinkedStudents(guardian, students)) return false;
+    return (
       !search ||
       [
         guardian.fullName,
         guardian.email ?? "",
         guardian.nationalIdNumber ?? "",
         guardian.phoneNumber ?? "",
-      ].some((value) => normalize(value).includes(search)),
-  );
+        guardian.secondaryPhoneNumber ?? "",
+        guardian.occupation ?? "",
+      ].some((value) => normalize(value).includes(search))
+    );
+  });
 }
 export function linkedGuardianStudents(students: readonly StudentDto[], guardianId: string) {
   return students.filter((student) =>
@@ -80,4 +139,16 @@ export function formatStudentDate(value: string) {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+export function formatStudentShortDate(isoValue: string) {
+  const date = new Date(isoValue);
+  if (!Number.isFinite(date.getTime())) return "";
+  return date
+    .toLocaleDateString("es-DO", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    })
+    .replace(/\.$/, "");
 }

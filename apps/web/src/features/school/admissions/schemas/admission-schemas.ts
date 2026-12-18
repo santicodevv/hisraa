@@ -321,3 +321,24 @@ export function filterAdmissions(
     );
   });
 }
+
+export interface AdmissionCounts {
+  Pending: number;
+  Accepted: number;
+  Rejected: number;
+  all: number;
+}
+
+export function summarizeAdmissions(
+  admissions: readonly AdmissionApplicationDto[],
+): AdmissionCounts {
+  let Pending = 0;
+  let Accepted = 0;
+  let Rejected = 0;
+  for (const item of admissions) {
+    if (item.status === "Pending") Pending += 1;
+    else if (item.status === "Accepted") Accepted += 1;
+    else if (item.status === "Rejected") Rejected += 1;
+  }
+  return { Pending, Accepted, Rejected, all: admissions.length };
+}

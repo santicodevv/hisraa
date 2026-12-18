@@ -1,188 +1,165 @@
-import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { SegmentedControl } from "@/components/ui/segmented-control";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ArrowLeft, ArrowRight, Plus, Search } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StudentIcon } from "../../students/components/student-icon";
 import {
   ADMISSION_STATUS_FILTER_OPTIONS,
-  ADMISSION_STATUS_META,
+  type AdmissionStatusFilter,
 } from "../schemas/admission-schemas";
 import type { AdmissionsWorkspaceState } from "../hooks/use-admissions-workspace";
+import { AdmissionRow } from "./admission-row";
 import styles from "./admissions.module.css";
 
-function contactOf(guardianPhone?: string | null, guardianEmail?: string | null) {
-  return [guardianPhone, guardianEmail].filter(Boolean).join(" · ");
+function getPageWindow(
+  current: number,
+  totalPages: number,
+): (number | "ellipsis-left" | "ellipsis-right")[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+  const items: (number | "ellipsis-left" | "ellipsis-right")[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(totalPages - 1, current + 1);
+  if (start > 2) items.push("ellipsis-left");
+  for (let p = start; p <= end; p += 1) items.push(p);
+  if (end < totalPages - 1) items.push("ellipsis-right");
+  items.push(totalPages);
+  return items;
 }
 
 export function AdmissionList({ state: s }: { state: AdmissionsWorkspaceState }) {
+  const { rows, page, pages, total } = s.paged;
+  const start = total === 0 ? 0 : (page - 1) * 10 + 1;
+  const end = total === 0 ? 0 : Math.min(total, start + rows.length - 1);
+  const rangeLabel =
+    total === 1 ? "Mostrando 1 solicitud" : `Mostrando ${start}–${end} de ${total} solicitudes`;
+
   return (
-    <section className={styles.directory} aria-label="Solicitudes de inscripción">
-      <div className={styles.filters}>
-        <SegmentedControl
-          name="admission-status"
-          label="Filtrar por estado"
-          options={ADMISSION_STATUS_FILTER_OPTIONS}
-          value={s.statusFilter}
-          onValueChange={(value) => s.setStatusFilter(value as typeof s.statusFilter)}
-        />
-        <div className={styles.search}>
-          <span className={styles.searchIcon}>
-            <StudentIcon name="search" />
-          </span>
-          <Input
+    <section className={styles.directoryView} aria-label="Solicitudes de inscripción">
+      <div className={styles.toolbar}>
+        <div className={styles.searchField}>
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
             aria-label="Buscar solicitudes"
-            placeholder="Buscar estudiante o tutor"
+            placeholder="Buscar por estudiante o tutor…"
             value={s.query}
             onChange={(event) => s.setQuery(event.target.value)}
+            className={styles.searchInput}
           />
         </div>
+
+        <fieldset className={styles.filterGroup}>
+          <legend className="sr-only">Filtrar por estado</legend>
+          {ADMISSION_STATUS_FILTER_OPTIONS.map((option) => {
+            const active = s.statusFilter === option.value;
+            const count = s.counts[option.value as AdmissionStatusFilter];
+            return (
+              <label key={option.value} className={styles.filterOption} data-active={active}>
+                <input
+                  type="radio"
+                  name="admission-status"
+                  value={option.value}
+                  checked={active}
+                  onChange={() => s.setStatusFilter(option.value)}
+                  className="sr-only"
+                />
+                <span>
+                  {option.label} ({count})
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
       </div>
-      {!s.filtered.length ? (
-        <EmptyState
-          variant="school"
-          className="animate-fade-in-up flex-1"
-          icon={<StudentIcon name="empty-students" />}
-          title={
-            s.admissions.length ? "Sin solicitudes coincidentes" : "Todavía no hay solicitudes"
-          }
-          description={
-            s.admissions.length
-              ? "Prueba otro estado o cambia la búsqueda."
-              : "Registra la primera solicitud de un estudiante nuevo."
-          }
-          action={
-            s.canManage && !s.admissions.length ? (
-              <Button onClick={s.openCreate}>
-                <StudentIcon name="plus" />
-                Nueva solicitud
-              </Button>
-            ) : undefined
-          }
-        />
+
+      {!total ? (
+        <div className={styles.emptySurface}>
+          <EmptyState
+            variant="school"
+            className="animate-fade-in-up flex-1"
+            icon={<StudentIcon name="empty-students" />}
+            title={
+              s.admissions.length ? "Sin solicitudes coincidentes" : "Todavía no hay solicitudes"
+            }
+            description={
+              s.admissions.length
+                ? "Prueba otro estado o cambia la búsqueda."
+                : "Registra la primera solicitud de un estudiante nuevo."
+            }
+            action={
+              s.canManage && !s.admissions.length ? (
+                <button type="button" className={styles.primaryAction} onClick={s.openCreate}>
+                  <Plus size={16} aria-hidden="true" />
+                  Nueva solicitud
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
       ) : (
-        <Table className={styles.table}>
-          <TableHeader className="school:bg-school-surface school:border-t-0">
-            <TableRow>
-              <TableHead>Estudiante</TableHead>
-              <TableHead>Grado y año</TableHead>
-              <TableHead>Tutor</TableHead>
-              <TableHead>Procedencia</TableHead>
-              <TableHead>Documentos</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead>
-                <span className="sr-only">Acciones</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {s.filtered.map((item, index) => {
-              const meta = ADMISSION_STATUS_META[item.status];
-              const docs = s.progressFor(item);
-              const pending = item.status === "Pending";
-              return (
-                <TableRow
-                  key={item.id}
-                  className={`${styles.row} ${styles.rowEnter}`}
-                  style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
-                >
-                  <TableCell>
-                    {item.status === "Accepted" && item.studentId ? (
-                      <Link className={styles.studentLink} href={`/students/${item.studentId}`}>
-                        {item.fullName}
-                      </Link>
-                    ) : (
-                      <span className={styles.name}>{item.fullName}</span>
-                    )}
-                    <p className={styles.meta}>
-                      {item.studentCode
-                        ? `Expediente ${item.studentCode}`
-                        : item.birthDate.slice(0, 10)}
-                    </p>
-                  </TableCell>
-                  <TableCell>
-                    <span className={styles.name}>{item.requestedGradeLevelName}</span>
-                    <p className={styles.meta}>{item.academicYearCode}</p>
-                  </TableCell>
-                  <TableCell>
-                    <span className={styles.name}>{item.guardianFullName}</span>
-                    <p className={styles.meta}>
-                      {item.guardianRelationship}
-                      {contactOf(item.guardianPhoneNumber, item.guardianEmail)
-                        ? ` · ${contactOf(item.guardianPhoneNumber, item.guardianEmail)}`
-                        : ""}
-                    </p>
-                  </TableCell>
-                  <TableCell>{item.previousSchoolName || "—"}</TableCell>
-                  <TableCell>
-                    <span>
-                      {docs.received} de {docs.total} recibidos
+        <ul className={styles.cardList}>
+          {rows.map((item, index) => (
+            <AdmissionRow
+              key={item.id}
+              item={item}
+              docs={s.progressFor(item)}
+              index={index}
+              canManage={s.canManage}
+              isPending={s.isPending}
+              onEdit={() => s.openEdit(item)}
+              onAccept={() => s.openAccept(item)}
+              onReject={() => s.openReject(item)}
+            />
+          ))}
+        </ul>
+      )}
+
+      {total > 0 && (
+        <footer className={styles.pager}>
+          <span className={styles.pagerSummary}>{rangeLabel}</span>
+          {pages > 1 && (
+            <nav aria-label="Páginas de solicitudes" className={styles.pagerNav}>
+              <button
+                type="button"
+                className={styles.pagerArrow}
+                disabled={page <= 1}
+                onClick={() => s.setPage(page - 1)}
+              >
+                <ArrowLeft size={14} aria-hidden="true" />
+                Anterior
+              </button>
+              <div className={styles.pagerNumbers}>
+                {getPageWindow(page, pages).map((entry) =>
+                  typeof entry === "number" ? (
+                    <button
+                      key={entry}
+                      type="button"
+                      className={styles.pagerNumber}
+                      aria-current={entry === page ? "page" : undefined}
+                      aria-label={`Página ${entry}`}
+                      onClick={() => s.setPage(entry)}
+                    >
+                      {entry}
+                    </button>
+                  ) : (
+                    <span key={entry} className={styles.pagerEllipsis} aria-hidden="true">
+                      …
                     </span>
-                    {docs.missingMandatory.length > 0 && (
-                      <p
-                        className={`${styles.meta} ${styles.missing}`}
-                        title={docs.missingMandatory.join(", ")}
-                      >
-                        Faltan {docs.missingMandatory.length} obligatorios
-                      </p>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={meta.variant}>{meta.label}</Badge>
-                    {item.status === "Rejected" && item.decisionReason && (
-                      <p className={styles.decision} title={item.decisionReason}>
-                        {item.decisionReason.length > 40
-                          ? item.decisionReason.slice(0, 40) + "…"
-                          : item.decisionReason}
-                      </p>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {pending && s.canManage ? (
-                      <div className={styles.actions}>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={s.isPending}
-                          aria-label={`Editar solicitud de ${item.fullName}`}
-                          onClick={() => s.openEdit(item)}
-                        >
-                          Editar
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={s.isPending}
-                          aria-label={`Aceptar solicitud de ${item.fullName}`}
-                          onClick={() => s.openAccept(item)}
-                        >
-                          Aceptar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={s.isPending}
-                          aria-label={`Rechazar solicitud de ${item.fullName}`}
-                          onClick={() => s.openReject(item)}
-                        >
-                          Rechazar
-                        </Button>
-                      </div>
-                    ) : null}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                  ),
+                )}
+              </div>
+              <button
+                type="button"
+                className={styles.pagerArrow}
+                disabled={page >= pages}
+                onClick={() => s.setPage(page + 1)}
+              >
+                Siguiente
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            </nav>
+          )}
+        </footer>
       )}
     </section>
   );

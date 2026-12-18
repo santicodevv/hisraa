@@ -75,6 +75,6 @@ describe("reglas de calificación comprensibles", () => {
     expect(html).toContain('value="year" selected=""');
     expect(html).toContain('value="4"');
     expect(html).toContain('type="submit"');
-    expect(html).toContain("school:bg-school-ink");
+    expect(html).toContain("school:bg-[#2563EB]");
   });
 });

@@ -43,14 +43,16 @@ export function ReinscriptionRowPanel({ state: s }: { state: ReinscriptionsWorks
       hideSubmit
     >
       {s.formProblem && <ProblemAlert problem={s.formProblem} />}
-      {s.blockMessage && <p className={styles.note}>{s.blockMessage}</p>}
+      {s.blockMessage && <p className={styles.blockAlert}>{s.blockMessage}</p>}
 
       <fieldset className="space-y-3">
         <legend className={styles.sectionTitle}>Resultado del año</legend>
         <p className="flex flex-wrap items-center gap-2">
           <Badge variant={meta.variant}>{meta.label}</Badge>
           <span className="text-school-small text-school-secondary">
-            {row.sourceGradeLevelName} · {row.sourceSectionLabel}
+            {row.sourceSectionLabel.includes(row.sourceGradeLevelName)
+              ? row.sourceSectionLabel
+              : `${row.sourceGradeLevelName} · ${row.sourceSectionLabel}`}
           </span>
         </p>
         <StudentFormField
@@ -100,8 +102,13 @@ export function ReinscriptionRowPanel({ state: s }: { state: ReinscriptionsWorks
             {s.requirements.map((item) => {
               const checked = resolved.receivedRequirementIds.includes(item.id);
               return (
-                <label key={item.id} className={styles.checkRow}>
+                <label
+                  key={item.id}
+                  className={styles.checkRow}
+                  data-checked={checked || undefined}
+                >
                   <Checkbox
+                    className={styles.checkBox}
                     checked={checked}
                     disabled={busy}
                     onChange={() =>
@@ -112,15 +119,17 @@ export function ReinscriptionRowPanel({ state: s }: { state: ReinscriptionsWorks
                       })
                     }
                   />
-                  <span className="min-w-0">
-                    <span className="text-school-button font-semibold">
-                      {item.displayName}
-                      {item.isMandatory ? " *" : ""}
+                  <span className={styles.checkContent}>
+                    <span className={styles.checkTitleRow}>
+                      <span className={styles.checkTitle}>{item.displayName}</span>
+                      {item.isMandatory && (
+                        <span className={styles.checkBadge} data-checked={checked || undefined}>
+                          {checked ? "Recibido" : "Obligatorio"}
+                        </span>
+                      )}
                     </span>
                     {item.description && (
-                      <span className="text-school-label text-school-secondary block">
-                        {item.description}
-                      </span>
+                      <span className={styles.checkDesc}>{item.description}</span>
                     )}
                   </span>
                 </label>
@@ -151,9 +160,6 @@ export function ReinscriptionRowPanel({ state: s }: { state: ReinscriptionsWorks
       </fieldset>
 
       <div className={styles.panelActions}>
-        <Button type="button" disabled={busy} onClick={() => s.decidePanelRow("Reinscribed")}>
-          {busy ? "Guardando…" : "Reinscribir"}
-        </Button>
         <Button
           type="button"
           variant="outline"
@@ -161,6 +167,9 @@ export function ReinscriptionRowPanel({ state: s }: { state: ReinscriptionsWorks
           onClick={() => s.decidePanelRow("NotReturning")}
         >
           No regresa
+        </Button>
+        <Button type="button" disabled={busy} onClick={() => s.decidePanelRow("Reinscribed")}>
+          {busy ? "Guardando…" : "Reinscribir"}
         </Button>
       </div>
     </StudentSidePanel>

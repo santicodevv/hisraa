@@ -41,6 +41,7 @@ import {
 import type {
   AcademicStructureOverviewDto,
   ApiResult,
+  EducationalStage,
   GradeLevelDto,
   ProblemDetails,
   SchoolSectionDto,
@@ -106,6 +107,7 @@ export function useAcademicWorkspace({
     initialOverview.gradeLevels[0]?.id ?? "",
   );
   const [gradeFilterId, setGradeFilterId] = useState("all");
+  const [stageFilter, setStageFilter] = useState<"all" | EducationalStage>("all");
   const yearForm = useForm<CreateAcademicYearFormValues>({
     resolver: zodResolver(createAcademicYearSchema),
     defaultValues: { code: "", name: "", startDate: "", endDate: "" },
@@ -146,8 +148,8 @@ export function useAcademicWorkspace({
   const gradeStage = useWatch({ control: gradeForm.control, name: "stage" });
   const gradeCycle = useWatch({ control: gradeForm.control, name: "cycle" });
   const openAcademicYear = overview.academicYears.find((item) => !item.isClosed);
-  const yearCreationBlockedReason = openAcademicYear
-    ? `Cierra el año escolar ${openAcademicYear.code} antes de crear o reabrir otro, aunque sus fechas sean posteriores.`
+  const yearReopenBlockedReason = openAcademicYear
+    ? `Cierra el año escolar ${openAcademicYear.code} antes de abrir otro.`
     : null;
   function blockOpenYearConflict(excludedYearId?: string) {
     const openYear = overview.academicYears.find(
@@ -157,7 +159,7 @@ export function useAcademicWorkspace({
     setFeedback({
       tone: "error",
       title: "Cierra el año escolar vigente",
-      detail: `Cierra el año escolar ${openYear.code} antes de crear o reabrir otro, aunque sus fechas sean posteriores.`,
+      detail: `Cierra el año escolar ${openYear.code} antes de abrir otro.`,
       status: 409,
     });
     return true;
@@ -208,7 +210,6 @@ export function useAcademicWorkspace({
   const toggleDrawer = (drawer: Exclude<AcademicDrawerKind, null>) => {
     setFeedback(null);
     setEditingTarget(null);
-    if (drawer === "year" && blockOpenYearConflict()) return;
     if (drawer === "grade") {
       gradeForm.reset({
         stage: undefined,
@@ -307,10 +308,9 @@ export function useAcademicWorkspace({
     });
   }
   const submitCreateYear = yearForm.handleSubmit((values) => {
-    if (blockOpenYearConflict()) return;
     runMutation(
       () => createAcademicYear(values, csrfToken),
-      (item) => "Año escolar " + item.code + " creado",
+      (item) => `Año escolar ${item.code} creado como cerrado`,
       (item) => {
         setSelectedAcademicYearId(item.id);
         yearForm.reset();
@@ -422,7 +422,7 @@ export function useAcademicWorkspace({
           confirmation.closed
             ? reopenAcademicYear(confirmation.id, csrfToken)
             : closeAcademicYear(confirmation.id, csrfToken),
-        () => (confirmation.closed ? "Año escolar reabierto" : "Año escolar cerrado"),
+        () => (confirmation.closed ? "Año escolar abierto" : "Año escolar cerrado"),
       );
   };
   const activeAcademicYear =
@@ -473,12 +473,14 @@ export function useAcademicWorkspace({
     setSelectedGradeLevelId,
     gradeFilterId,
     setGradeFilterId,
+    stageFilter,
+    setStageFilter,
     subjectSearchQuery,
     setSubjectSearchQuery,
     assignmentView,
     setAssignmentView,
     activeAcademicYear,
-    yearCreationBlockedReason,
+    yearReopenBlockedReason,
     filteredSections,
     filteredAssignments,
     filteredSubjects,

@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { HeartPulse, Pencil, PhoneCall } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { SchoolSidePanel } from "../../components/school-side-panel";
@@ -9,64 +9,109 @@ import styles from "./students.module.css";
 
 export function StudentHealthCard({ state: h }: { state: StudentHealthState }) {
   const p = h.profile;
-  const items = [
-    ["Tipo de sangre", p?.bloodType || "No registrado"],
-    [
-      "ARS / Seguro médico",
-      p?.insuranceProvider
+  const medicalItems = [
+    {
+      label: "Tipo de sangre",
+      value: p?.bloodType || "No registrado",
+      missing: !p?.bloodType,
+      highlight: Boolean(p?.bloodType),
+    },
+    {
+      label: "ARS / Seguro médico",
+      value: p?.insuranceProvider
         ? p.insurancePolicyNumber
           ? `${p.insuranceProvider} · Póliza ${p.insurancePolicyNumber}`
           : p.insuranceProvider
         : "No registrado",
-    ],
-    ["Alergias", p?.allergies || "Ninguna registrada"],
-    ["Condiciones médicas", p?.medicalConditions || "Ninguna registrada"],
-    [
-      "Necesidades educativas especiales (NEAE)",
-      p?.specialEducationalNeeds || "Ninguna registrada",
-    ],
-    [
-      "Contacto de emergencia",
-      p?.emergencyContactName
-        ? [
-            p.emergencyContactName,
-            p.emergencyContactRelationship && `(${p.emergencyContactRelationship})`,
-            p.emergencyContactPhone,
-          ]
-            .filter(Boolean)
-            .join(" ")
-        : "No registrado",
-    ],
+      missing: !p?.insuranceProvider,
+    },
+    {
+      label: "Alergias",
+      value: p?.allergies || "Ninguna registrada",
+      missing: !p?.allergies,
+    },
+    {
+      label: "Condiciones médicas",
+      value: p?.medicalConditions || "Ninguna registrada",
+      missing: !p?.medicalConditions,
+    },
+    {
+      label: "Necesidades educativas especiales (NEAE)",
+      value: p?.specialEducationalNeeds || "Ninguna registrada",
+      missing: !p?.specialEducationalNeeds,
+      wide: true,
+    },
   ];
+
+  const hasEmergency = Boolean(p?.emergencyContactName || p?.emergencyContactPhone);
 
   return (
     <>
-      <section className={styles.summary} aria-label="Salud y emergencia">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-school-card">Salud y emergencia</h2>
-            <p className="text-school-small text-school-secondary mt-0.5">
-              Información médica básica, ARS y contacto prioritario ante emergencias.
-            </p>
+      <section className={styles.profileCard} aria-label="Salud y emergencia">
+        <header className={styles.profileCardHead}>
+          <div className={styles.profileCardTitleGroup}>
+            <span className={styles.profileCardIcon} data-tone="health" aria-hidden="true">
+              <HeartPulse size={16} />
+            </span>
+            <div>
+              <h2 className={styles.profileCardTitle}>Salud y emergencia</h2>
+              <p className={styles.profileCardDesc}>
+                Información médica básica, ARS y contacto prioritario ante emergencias.
+              </p>
+            </div>
           </div>
           {h.canManage && (
-            <Button variant="outline" size="sm" disabled={h.isPending} onClick={h.openPanel}>
+            <button
+              type="button"
+              className={styles.secondaryAction}
+              disabled={h.isPending}
+              onClick={h.openPanel}
+            >
+              <Pencil size={14} aria-hidden="true" />
               Editar salud y emergencia
-            </Button>
+            </button>
           )}
-        </div>
+        </header>
+
         {h.problem && <ProblemAlert problem={h.problem} />}
+
         {h.loading ? (
-          <p className="text-school-small text-school-secondary">Cargando perfil de salud…</p>
+          <p className={styles.profileCardDesc}>Cargando perfil de salud…</p>
         ) : (
-          <dl>
-            {items.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
+          <div className={styles.healthBody}>
+            <dl className={styles.detailGrid}>
+              {medicalItems.map(({ label, value, missing, highlight, wide }) => (
+                <div key={label} className={wide ? styles.detailItemWide : styles.detailItem}>
+                  <dt>{label}</dt>
+                  <dd data-missing={missing || undefined}>
+                    {highlight ? <span className={styles.bloodBadge}>{value}</span> : value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+
+            <div className={styles.emergencyBox} data-empty={!hasEmergency || undefined}>
+              <span className={styles.emergencyIcon} aria-hidden="true">
+                <PhoneCall size={16} />
+              </span>
+              <div className={styles.emergencyContent}>
+                <span className={styles.emergencyLabel}>Contacto de emergencia</span>
+                {hasEmergency ? (
+                  <p className={styles.emergencyValue}>
+                    <strong>{p?.emergencyContactName || "Contacto registrado"}</strong>
+                    {p?.emergencyContactRelationship && (
+                      <span> · {p.emergencyContactRelationship}</span>
+                    )}
+                    {p?.emergencyContactPhone && (
+                      <span className={styles.emergencyPhone}> · {p.emergencyContactPhone}</span>
+                    )}
+                  </p>
+                ) : (
+                  <p className={styles.emergencyEmpty}>No registrado</p>
+                )}
               </div>
-            ))}
-          </dl>
+            </div>
+          </div>
         )}
       </section>
       {h.panelOpen && <StudentHealthPanel state={h} />}

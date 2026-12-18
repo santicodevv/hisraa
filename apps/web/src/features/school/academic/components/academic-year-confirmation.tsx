@@ -6,7 +6,7 @@ export function AcademicYearConfirmation({ state: s }: { state: AcademicState })
   const ref = useSchoolDialog(true);
   const action = s.confirmation;
   if (!action) return null;
-  const label = action.closed ? "Reabrir año escolar" : "Cerrar año escolar";
+  const label = action.closed ? "Abrir año escolar" : "Cerrar año escolar";
   return (
     <Dialog
       ref={ref}

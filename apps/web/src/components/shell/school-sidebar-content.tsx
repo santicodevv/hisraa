@@ -7,7 +7,6 @@ import {
   SCHOOL_NAV_GROUPS,
   SCHOOL_NAV_SECTIONS,
 } from "@/features/school/navigation/school-navigation";
-import { cn } from "@/lib/utils";
 import { AccountMenu } from "./account-menu";
 import { SidebarBrandLogo } from "./sidebar-brand-logo";
 import { APP_SIDEBAR_ICONS, type AppSidebarProps } from "./sidebar-types";
@@ -107,6 +106,7 @@ export function SchoolSidebarContent({
                     href={item.href}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
+                    aria-label={compact ? item.label : undefined}
                     title={compact ? item.label : undefined}
                     className={styles.item}
                   >
@@ -132,6 +132,7 @@ export function SchoolSidebarContent({
                       aria-expanded={expanded}
                       aria-controls={groupId}
                       onClick={() => openGroup(group.label)}
+                      aria-label={compact ? group.label : undefined}
                       title={compact ? group.label : undefined}
                       data-contains-active={containsActive}
                       className={styles.item}
@@ -139,7 +140,7 @@ export function SchoolSidebarContent({
                       <Icon className={styles.icon} strokeWidth={1.9} aria-hidden="true" />
                       <span className={styles.label}>{group.label}</span>
                       <ChevronDown
-                        className={cn(styles.chevron, "size-4")}
+                        className={styles.chevron}
                         data-expanded={expanded}
                         aria-hidden="true"
                       />
@@ -179,8 +180,14 @@ export function SchoolSidebarContent({
       </nav>
 
       <div className={styles.footer}>
-        <AccountMenu user={user} variant="school" compact={compact} onNavigate={onNavigate} />
-        {compact ? null : footer}
+        <AccountMenu
+          user={user}
+          variant="school"
+          placement="sidebar"
+          compact={compact}
+          onNavigate={onNavigate}
+          actions={footer}
+        />
       </div>
     </div>
   );

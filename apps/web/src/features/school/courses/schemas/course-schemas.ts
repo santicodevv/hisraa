@@ -210,8 +210,36 @@ function matches(query: string, ...values: (string | null | undefined)[]) {
 
 const byText = (a: string, b: string) => a.localeCompare(b, "es", { numeric: true });
 
-export function filterCourses(courses: readonly CourseSummaryDto[], query: string) {
-  return courses.filter((course) => matches(query, course.label, course.tutorName));
+export type CourseListFilter = "all" | "available" | "full";
+
+export interface CourseListSummary {
+  all: number;
+  available: number;
+  full: number;
+}
+
+export function summarizeCourseList(courses: readonly CourseSummaryDto[]): CourseListSummary {
+  let full = 0;
+  for (const course of courses) {
+    if (courseRemainingSeats(course) === 0) full += 1;
+  }
+  return {
+    all: courses.length,
+    available: courses.length - full,
+    full,
+  };
+}
+
+export function filterCourses(
+  courses: readonly CourseSummaryDto[],
+  query: string,
+  filter: CourseListFilter = "all",
+) {
+  return courses.filter((course) => {
+    if (filter === "available" && courseRemainingSeats(course) === 0) return false;
+    if (filter === "full" && courseRemainingSeats(course) > 0) return false;
+    return matches(query, course.label, course.tutorName);
+  });
 }
 
 /** Agrupa por grado ordenado por `gradeOrder`; las secciones van por código. */

@@ -11,6 +11,7 @@ import {
   rejectAdmission,
   updateAdmission,
 } from "../api/admissions-api";
+import { paginateRecords } from "../../students/schemas/student-directory";
 import {
   acceptAdmissionSchema,
   admissionSchema,
@@ -20,6 +21,7 @@ import {
   getAdmissionDocumentProgress,
   rejectAdmissionSchema,
   selectAdmissionRequirements,
+  summarizeAdmissions,
   toUpsertAdmissionRequest,
   type AcceptAdmissionFormValues,
   type AdmissionApplicationDto,
@@ -66,8 +68,19 @@ export function useAdmissionsWorkspace({
 }: UseAdmissionsWorkspaceParams) {
   const [available, setAvailable] = useState(admissionsAvailable);
   const [admissions, setAdmissions] = useState(initialAdmissions);
-  const [statusFilter, setStatusFilter] = useState<AdmissionStatusFilter>("Pending");
-  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilterRaw] = useState<AdmissionStatusFilter>("Pending");
+  const [query, setQueryRaw] = useState("");
+  const [page, setPage] = useState(1);
+
+  const setStatusFilter = useCallback((next: AdmissionStatusFilter) => {
+    setStatusFilterRaw(next);
+    setPage(1);
+  }, []);
+
+  const setQuery = useCallback((next: string) => {
+    setQueryRaw(next);
+    setPage(1);
+  }, []);
   const [problem, setProblem] = useState<ProblemDetails | null>(initialProblem);
   const [formProblem, setFormProblem] = useState<ProblemDetails | null>(null);
   const [panel, setPanel] = useState<PanelState>(null);
@@ -102,10 +115,12 @@ export function useAdmissionsWorkspace({
     defaultValues: { reason: "" },
   });
 
+  const counts = useMemo(() => summarizeAdmissions(admissions), [admissions]);
   const filtered = useMemo(
     () => filterAdmissions(admissions, query, statusFilter),
     [admissions, query, statusFilter],
   );
+  const paged = useMemo(() => paginateRecords(filtered, page, 10), [filtered, page]);
   const progressFor = useCallback(
     (admission: AdmissionApplicationDto) =>
       getAdmissionDocumentProgress(admission.receivedRequirementIds, requirements),
@@ -232,7 +247,10 @@ export function useAdmissionsWorkspace({
 
   return {
     admissions,
+    counts,
     filtered,
+    paged,
+    setPage,
     requirements,
     openYears,
     academicYears,

@@ -34,6 +34,8 @@ import {
   filterPendingExamRows,
   listCarryOverSubjects,
   listPendingExamRows,
+  countReinscriptionDecisions,
+  summarizePendingExams,
   type CarriedSubjectDto,
 } from "./reinscription-schemas";
 import type { DocumentRequirementDto } from "../../admissions/schemas/admission-schemas";
@@ -493,5 +495,20 @@ describe("decisión del encargado y evaluación especial", () => {
     const items = Array.from({ length: 23 }, (_, index) => index);
     expect(REINSCRIPTION_PAGE_SIZE).toBe(10);
     expect(paginateReinscriptionRows(items, 3).items).toHaveLength(3);
+  });
+
+  it("resume conteos de decisiones y exámenes pendientes para las barras de filtros", () => {
+    const rows = [
+      row({ status: null, carriedSubjects: [carried({ status: "Pending" })] }),
+      row({ status: "Reinscribed", carriedSubjects: [carried({ status: "Failed" })] }),
+      row({ status: "NotReturning" }),
+    ];
+    expect(countReinscriptionDecisions(summarizeReinscriptions(rows), rows.length)).toEqual({
+      all: 3,
+      Undecided: 1,
+      Reinscribed: 1,
+      NotReturning: 1,
+    });
+    expect(summarizePendingExams(rows)).toEqual({ all: 2, Pending: 1, Failed: 1 });
   });
 });

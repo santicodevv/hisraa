@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, Clock, Lock, Star } from "lucide-react";
+import { CalendarClock, CircleCheck, Lock, RotateCcw, Star } from "lucide-react";
 import type { ReactNode } from "react";
 import type { PromotionCounts, PromotionOption } from "../schemas/course-promotion-schemas";
 import styles from "./courses.module.css";
@@ -25,7 +25,7 @@ export function CoursePromotionSummary({
     {
       key: "undecided",
       tone: "undecided",
-      icon: <Clock size={16} aria-hidden="true" />,
+      icon: <CalendarClock size={15} aria-hidden="true" />,
       label: "Por decidir",
       shortLabel: "Por decidir",
       value: counts.undecided,
@@ -34,7 +34,7 @@ export function CoursePromotionSummary({
     {
       key: "Promoted",
       tone: "success",
-      icon: <CircleCheck size={16} aria-hidden="true" />,
+      icon: <CircleCheck size={15} aria-hidden="true" />,
       label: "Promovidos",
       shortLabel: "Promovidos",
       value: counts.results.Promoted,
@@ -43,7 +43,7 @@ export function CoursePromotionSummary({
     {
       key: "PromotedWithPending",
       tone: "warning",
-      icon: <Lock size={16} aria-hidden="true" />,
+      icon: <Lock size={15} aria-hidden="true" />,
       label: "Con pendientes",
       shortLabel: "Con pendientes",
       value: counts.results.PromotedWithPending,
@@ -52,7 +52,7 @@ export function CoursePromotionSummary({
     {
       key: "SpecialEvaluation",
       tone: "warning",
-      icon: <Star size={16} aria-hidden="true" />,
+      icon: <Star size={15} aria-hidden="true" />,
       label: "Evaluación especial",
       shortLabel: "Eval. esp.",
       value: counts.results.SpecialEvaluation,
@@ -61,7 +61,7 @@ export function CoursePromotionSummary({
     {
       key: "Repeats",
       tone: "error",
-      icon: <CircleX size={16} aria-hidden="true" />,
+      icon: <RotateCcw size={15} aria-hidden="true" />,
       label: "Repiten",
       shortLabel: "Repiten",
       value: counts.results.Repeats,
@@ -82,7 +82,7 @@ export function CoursePromotionSummary({
             {card.icon}
             <span className={styles.pLongLabel}>{card.label}:</span>
             <span className={styles.pShortLabel}>{card.shortLabel}</span>
-            <strong>{card.value}</strong>
+            <strong className="tabular-nums">{card.value}</strong>
           </li>
         ))}
     </ul>

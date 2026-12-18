@@ -107,6 +107,114 @@ internal sealed partial class StudentDirectoryService(
             .ToList();
     }
 
+    public async Task<IReadOnlyList<StudentQuickSearchItemDto>> SearchStudentsAsync(
+        string? query,
+        int limit = 8,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = tenantContextAccessor.Current.TenantId;
+        if (tenantId is null || tenantId == Guid.Empty)
+        {
+            return [];
+        }
+
+        var clampedLimit = Math.Clamp(limit, 1, 20);
+        var trimmed = (query ?? string.Empty).Trim();
+
+        var studentsQuery = dbContext.Students
+            .AsNoTracking()
+            .Where(s => s.TenantId == tenantId.Value);
+
+        if (!string.IsNullOrWhiteSpace(trimmed))
+        {
+            var escaped = trimmed
+                .Replace("\\", "\\\\", StringComparison.Ordinal)
+                .Replace("%", "\\%", StringComparison.Ordinal)
+                .Replace("_", "\\_", StringComparison.Ordinal);
+            var pattern = $"%{escaped}%";
+
+            studentsQuery = studentsQuery.Where(s =>
+                EF.Functions.ILike(s.StudentCode, pattern, "\\") ||
+                EF.Functions.ILike(s.FirstName, pattern, "\\") ||
+                EF.Functions.ILike(s.LastName, pattern, "\\") ||
+                EF.Functions.ILike(s.FirstName + " " + s.LastName, pattern, "\\") ||
+                (s.SigerdExternalId != null && EF.Functions.ILike(s.SigerdExternalId, pattern, "\\")) ||
+                dbContext.StudentGuardianLinks.Any(link =>
+                    link.TenantId == tenantId.Value &&
+                    link.StudentId == s.Id &&
+                    dbContext.Guardians.Any(guardian =>
+                        guardian.TenantId == tenantId.Value &&
+                        guardian.Id == link.GuardianId &&
+                        EF.Functions.ILike(guardian.FullName, pattern, "\\"))));
+        }
+
+        var matchedStudents = await studentsQuery
+            .OrderByDescending(s => s.IsActive)
+            .ThenBy(s => s.LastName)
+            .ThenBy(s => s.FirstName)
+            .Take(clampedLimit)
+            .Select(s => new
+            {
+                s.Id,
+                s.StudentCode,
+                s.FirstName,
+                s.LastName,
+                s.IsActive
+            })
+            .ToListAsync(cancellationToken);
+
+        if (matchedStudents.Count == 0)
+        {
+            return [];
+        }
+
+        var studentIds = matchedStudents.Select(s => s.Id).ToList();
+
+        var primaryGuardians = await (
+            from link in dbContext.StudentGuardianLinks.AsNoTracking()
+            join guardian in dbContext.Guardians.AsNoTracking()
+                on new { link.TenantId, Id = link.GuardianId } equals new { guardian.TenantId, guardian.Id }
+            where link.TenantId == tenantId.Value && studentIds.Contains(link.StudentId)
+            orderby guardian.FullName
+            select new { link.StudentId, guardian.FullName }
+        ).ToListAsync(cancellationToken);
+
+        var primaryGuardianByStudent = primaryGuardians
+            .GroupBy(x => x.StudentId)
+            .ToDictionary(g => g.Key, g => g.First().FullName);
+
+        var latestSections = await (
+            from enrollment in dbContext.StudentEnrollments.AsNoTracking()
+            join year in dbContext.AcademicYears.AsNoTracking()
+                on new { enrollment.TenantId, Id = enrollment.AcademicYearId } equals new { year.TenantId, year.Id }
+            join section in dbContext.SchoolSections.AsNoTracking()
+                on new { enrollment.TenantId, Id = enrollment.SectionId } equals new { section.TenantId, section.Id }
+            join grade in dbContext.GradeLevels.AsNoTracking()
+                on new { section.TenantId, Id = section.GradeLevelId } equals new { grade.TenantId, grade.Id }
+            where enrollment.TenantId == tenantId.Value && studentIds.Contains(enrollment.StudentId)
+            orderby year.StartDate descending, enrollment.EnrolledAtUtc descending
+            select new
+            {
+                enrollment.StudentId,
+                Label = grade.DisplayName + " " + section.Code
+            }
+        ).ToListAsync(cancellationToken);
+
+        var latestSectionByStudent = latestSections
+            .GroupBy(x => x.StudentId)
+            .ToDictionary(g => g.Key, g => g.First().Label);
+
+        return matchedStudents
+            .Select(s => new StudentQuickSearchItemDto(
+                s.Id,
+                s.StudentCode,
+                $"{s.FirstName} {s.LastName}".Trim(),
+                s.IsActive,
+                primaryGuardianByStudent.GetValueOrDefault(s.Id),
+                latestSectionByStudent.GetValueOrDefault(s.Id)))
+            .ToList();
+    }
+
     public async Task<Result<StudentDto>> CreateStudentAsync(
         Guid actorUserId,
         CreateStudentCommand command,

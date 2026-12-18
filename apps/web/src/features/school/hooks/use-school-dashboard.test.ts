@@ -163,7 +163,45 @@ describe("resumen escolar derivado", () => {
     expect(summary.chart.find((month) => month.key === "2026-08")?.count).toBe(1);
     expect(summary.chart.find((month) => month.key === "2027-01")?.count).toBe(1);
     expect(summary.chart.reduce((sum, month) => sum + month.count, 0)).toBe(2);
+    expect(summary.activeEnrollmentChart.reduce((sum, month) => sum + month.count, 0)).toBe(1);
     expect(summary.hasEnrollments).toBe(true);
+  });
+
+  it("inicia la ventana en cero un mes antes cuando hay matrículas anticipadas previas al inicio del año", () => {
+    const summary = deriveSchoolDashboard(
+      dashboard({
+        enrollments: {
+          enrollments: [
+            enrollment("early", "current", "Active", "2026-04-15T00:00:00Z"),
+            enrollment("on-time", "current", "Active", "2026-09-10T00:00:00Z"),
+          ],
+          sectionCapacities: [],
+        },
+      }),
+      "current",
+    );
+    expect(summary.chart[0].key).toBe("2026-03");
+    expect(summary.chart[0].count).toBe(0);
+    expect(summary.chart[1].key).toBe("2026-04");
+    expect(summary.chart[1].count).toBe(1);
+    expect(summary.chart.find((month) => month.key === "2026-09")?.count).toBe(1);
+    expect(summary.hasEnrollments).toBe(true);
+  });
+
+  it("calcula la tendencia mensual real de estudiantes activos a partir de createdAtUtc", () => {
+    const summary = deriveSchoolDashboard(
+      dashboard({
+        directory: {
+          students: [
+            { ...student("a"), createdAtUtc: "2026-07-05T00:00:00Z" },
+            { ...student("b"), createdAtUtc: "2026-09-12T00:00:00Z" },
+            { ...student("c", false), createdAtUtc: "2026-10-01T00:00:00Z" },
+          ],
+        },
+      }),
+      "current",
+    );
+    expect(summary.activeStudentsTrend).toEqual([0, 0, 0, 1, 1, 2]);
   });
 
   it("no inventa un año ni un gráfico cuando la selección no existe", () => {

@@ -86,6 +86,19 @@ public sealed class RecordSubjectRecoveryRequestValidator : AbstractValidator<Re
     }
 }
 
+public sealed record RecordCourseRecoveryRequest(decimal? CompletiveScore, decimal? ExtraordinaryScore);
+
+public sealed class RecordCourseRecoveryRequestValidator : AbstractValidator<RecordCourseRecoveryRequest>
+{
+    public RecordCourseRecoveryRequestValidator()
+    {
+        RuleFor(x => x.CompletiveScore).InclusiveBetween(0, 100).When(x => x.CompletiveScore.HasValue)
+            .WithMessage("La completiva debe estar entre 0 y 100.");
+        RuleFor(x => x.ExtraordinaryScore).InclusiveBetween(0, 100).When(x => x.ExtraordinaryScore.HasValue)
+            .WithMessage("La extraordinaria debe estar entre 0 y 100.");
+    }
+}
+
 public sealed record RecordPendingExamRequest(Guid SourceEnrollmentId, Guid SubjectId, decimal? ExamScore);
 
 public sealed class RecordPendingExamRequestValidator : AbstractValidator<RecordPendingExamRequest>

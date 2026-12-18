@@ -1,24 +1,17 @@
 "use client";
+import { ArrowRight, RefreshCw } from "lucide-react";
 import { ProblemAlert } from "@/components/api/problem-alert";
-import { Button } from "@/components/ui/button";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StudentIcon } from "../../students/components/student-icon";
-import { StudentFormField } from "../../students/components/student-form-field";
-import {
-  useReinscriptionsWorkspace,
-  type WorkspaceView,
-} from "../hooks/use-reinscriptions-workspace";
+import { useReinscriptionsWorkspace } from "../hooks/use-reinscriptions-workspace";
 import type { DocumentRequirementDto } from "../../admissions/schemas/admission-schemas";
 import type { ReinscriptionOverviewDto } from "../schemas/reinscription-schemas";
 import type { AcademicYearDto, GradeLevelDto, ProblemDetails } from "@/lib/api/types";
+import { ReinscriptionList } from "./reinscription-list";
 import { ReinscriptionPendingExams } from "./reinscription-pending-exams";
-import { ReinscriptionRecoveryPanel } from "./reinscription-recovery-panel";
 import { ReinscriptionRowPanel } from "./reinscription-row-panel";
-import { ReinscriptionRuleCard } from "./reinscription-rule-card";
-import { ReinscriptionSummary } from "./reinscription-summary";
-import { ReinscriptionTable } from "./reinscription-table";
+import { ReinscriptionTabs } from "./reinscription-tabs";
 import styles from "./reinscriptions.module.css";
 
 interface Props {
@@ -37,60 +30,78 @@ export function ReinscriptionsWorkspace({ canRead, ...data }: Props) {
   const s = useReinscriptionsWorkspace(data);
   const hasYears = s.academicYears.length > 0;
   const showContent = canRead && hasYears;
+  const retry = (
+    <button
+      type="button"
+      className={styles.secondaryAction}
+      disabled={s.isPending}
+      onClick={s.handleRefresh}
+    >
+      Reintentar
+    </button>
+  );
   return (
     <div className={styles.workspace} aria-busy={s.isPending}>
-      <header className="flex flex-wrap items-center gap-4">
-        <div className="min-w-0 basis-full lg:flex-1 lg:basis-0">
-          <h1 className="text-school-page">Reinscripciones</h1>
-          <p className="text-school-body text-school-secondary mt-1.5">
+      <header className={styles.pageHeader}>
+        <div className={styles.pageHeaderText}>
+          <h1 className={styles.pageTitle}>Reinscripciones</h1>
+          <p className={styles.pageSubtitle}>
             Confirma quién regresa el próximo año y a qué grado pasa según sus notas.
           </p>
         </div>
         {showContent && (
-          <Button variant="outline" disabled={s.isPending} onClick={s.handleRefresh}>
-            <StudentIcon name="refresh" />
-            {s.isPending ? "Actualizando…" : "Actualizar"}
-          </Button>
+          <div className={styles.headerActions}>
+            <div className={styles.cycleControls} role="group" aria-label="Años escolares">
+              <Select
+                id="reinscription-source-year"
+                aria-label="Año que termina"
+                options={s.yearOptions}
+                value={s.sourceYearId}
+                placeholder="Año saliente"
+                onValueChange={s.changeSourceYear}
+                disabled={s.isPending}
+                className={styles.yearSelect}
+              />
+              <ArrowRight size={14} className={styles.cycleArrow} aria-hidden="true" />
+              <Select
+                id="reinscription-target-year"
+                aria-label="Año que empieza"
+                options={s.yearOptions}
+                value={s.targetYearId}
+                placeholder="Año entrante"
+                onValueChange={s.changeTargetYear}
+                disabled={s.isPending}
+                className={styles.yearSelect}
+              />
+            </div>
+            <button
+              type="button"
+              className={styles.secondaryAction}
+              disabled={s.isPending}
+              onClick={s.handleRefresh}
+            >
+              <RefreshCw
+                size={15}
+                className={s.isPending ? styles.spin : undefined}
+                aria-hidden="true"
+              />
+              {s.isPending ? "Actualizando…" : "Actualizar"}
+            </button>
+          </div>
         )}
       </header>
+
       {s.problem && (
         <div className="animate-fade-in-up">
           <ProblemAlert problem={s.problem} />
         </div>
       )}
-      {showContent && (
-        <section className={styles.yearPickers} aria-label="Años escolares">
-          <StudentFormField id="reinscription-source-year" label="Año que termina">
-            <Select
-              id="reinscription-source-year"
-              aria-label="Año que termina"
-              options={s.yearOptions}
-              value={s.sourceYearId}
-              placeholder="Selecciona el año"
-              onValueChange={s.changeSourceYear}
-              disabled={s.isPending}
-              className="w-full"
-            />
-          </StudentFormField>
-          <StudentFormField id="reinscription-target-year" label="Año que empieza">
-            <Select
-              id="reinscription-target-year"
-              aria-label="Año que empieza"
-              options={s.yearOptions}
-              value={s.targetYearId}
-              placeholder="Selecciona el año"
-              onValueChange={s.changeTargetYear}
-              disabled={s.isPending}
-              className="w-full"
-            />
-          </StudentFormField>
-        </section>
-      )}
+
       {!showContent ? (
-        <section className={styles.directory}>
+        <section className={styles.emptySurface}>
           <EmptyState
             variant="school"
-            className="animate-fade-in-up"
+            className="animate-fade-in-up flex-1"
             title={
               !canRead
                 ? "Sin permiso para consultar reinscripciones"
@@ -105,20 +116,14 @@ export function ReinscriptionsWorkspace({ canRead, ...data }: Props) {
                   ? "Vuelve a intentarlo para obtener las reinscripciones del colegio."
                   : "Crea el año que termina y el año que empieza para preparar las reinscripciones."
             }
-            action={
-              s.problem && canRead ? (
-                <Button variant="outline" disabled={s.isPending} onClick={s.handleRefresh}>
-                  Reintentar
-                </Button>
-              ) : undefined
-            }
+            action={s.problem && canRead ? retry : undefined}
           />
         </section>
       ) : !s.overview ? (
-        <section className={styles.directory}>
+        <section className={styles.emptySurface}>
           <EmptyState
             variant="school"
-            className="animate-fade-in-up"
+            className="animate-fade-in-up flex-1"
             icon={<StudentIcon name="empty-students" />}
             title={
               s.isPending
@@ -132,53 +137,36 @@ export function ReinscriptionsWorkspace({ canRead, ...data }: Props) {
                 ? "Estamos calculando los resultados del año."
                 : s.problem
                   ? "Revisa los años seleccionados o vuelve a intentarlo."
-                  : "Selecciona el año que termina y el año que empieza."
+                  : "Indica de qué año vienen los estudiantes y a qué año pasan."
             }
-            action={
-              s.problem && !s.isPending ? (
-                <Button variant="outline" onClick={s.handleRefresh}>
-                  Reintentar
-                </Button>
-              ) : undefined
-            }
+            action={s.problem && !s.isPending ? retry : undefined}
           />
         </section>
       ) : (
         <>
-          <SegmentedControl
-            name="reinscription-view"
-            label="Vista de reinscripciones"
-            className={`${styles.tabs} w-full sm:w-auto`}
-            options={[
-              { value: "endOfYear", label: "Fin de año" },
-              {
-                value: "pending",
-                label: (
-                  <>
-                    Asignaturas pendientes
-                    <span className={styles.tabCount}>{s.pendingRows.length}</span>
-                  </>
-                ),
-              },
-            ]}
-            value={s.view}
-            onValueChange={(value) => s.setView(value as WorkspaceView)}
-          />
+          <ReinscriptionTabs state={s} />
           {s.view === "endOfYear" ? (
-            <div key="endOfYear" className={styles.view}>
-              <ReinscriptionRuleCard state={s} />
-              <ReinscriptionSummary state={s} />
-              <ReinscriptionTable state={s} />
+            <div
+              key="endOfYear"
+              className={styles.view}
+              role="tabpanel"
+              id="reinscription-panel-endOfYear"
+            >
+              <ReinscriptionList state={s} />
             </div>
           ) : (
-            <div key="pending" className={styles.view}>
+            <div
+              key="pending"
+              className={styles.view}
+              role="tabpanel"
+              id="reinscription-panel-pending"
+            >
               <ReinscriptionPendingExams state={s} />
             </div>
           )}
         </>
       )}
       {s.canManage && s.panelRow && <ReinscriptionRowPanel state={s} />}
-      {s.canManage && s.recoveryRow && <ReinscriptionRecoveryPanel state={s} />}
     </div>
   );
 }

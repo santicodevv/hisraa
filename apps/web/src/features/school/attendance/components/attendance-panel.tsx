@@ -1,8 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -21,40 +20,86 @@ export interface AttendancePanelProps {
 
 export function AttendancePanel({ data, leading, onDirtyChange }: AttendancePanelProps) {
   const s = useAttendanceWorkspace(data, onDirtyChange);
+  const isToday = s.selectedDate === s.today;
+  const canStepNext = s.selectedDate < s.today;
   return (
     <div className={styles.workspace} aria-busy={s.loading || s.saving}>
       <div className={styles.toolbar}>
-        {leading}
-        {data.canRead && (
-          <div className={styles.date}>
-            <DatePicker
-              aria-label="Fecha de asistencia"
-              value={s.selectedDate}
-              max={s.today}
-              allowClear={false}
-              disabled={s.saving}
-              onValueChange={s.changeDate}
-            />
-          </div>
-        )}
-        <Button variant="outline" disabled={s.loading || s.saving} onClick={s.refresh}>
-          <RefreshCw aria-hidden="true" />
+        <div className={styles.toolbarLeft}>
+          {leading}
+          {data.canRead && (
+            <div className={styles.dateNav}>
+              <button
+                type="button"
+                className={styles.dateStepBtn}
+                aria-label="Día anterior"
+                disabled={s.loading || s.saving}
+                onClick={() => s.stepDate(-1)}
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+              </button>
+              <div className={styles.date}>
+                <DatePicker
+                  aria-label="Fecha de asistencia"
+                  value={s.selectedDate}
+                  max={s.today}
+                  allowClear={false}
+                  disabled={s.saving}
+                  onValueChange={s.changeDate}
+                />
+              </div>
+              <button
+                type="button"
+                className={styles.dateStepBtn}
+                aria-label="Día siguiente"
+                disabled={s.loading || s.saving || !canStepNext}
+                onClick={() => s.stepDate(1)}
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+              {!isToday && (
+                <button
+                  type="button"
+                  className={styles.todayBtn}
+                  disabled={s.loading || s.saving}
+                  onClick={s.goToToday}
+                >
+                  Hoy
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          className={styles.secondaryAction}
+          disabled={s.loading || s.saving}
+          onClick={s.refresh}
+        >
+          <RefreshCw size={15} className={s.loading ? styles.spin : undefined} aria-hidden="true" />
           {s.loading ? "Actualizando…" : "Actualizar"}
-        </Button>
+        </button>
       </div>
+
       {s.problem && (
         <div className="animate-fade-in-up space-y-3">
           <ProblemAlert problem={s.problem} />
-          <Button variant="outline" disabled={s.loading || s.saving} onClick={s.refresh}>
+          <button
+            type="button"
+            className={styles.secondaryAction}
+            disabled={s.loading || s.saving}
+            onClick={s.refresh}
+          >
             Reintentar
-          </Button>
+          </button>
         </div>
       )}
+
       {s.loading ? (
         <div className={styles.loading} role="status" aria-label="Cargando asistencia">
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
+          <Skeleton className="h-14 rounded-[10px]" />
+          <Skeleton className="h-24 rounded-[12px]" />
+          <Skeleton className="h-24 rounded-[12px]" />
         </div>
       ) : !data.canRead ? (
         <section className={styles.surface}>
@@ -73,10 +118,7 @@ export function AttendancePanel({ data, leading, onDirtyChange }: AttendancePane
           />
         </section>
       ) : (
-        <div className="animate-fade-in-up space-y-4">
-          <p className="text-school-small text-school-secondary">
-            Cada materia tiene su propia lista. Un estudiante sin marcar permanece pendiente.
-          </p>
+        <div className="animate-fade-in-up">
           <AttendanceRoster state={s} />
         </div>
       )}

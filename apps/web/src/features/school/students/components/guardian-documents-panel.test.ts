@@ -38,7 +38,7 @@ function Harness({
     state: {
       ...state,
       isReplacing: replacing,
-      fileError: invalid ? "Selecciona un PDF con ambos lados de la cédula." : null,
+      fileError: invalid ? "Selecciona una foto del frente y otra del reverso." : null,
       problem: serverError
         ? {
             status: 409,
@@ -79,15 +79,19 @@ describe("documentos privados del responsable", () => {
     expect(html).toContain("no verifica la identidad automáticamente");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Marcar como verificado<\/button>/);
   });
-  it("representa ausencia de documento como pendiente y permite cargar después", () => {
+  it("representa ausencia de documento como pendiente y solicita fotos de frente y reverso sin PDF", () => {
     const html = renderToStaticMarkup(
       createElement(Harness, { manage: true, status: "PendingDocument" }),
     );
     expect(html).toContain("Pendiente de documento");
     expect(html).toContain("Guardar documentos");
     expect(html).toContain("completar este paso después");
-    expect(html).toContain('for="guardian-identity-format"');
-    expect(html).toContain("Elegir archivo");
+    expect(html).toContain("Frente de la cédula");
+    expect(html).toContain("Reverso de la cédula");
+    expect(html).toContain("Elegir foto del frente");
+    expect(html).toContain("Elegir foto de atrás");
+    expect(html).not.toContain("guardian-identity-format");
+    expect(html).not.toContain("application/pdf");
     expect(html).not.toContain("Marcar como verificado");
   });
   it("abre el reemplazo explícitamente sin duplicar revisión y enlaza el error al archivo", () => {

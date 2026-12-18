@@ -123,6 +123,36 @@ public sealed record CoursePromotionDto(
 
 public sealed record SetPromotionDecisionCommand(Guid SectionId, Guid EnrollmentId, string Result, string? Note);
 
+public sealed record CourseRecoveryRowDto(
+    Guid EnrollmentId,
+    Guid StudentId,
+    string StudentCode,
+    string StudentFullName,
+    decimal FinalScore,
+    decimal? CompletiveScore,
+    decimal? ExtraordinaryScore,
+    string RecoveryStatus,
+    decimal? RecoveryScore);
+
+public sealed record CourseSubjectRecoveryDto(
+    Guid SectionId,
+    Guid SubjectId,
+    string SubjectName,
+    bool IsTechnical,
+    Guid AcademicYearId,
+    string AcademicYearCode,
+    bool YearClosed,
+    decimal MinPassingScore,
+    bool CanManage,
+    IReadOnlyList<CourseRecoveryRowDto> Rows);
+
+public sealed record RecordCourseRecoveryCommand(
+    Guid SectionId,
+    Guid SubjectId,
+    Guid EnrollmentId,
+    decimal? CompletiveScore,
+    decimal? ExtraordinaryScore);
+
 public interface IReinscriptionService
 {
     Task<Result<CoursePromotionDto>> GetCoursePromotionAsync(Guid sectionId, CancellationToken cancellationToken = default);
@@ -130,6 +160,10 @@ public interface IReinscriptionService
     Task<Result> SetPromotionDecisionAsync(Guid actorUserId, SetPromotionDecisionCommand command, CancellationToken cancellationToken = default);
 
     Task<Result> ClearPromotionDecisionAsync(Guid actorUserId, Guid sectionId, Guid enrollmentId, CancellationToken cancellationToken = default);
+
+    Task<Result<CourseSubjectRecoveryDto>> GetCourseSubjectRecoveriesAsync(Guid sectionId, Guid subjectId, CancellationToken cancellationToken = default);
+
+    Task<Result<CourseRecoveryRowDto>> RecordCourseRecoveryAsync(Guid actorUserId, RecordCourseRecoveryCommand command, CancellationToken cancellationToken = default);
 
     Task<Result<PromotionRuleDto>> GetRuleAsync(CancellationToken cancellationToken = default);
 
