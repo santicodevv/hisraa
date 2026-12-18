@@ -9,9 +9,8 @@ import type { DocumentRequirementDto } from "../../admissions/schemas/admission-
 import type { ReinscriptionOverviewDto } from "../schemas/reinscription-schemas";
 import type { AcademicYearDto, GradeLevelDto, ProblemDetails } from "@/lib/api/types";
 import { ReinscriptionList } from "./reinscription-list";
-import { ReinscriptionPendingExams } from "./reinscription-pending-exams";
 import { ReinscriptionRowPanel } from "./reinscription-row-panel";
-import { ReinscriptionTabs } from "./reinscription-tabs";
+import { ReinscriptionPendingNotice } from "./reinscription-pending-notice";
 import styles from "./reinscriptions.module.css";
 
 interface Props {
@@ -144,26 +143,10 @@ export function ReinscriptionsWorkspace({ canRead, ...data }: Props) {
         </section>
       ) : (
         <>
-          <ReinscriptionTabs state={s} />
-          {s.view === "endOfYear" ? (
-            <div
-              key="endOfYear"
-              className={styles.view}
-              role="tabpanel"
-              id="reinscription-panel-endOfYear"
-            >
-              <ReinscriptionList state={s} />
-            </div>
-          ) : (
-            <div
-              key="pending"
-              className={styles.view}
-              role="tabpanel"
-              id="reinscription-panel-pending"
-            >
-              <ReinscriptionPendingExams state={s} />
-            </div>
-          )}
+          <ReinscriptionPendingNotice count={s.pendingRows.length} />
+          <div key="endOfYear" className={styles.view}>
+            <ReinscriptionList state={s} />
+          </div>
         </>
       )}
       {s.canManage && s.panelRow && <ReinscriptionRowPanel state={s} />}

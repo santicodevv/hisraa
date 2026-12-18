@@ -192,13 +192,14 @@ describe("estados del workspace de reinscripciones", () => {
     expect(markup).toContain("No hay años escolares disponibles");
   });
 
-  it("muestra las pestañas con el conteo de estudiantes que deben asignaturas", () => {
+  it("avisa quién debe asignaturas y enlaza a Exámenes pendientes", () => {
     const debtor = row({ carriedSubjects: [carried(), carried({ subjectName: "Química" })] });
     const markup = renderToStaticMarkup(
       createElement(ReinscriptionsWorkspace, { ...props(), initialOverview: overview([debtor]) }),
     );
-    expect(markup).toContain("Fin de año");
-    expect(markup).toContain("Asignaturas pendientes");
+    expect(markup).toContain("1 estudiante debe asignaturas del año anterior");
+    expect(markup).toContain('href="/academic/pending-exams"');
+    expect(markup).not.toContain("Asignaturas pendientes");
     expect(markup).toContain("Debe 2");
   });
 

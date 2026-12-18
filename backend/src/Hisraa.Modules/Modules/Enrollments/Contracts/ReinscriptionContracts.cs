@@ -25,9 +25,52 @@ public sealed record CarriedSubjectDto(
     string OriginYearCode,
     decimal MinPassingScore,
     decimal? ExamScore,
-    string Status);
+    string Status,
+    int Attempt = 1);
 
 public sealed record RecordPendingExamCommand(Guid SourceEnrollmentId, Guid SubjectId, decimal? ExamScore);
+
+public sealed record GrantPendingExamRetryCommand(Guid SourceEnrollmentId, Guid SubjectId, string Reason);
+
+/// <summary>Filtro de la sección Exámenes pendientes. <c>Status</c>: Pending, Passed o Failed.</summary>
+public sealed record PendingExamQuery(Guid? AcademicYearId, string? Search, string? Status, int Page = 1, int PageSize = 10);
+
+public sealed record PendingExamAttemptDto(
+    int Number,
+    decimal? Score,
+    DateTimeOffset? RecordedAt,
+    string? RecordedByName,
+    string? GrantReason,
+    string? GrantedByName);
+
+public sealed record PendingExamItemDto(
+    Guid SourceEnrollmentId,
+    Guid StudentId,
+    string StudentCode,
+    string StudentFullName,
+    string? CurrentSectionLabel,
+    Guid SubjectId,
+    string SubjectName,
+    string OriginGradeName,
+    string OriginYearCode,
+    decimal MinPassingScore,
+    string Status,
+    IReadOnlyList<PendingExamAttemptDto> Attempts,
+    bool CanRecord,
+    bool CanGrantRetry);
+
+public sealed record PendingExamListDto(
+    Guid? AcademicYearId,
+    string? AcademicYearCode,
+    bool YearClosed,
+    bool IsAdministration,
+    int Total,
+    int Page,
+    int PageSize,
+    int PendingCount,
+    int PassedCount,
+    int FailedCount,
+    IReadOnlyList<PendingExamItemDto> Items);
 
 public sealed record SubjectOutcomeDto(
     Guid SubjectId,
@@ -109,7 +152,9 @@ public sealed record CoursePromotionRowDto(
     string SuggestedResult,
     string? SuggestionReason,
     IReadOnlyList<PromotionFailedSubjectDto> FailedSubjects,
-    PromotionDecisionDto? Decision);
+    PromotionDecisionDto? Decision,
+    IReadOnlyList<CarriedSubjectDto>? CarriedSubjects = null,
+    bool AutoRepeats = false);
 
 public sealed record CoursePromotionDto(
     Guid SectionId,
@@ -174,6 +219,10 @@ public interface IReinscriptionService
     Task<Result<SubjectOutcomeDto>> RecordRecoveryAsync(Guid actorUserId, RecordSubjectRecoveryCommand command, CancellationToken cancellationToken = default);
 
     Task<Result<CarriedSubjectDto>> RecordPendingExamAsync(Guid actorUserId, RecordPendingExamCommand command, CancellationToken cancellationToken = default);
+
+    Task<Result<CarriedSubjectDto>> GrantPendingExamRetryAsync(Guid actorUserId, GrantPendingExamRetryCommand command, CancellationToken cancellationToken = default);
+
+    Task<Result<PendingExamListDto>> ListPendingExamsAsync(PendingExamQuery query, CancellationToken cancellationToken = default);
 
     Task<Result<SaveReinscriptionsResultDto>> SaveAsync(Guid actorUserId, Guid sourceAcademicYearId, Guid targetAcademicYearId,
         IReadOnlyList<ReinscriptionItemCommand> items, CancellationToken cancellationToken = default);

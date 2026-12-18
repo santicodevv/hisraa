@@ -79,8 +79,7 @@ internal sealed class SubjectRecoveryConfiguration : IEntityTypeConfiguration<Su
             table.HasCheckConstraint("ck_subject_recoveries_scores",
                 "(completive_score IS NULL OR completive_score BETWEEN 0 AND 100) AND " +
                 "(extraordinary_score IS NULL OR extraordinary_score BETWEEN 0 AND 100) AND " +
-                "(extraordinary_score IS NULL OR completive_score IS NOT NULL) AND " +
-                "(pending_exam_score IS NULL OR pending_exam_score BETWEEN 0 AND 100)");
+                "(extraordinary_score IS NULL OR completive_score IS NOT NULL)");
         });
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
@@ -89,13 +88,48 @@ internal sealed class SubjectRecoveryConfiguration : IEntityTypeConfiguration<Su
         builder.Property(x => x.SubjectId).HasColumnName("subject_id").IsRequired();
         builder.Property(x => x.CompletiveScore).HasColumnName("completive_score").HasPrecision(5, 2);
         builder.Property(x => x.ExtraordinaryScore).HasColumnName("extraordinary_score").HasPrecision(5, 2);
-        builder.Property(x => x.PendingExamScore).HasColumnName("pending_exam_score").HasPrecision(5, 2);
         builder.Property(x => x.RecordedByUserId).HasColumnName("recorded_by_user_id").IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
         builder.HasIndex(x => new { x.TenantId, x.EnrollmentId, x.SubjectId }).IsUnique().HasDatabaseName("ux_subject_recoveries_tenant_enrollment_subject");
         builder.HasOne<StudentEnrollment>().WithMany()
             .HasForeignKey(x => new { x.TenantId, x.EnrollmentId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Subject>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.SubjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(x => x.DomainEvents);
+    }
+}
+
+internal sealed class PendingExamAttemptConfiguration : IEntityTypeConfiguration<PendingExamAttempt>
+{
+    public void Configure(EntityTypeBuilder<PendingExamAttempt> builder)
+    {
+        builder.ToTable("pending_exam_attempts", table =>
+        {
+            table.HasCheckConstraint("ck_pending_exam_attempts_score", "score IS NULL OR score BETWEEN 0 AND 100");
+            table.HasCheckConstraint("ck_pending_exam_attempts_number", "number >= 1");
+            table.HasCheckConstraint("ck_pending_exam_attempts_retry_reason",
+                "number = 1 OR (granted_by_user_id IS NOT NULL AND grant_reason IS NOT NULL)");
+        });
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(x => x.SourceEnrollmentId).HasColumnName("source_enrollment_id").IsRequired();
+        builder.Property(x => x.SubjectId).HasColumnName("subject_id").IsRequired();
+        builder.Property(x => x.Number).HasColumnName("number").IsRequired();
+        builder.Property(x => x.Score).HasColumnName("score").HasPrecision(5, 2);
+        builder.Property(x => x.RecordedByUserId).HasColumnName("recorded_by_user_id");
+        builder.Property(x => x.RecordedAt).HasColumnName("recorded_at");
+        builder.Property(x => x.GrantedByUserId).HasColumnName("granted_by_user_id");
+        builder.Property(x => x.GrantReason).HasColumnName("grant_reason").HasMaxLength(PendingExamAttempt.MaxReasonLength);
+        builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
+        builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
+        builder.HasIndex(x => new { x.TenantId, x.SourceEnrollmentId, x.SubjectId, x.Number }).IsUnique()
+            .HasDatabaseName("ux_pending_exam_attempts_tenant_enrollment_subject_number");
+        builder.HasOne<StudentEnrollment>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.SourceEnrollmentId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Subject>().WithMany()
             .HasForeignKey(x => new { x.TenantId, x.SubjectId })

@@ -4,7 +4,6 @@ import {
   fetchReinscriptionOverview,
   fetchReinscriptionRule,
   saveReinscriptions,
-  savePendingExam,
   saveSubjectRecovery,
   updateReinscriptionRule,
 } from "./reinscriptions-api";
@@ -96,19 +95,6 @@ describe("frontera BFF de reinscripciones", () => {
     await saveSubjectRecovery(payload, csrfToken);
     const call = fetcher.mock.calls[0];
     expect(call?.[0]).toBe("/api/bff/tenant/reinscriptions/recoveries");
-    expect(call?.[1]?.method).toBe("PUT");
-    expect(call?.[1]?.headers["X-CSRF-Token"]).toBe(csrfToken);
-    const body = JSON.parse(call?.[1]?.body as string);
-    expect(body).toEqual(payload);
-    expect(body).not.toHaveProperty("tenantId");
-  });
-
-  it("guarda el examen pendiente con PUT, CSRF y sin tenantId", async () => {
-    const fetcher = stub();
-    const payload = { sourceEnrollmentId: randomUUID(), subjectId: randomUUID(), examScore: 81 };
-    await savePendingExam(payload, csrfToken);
-    const call = fetcher.mock.calls[0];
-    expect(call?.[0]).toBe("/api/bff/tenant/reinscriptions/pending-exams");
     expect(call?.[1]?.method).toBe("PUT");
     expect(call?.[1]?.headers["X-CSRF-Token"]).toBe(csrfToken);
     const body = JSON.parse(call?.[1]?.body as string);

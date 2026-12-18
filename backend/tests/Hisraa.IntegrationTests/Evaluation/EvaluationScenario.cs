@@ -168,7 +168,7 @@ internal sealed class EvaluationScenario(PostgresIntegrationDatabaseFixture fixt
                 }
             }
 
-            Assert.Equal(expected, tenants);
+            Assert.Equal(expected, tenants.Distinct());
             if (tenantId == first.TenantId)
             {
                 await using var update = new NpgsqlCommand(

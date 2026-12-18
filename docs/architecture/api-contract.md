@@ -229,7 +229,19 @@ Resultado calculado: toda materia reprobada va a recuperación. `Incomplete` si 
 
 ### Asignaturas pendientes del año anterior
 
-Cada fila del resumen trae `carriedSubjects`: las asignaturas que el estudiante debe del año anterior (`{ sourceEnrollmentId, subjectId, subjectName, originGradeName, originYearCode, minPassingScore, examScore, status }`, con `status` `Pending`, `Passed` o `Failed`). Se saldan solo con un examen aparte; las asignaturas del año en curso se evalúan de forma normal. `PUT /pending-exams` (`institution.students.manage`) con `{ sourceEnrollmentId, subjectId, examScore }` → `CarriedSubjectDto`; se aprueba con el mínimo del año de origen. Errores: `PendingSubject.NotFound` (404), `PendingSubject.YearClosed` (409), `SubjectRecovery.InvalidScore`. La nota se guarda en `subject_recoveries.pending_exam_score`.
+Cada fila del resumen trae `carriedSubjects`: las asignaturas que el estudiante debe del año anterior (`{ sourceEnrollmentId, subjectId, subjectName, originGradeName, originYearCode, minPassingScore, examScore, status, attempt }`, con `status` `Pending`, `Passed` o `Failed`). Se saldan con un examen en la sección **Exámenes pendientes** (ver abajo); Reinscripciones solo muestra un aviso. Con un examen reprobado sin nueva oportunidad la fila queda `Repeats` con `decisionSource: "Automatic"`.
+
+#### Exámenes pendientes (`/api/tenant/pending-exams`)
+
+Cada intento se guarda en `pending_exam_attempts` (RLS `ENABLE` + `FORCE`, FK compuestas con `tenant_id`). Estado: aprobado si algún intento aprobó con el mínimo del año de origen; pendiente si no hay intentos o el último no tiene nota; reprobado si el último reprobó.
+
+| Método y ruta | Permiso | Cuerpo / consulta | Respuesta |
+| --- | --- | --- | --- |
+| `GET /api/tenant/pending-exams` | `institution.academic.courses.read` | `?academicYearId&search&status=Pending\|Passed\|Failed&page&pageSize` (máx. 50; sin año usa el año actual) | 200 `PendingExamListDto { academicYearId, academicYearCode, yearClosed, isAdministration, total, page, pageSize, pendingCount, passedCount, failedCount, items[] }`. La administración (`institution.students.manage`) ve todo; el docente solo las asignaturas que imparte en la sección actual del estudiante. Cada ítem trae `attempts[]`, `canRecord` y `canGrantRetry`. |
+| `PUT /api/tenant/pending-exams/score` | `institution.academic.courses.read` + docente de la materia en la sección actual o administración | `{ sourceEnrollmentId, subjectId, examScore }` | 200 `CarriedSubjectDto`. Registra la nota del intento en curso (crea el intento 1 si falta). Corregir una nota ya registrada es solo de la administración. Errores: `PendingExam.Forbidden` (403), `PendingSubject.NotFound` (404), `PendingSubject.YearClosed` (409), `PendingExam.ScoreRequired`/`PendingExam.InvalidScore` (400). Auditoría `pending_exam.score_recorded`. |
+| `POST /api/tenant/pending-exams/retry` | `institution.students.manage` | `{ sourceEnrollmentId, subjectId, reason }` (3–300) | 200 `CarriedSubjectDto` con el intento nuevo pendiente. Solo después de un intento reprobado: `PendingExam.RetryNotAllowed` (409). Auditoría `pending_exam.retry_granted`. |
+
+Promoción del curso (`GET /api/tenant/courses/{sectionId}/promotion`): cada fila trae `carriedSubjects` y `autoRepeats`. Decidir devuelve 409 `PromotionDecision.PendingExam` mientras haya un examen pendiente y 409 `PromotionDecision.CarriedSubjectFailed` cuando repite automáticamente.
 
 `promotion_rules` (una fila por colegio) y `student_reinscriptions` tienen RLS forzado y claves foráneas compuestas hacia estudiante, matrícula de origen, año destino y grado. La ubicación en sección (fase 4) se hará sobre las reinscripciones `Reinscribed`.
 

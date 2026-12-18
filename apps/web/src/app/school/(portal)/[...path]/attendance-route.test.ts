@@ -22,6 +22,9 @@ vi.mock("@/features/school/server/reinscriptions-page", () => ({
 }));
 vi.mock("@/features/school/server/students-page", () => ({ SchoolStudentsPage: () => null }));
 vi.mock("@/features/school/server/courses-page", () => ({ SchoolCoursesPage: () => null }));
+vi.mock("@/features/school/server/pending-exams-page", () => ({
+  SchoolPendingExamsPage: () => null,
+}));
 vi.mock("@/features/school/server/academic-page", () => ({ SchoolAcademicPage: () => null }));
 vi.mock("@/features/school/server/settings-page", () => ({ SchoolSettingsPage: () => null }));
 

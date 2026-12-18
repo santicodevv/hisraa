@@ -370,9 +370,6 @@ public sealed class SubjectRecovery : TenantScopedEntity
 
     public decimal? ExtraordinaryScore { get; private set; }
 
-    /// <summary>Examen del año siguiente para saldar la asignatura cuando el estudiante pasó de grado debiéndola.</summary>
-    public decimal? PendingExamScore { get; private set; }
-
     public Guid RecordedByUserId { get; private set; }
 
     private SubjectRecovery()
@@ -423,26 +420,6 @@ public sealed class SubjectRecovery : TenantScopedEntity
         MarkUpdated();
         return Result.Success();
     }
-
-    public Result RecordPendingExam(decimal? score, Guid actorUserId)
-    {
-        if (score is < 0 or > 100)
-        {
-            return Result.Failure(Error.Validation("SubjectRecovery.InvalidScore", "Las notas deben estar entre 0 y 100."));
-        }
-
-        PendingExamScore = score;
-        RecordedByUserId = actorUserId;
-        MarkUpdated();
-        return Result.Success();
-    }
-
-    public static PendingSubjectStatus ResolvePendingExam(decimal? score, decimal minPassingScore) => score switch
-    {
-        null => PendingSubjectStatus.Pending,
-        { } value when value >= minPassingScore => PendingSubjectStatus.Passed,
-        _ => PendingSubjectStatus.Failed
-    };
 
     public static (RecoveryStatus Status, decimal? Score) Resolve(decimal finalScore, decimal? completiveScore, decimal? extraordinaryScore, decimal minPassingScore)
     {

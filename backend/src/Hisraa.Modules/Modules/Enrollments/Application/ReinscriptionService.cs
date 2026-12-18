@@ -271,80 +271,36 @@ internal sealed partial class ReinscriptionService(
         });
     }
 
-    public async Task<Result<CarriedSubjectDto>> RecordPendingExamAsync(Guid actorUserId, RecordPendingExamCommand command, CancellationToken cancellationToken = default)
-    {
-        if (RequireTenant() is not { } tenantId)
-        {
-            return Result.Failure<CarriedSubjectDto>(TenantRequired());
-        }
-
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        await dbContext.LockCommercialTenantAsync(tenantId, cancellationToken);
-        var decision = await dbContext.StudentReinscriptions.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.SourceEnrollmentId == command.SourceEnrollmentId, cancellationToken);
-        if (decision is null || decision.Status != ReinscriptionStatus.Reinscribed || decision.FinalResult != PromotionResult.PromotedWithPending
-            || !decision.PendingSubjectIds.Contains(command.SubjectId))
-        {
-            return Result.Failure<CarriedSubjectDto>(Error.NotFound("PendingSubject.NotFound", "El estudiante no debe esa asignatura."));
-        }
-
-        var currentYearClosed = await dbContext.AcademicYears.AsNoTracking()
-            .Where(y => y.TenantId == tenantId && y.Id == decision.TargetAcademicYearId).Select(y => y.IsClosed).FirstOrDefaultAsync(cancellationToken);
-        if (currentYearClosed)
-        {
-            return Result.Failure<CarriedSubjectDto>(Error.Conflict("PendingSubject.YearClosed",
-                "El año escolar en curso ya cerró: no se pueden registrar exámenes de asignaturas pendientes."));
-        }
-
-        var recovery = await dbContext.SubjectRecoveries
-            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.EnrollmentId == command.SourceEnrollmentId && x.SubjectId == command.SubjectId, cancellationToken);
-        if (recovery is null)
-        {
-            var created = SubjectRecovery.Create(tenantId, command.SourceEnrollmentId, command.SubjectId, actorUserId);
-            if (created.IsFailure)
-            {
-                return Result.Failure<CarriedSubjectDto>(created.Error);
-            }
-
-            recovery = created.Value;
-            dbContext.SubjectRecoveries.Add(recovery);
-        }
-
-        var recorded = recovery.RecordPendingExam(command.ExamScore, actorUserId);
-        if (recorded.IsFailure)
-        {
-            return Result.Failure<CarriedSubjectDto>(recorded.Error);
-        }
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-        var carried = await LoadCarriedSubjectsAsync(tenantId, decision.TargetAcademicYearId, [decision.StudentId], cancellationToken);
-        var result = carried.GetValueOrDefault(decision.StudentId)?.SingleOrDefault(x => x.SubjectId == command.SubjectId);
-        if (result is null)
-        {
-            return Result.Failure<CarriedSubjectDto>(Error.NotFound("PendingSubject.NotFound", "El estudiante no debe esa asignatura."));
-        }
-
-        AddAudit(tenantId, actorUserId, "reinscription.pending_exam_recorded", nameof(SubjectRecovery), recovery.Id,
-            $"Examen de asignatura pendiente {result.SubjectName}: {result.Status}.");
-        await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return Result.Success(result);
-    }
-
     /// <summary>Asignaturas que deben del año anterior los estudiantes reinscritos en <paramref name="yearId"/>, por estudiante.</summary>
     private async Task<Dictionary<Guid, List<CarriedSubjectDto>>> LoadCarriedSubjectsAsync(
         Guid tenantId, Guid yearId, Guid[] studentIds, CancellationToken cancellationToken)
     {
-        var decisions = await (
+        var items = await LoadCarriedItemsAsync(tenantId, yearId, studentIds, cancellationToken);
+        return items.GroupBy(x => x.StudentId).ToDictionary(g => g.Key, g => g.Select(x => x.ToDto()).ToList());
+    }
+
+    /// <summary>
+    /// Asignaturas que deben del año anterior los estudiantes reinscritos en <paramref name="yearId"/> como
+    /// "Promovido con asignaturas pendientes", con sus intentos de examen. Sin <paramref name="studentIds"/>, todos.
+    /// </summary>
+    private async Task<List<CarriedItem>> LoadCarriedItemsAsync(
+        Guid tenantId, Guid yearId, Guid[]? studentIds, CancellationToken cancellationToken)
+    {
+        var query =
             from r in dbContext.StudentReinscriptions.AsNoTracking()
             join e in dbContext.StudentEnrollments.AsNoTracking() on r.SourceEnrollmentId equals e.Id
             join sec in dbContext.SchoolSections.AsNoTracking() on e.SectionId equals sec.Id
             join g in dbContext.GradeLevels.AsNoTracking() on sec.GradeLevelId equals g.Id
             join y in dbContext.AcademicYears.AsNoTracking() on e.AcademicYearId equals y.Id
-            where r.TenantId == tenantId && r.TargetAcademicYearId == yearId && studentIds.Contains(r.StudentId)
+            where r.TenantId == tenantId && r.TargetAcademicYearId == yearId
                 && r.Status == ReinscriptionStatus.Reinscribed && r.FinalResult == PromotionResult.PromotedWithPending
-            select new { r.StudentId, r.SourceEnrollmentId, r.PendingSubjectIds, GradeName = g.DisplayName, YearCode = y.Code, YearId = y.Id })
-            .ToListAsync(cancellationToken);
+            select new { r.StudentId, r.SourceEnrollmentId, r.PendingSubjectIds, GradeName = g.DisplayName, YearCode = y.Code, YearId = y.Id };
+        if (studentIds is not null)
+        {
+            query = query.Where(x => studentIds.Contains(x.StudentId));
+        }
+
+        var decisions = await query.ToListAsync(cancellationToken);
         if (decisions.Count == 0)
         {
             return [];
@@ -354,24 +310,46 @@ internal sealed partial class ReinscriptionService(
         var sourceIds = decisions.Select(x => x.SourceEnrollmentId).ToArray();
         var names = await dbContext.Subjects.AsNoTracking()
             .Where(x => x.TenantId == tenantId && subjectIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Name, cancellationToken);
-        var exams = await dbContext.SubjectRecoveries.AsNoTracking()
-            .Where(x => x.TenantId == tenantId && sourceIds.Contains(x.EnrollmentId))
-            .ToDictionaryAsync(x => (x.EnrollmentId, x.SubjectId), x => x.PendingExamScore, cancellationToken);
+        var attempts = (await dbContext.PendingExamAttempts.AsNoTracking()
+                .Where(x => x.TenantId == tenantId && sourceIds.Contains(x.SourceEnrollmentId))
+                .ToListAsync(cancellationToken))
+            .GroupBy(x => (x.SourceEnrollmentId, x.SubjectId))
+            .ToDictionary(g => g.Key, g => g.OrderBy(x => x.Number).ToList());
         var minByYear = new Dictionary<Guid, decimal>();
         foreach (var originYear in decisions.Select(x => x.YearId).Distinct())
         {
             minByYear[originYear] = await LoadMinPassingScoreAsync(tenantId, originYear, cancellationToken);
         }
 
-        return decisions.GroupBy(x => x.StudentId).ToDictionary(g => g.Key, g => g
+        return decisions
             .SelectMany(d => d.PendingSubjectIds.Select(subjectId =>
             {
-                exams.TryGetValue((d.SourceEnrollmentId, subjectId), out var score);
+                var list = attempts.GetValueOrDefault((d.SourceEnrollmentId, subjectId)) ?? [];
                 var min = minByYear[d.YearId];
-                return new CarriedSubjectDto(d.SourceEnrollmentId, subjectId, names.GetValueOrDefault(subjectId, "Asignatura"),
-                    d.GradeName, d.YearCode, min, score, SubjectRecovery.ResolvePendingExam(score, min).ToString());
+                return new CarriedItem(yearId, d.StudentId, d.SourceEnrollmentId, subjectId, names.GetValueOrDefault(subjectId, "Asignatura"),
+                    d.GradeName, d.YearCode, min, list, PendingExamAttempt.Resolve(list, min));
             }))
-            .OrderBy(x => x.SubjectName).ToList());
+            .OrderBy(x => x.SubjectName)
+            .ToList();
+    }
+
+    private sealed record CarriedItem(
+        Guid TargetYearId,
+        Guid StudentId,
+        Guid SourceEnrollmentId,
+        Guid SubjectId,
+        string SubjectName,
+        string OriginGradeName,
+        string OriginYearCode,
+        decimal MinPassingScore,
+        IReadOnlyList<PendingExamAttempt> Attempts,
+        PendingSubjectStatus Status)
+    {
+        public PendingExamAttempt? Latest => Attempts.Count == 0 ? null : Attempts[^1];
+
+        public CarriedSubjectDto ToDto() => new(SourceEnrollmentId, SubjectId, SubjectName, OriginGradeName, OriginYearCode,
+            MinPassingScore, Attempts.Where(x => x.Score.HasValue).Select(x => x.Score).LastOrDefault(), Status.ToString(),
+            Math.Max(Attempts.Count, 1));
     }
 
     /// <summary>Asignaturas reprobadas que no se recuperaron: las que el estudiante arrastra si pasa debiéndolas.</summary>
@@ -481,7 +459,8 @@ internal sealed partial class ReinscriptionService(
             decisions.TryGetValue(item.Enrollment.Id, out var leaderDecision);
             // Si las notas cambiaron y la sugerencia quedó bloqueada (incompleta o con recuperación pendiente),
             // la decisión guardada deja de aplicarse hasta que el tutor vuelva a decidir.
-            if (suggestion.Result is PromotionResult.Incomplete or PromotionResult.PendingRecovery)
+            // Un examen de asignatura pendiente reprobado, sin nueva oportunidad, hace repetir automáticamente.
+            if (burned || suggestion.Result is PromotionResult.Incomplete or PromotionResult.PendingRecovery)
             {
                 leaderDecision = null;
             }
@@ -505,7 +484,7 @@ internal sealed partial class ReinscriptionService(
                 reinscription?.TargetGradeLevelId, reinscription?.ReceivedRequirementIds ?? [], reinscription?.Notes,
                 reinscription?.PendingSubjectIds ?? [], owed,
                 suggestion.Result.ToString(), suggestion.Reason,
-                leaderDecision is null ? "Suggestion" : "Leader", leaderDecision?.Note);
+                burned ? "Automatic" : leaderDecision is null ? "Suggestion" : "Leader", leaderDecision?.Note);
         }).ToList();
 
         return new ReinscriptionOverviewDto(sourceYearId, targetYearId, minPassing, rule, rows);

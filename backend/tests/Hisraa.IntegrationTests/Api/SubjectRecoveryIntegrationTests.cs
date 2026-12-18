@@ -176,7 +176,7 @@ public sealed class SubjectRecoveryIntegrationTests(PostgresIntegrationDatabaseF
         Assert.Equal(80m, passed.ExamScore);
         Assert.Equal("Matemáticas", passed.SubjectName);
 
-        using (var foreign = await EvaluationScenario.SendAsync(client, other.Director, HttpMethod.Put, "/api/tenant/reinscriptions/pending-exams",
+        using (var foreign = await EvaluationScenario.SendAsync(client, other.Director, HttpMethod.Put, "/api/tenant/pending-exams/score",
                    new RecordPendingExamRequest(school.EnrollmentId, school.SubjectId, 90m)))
             await EvaluationScenario.AssertProblemAsync(foreign, HttpStatusCode.NotFound, "PendingSubject.NotFound");
     }
@@ -229,7 +229,7 @@ public sealed class SubjectRecoveryIntegrationTests(PostgresIntegrationDatabaseF
     }
 
     private static Task<HttpResponseMessage> SendPendingExamAsync(HttpClient client, EvaluationScenario.School school, decimal? score) =>
-        EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, "/api/tenant/reinscriptions/pending-exams",
+        EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Put, "/api/tenant/pending-exams/score",
             new RecordPendingExamRequest(school.EnrollmentId, school.SubjectId, score));
 
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
