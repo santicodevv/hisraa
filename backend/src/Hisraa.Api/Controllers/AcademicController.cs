@@ -71,6 +71,34 @@ public sealed class AcademicController(
             : this.ToProblemResult(result.Error);
     }
 
+    /// <summary>
+    /// Prepara el año siguiente al año indicado: lo crea cerrado si falta y copia los cursos vacíos
+    /// (sin estudiantes, tutor ni materias). Idempotente.
+    /// </summary>
+    [HttpPost("years/{id:guid}/prepare-next")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<ActionResult<PrepareNextYearResultDto>> PrepareNextYear(
+        Guid id,
+        [FromBody] PrepareNextYearRequest? request,
+        [FromServices] IValidator<PrepareNextYearRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        request ??= new PrepareNextYearRequest(null, null, null, null);
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var actorUserId = HttpContext.GetAuthenticatedUserId();
+        var result = await academicStructureService.PrepareNextYearAsync(
+            actorUserId,
+            id,
+            new PrepareNextYearCommand(request.Code, request.Name, request.StartDate, request.EndDate),
+            cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
     [HttpPost("years/{id:guid}/close")]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
     public async Task<IActionResult> CloseYear(Guid id, CancellationToken cancellationToken)

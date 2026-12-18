@@ -7,6 +7,8 @@ import { useAcademicWorkspace, type AcademicDrawerKind } from "../hooks/use-acad
 import { AcademicDirectory } from "./academic-directory";
 import { AcademicRecordForm } from "./academic-record-form";
 import { AcademicYearConfirmation } from "./academic-year-confirmation";
+import { AcademicPrepareNextYear } from "./academic-prepare-next-year";
+import { usePrepareNextYear } from "../hooks/use-prepare-next-year";
 import { AcademicDeleteConfirmation } from "./academic-delete-confirmation";
 import { AssignmentTeacherChangeDialog } from "./assignment-teacher-change-dialog";
 import { SectionTutorPanel } from "./section-tutor-panel";
@@ -87,6 +89,7 @@ export function AcademicWorkspace({
     s.overview,
   );
   const periods = useAcademicPeriods(data.csrfToken, s.handleRefresh);
+  const nextYear = usePrepareNextYear(data.csrfToken, s.overview.academicYears, s.handleRefresh);
   const drawer = creating ? config.kind : s.openDrawer;
   useUnsavedChanges(
     (Boolean(drawer) &&
@@ -186,6 +189,7 @@ export function AcademicWorkspace({
           onManagePeriods={(year) => {
             void periods.open(year);
           }}
+          onPrepareNext={manage ? nextYear.open : undefined}
           onManageTutor={
             manage && canReadMembers && membersAvailable
               ? (sectionId) => {
@@ -212,6 +216,7 @@ export function AcademicWorkspace({
         />
       )}
       {s.confirmation && manage && <AcademicYearConfirmation state={s} />}
+      {nextYear.source && manage && <AcademicPrepareNextYear state={nextYear} />}
       {s.deletion.target && manage && <AcademicDeleteConfirmation deletion={s.deletion} />}
       {s.teacherChange.target && manage && (
         <AssignmentTeacherChangeDialog state={s.teacherChange} members={members} />

@@ -69,6 +69,13 @@ public sealed record CreateAcademicYearRequest(
     DateOnly StartDate,
     DateOnly EndDate);
 
+/// <summary>Opcional: datos del año siguiente si todavía no existe.</summary>
+public sealed record PrepareNextYearRequest(
+    string? Code,
+    string? Name,
+    DateOnly? StartDate,
+    DateOnly? EndDate);
+
 public sealed record CreateGradeLevelRequest(
     string Stage,
     int OfficialGradeNumber,
@@ -93,6 +100,19 @@ public sealed record AssignTeacherRequest(
     Guid SectionId,
     Guid SubjectId,
     Guid TeacherMembershipId);
+
+public sealed class PrepareNextYearRequestValidator : AbstractValidator<PrepareNextYearRequest>
+{
+    public PrepareNextYearRequestValidator()
+    {
+        RuleFor(x => x.Code).MaximumLength(32).When(x => x.Code is not null);
+        RuleFor(x => x.Name).MinimumLength(3).MaximumLength(120).When(x => !string.IsNullOrWhiteSpace(x.Name));
+        RuleFor(x => x.EndDate)
+            .GreaterThan(x => x.StartDate)
+            .When(x => x.StartDate.HasValue && x.EndDate.HasValue)
+            .WithMessage("La fecha de cierre debe ser posterior a la fecha de inicio.");
+    }
+}
 
 public sealed class CreateAcademicYearRequestValidator : AbstractValidator<CreateAcademicYearRequest>
 {

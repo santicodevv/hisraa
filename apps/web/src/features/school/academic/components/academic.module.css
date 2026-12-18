@@ -1182,3 +1182,47 @@
     animation: none;
   }
 }
+
+.prepareBody {
+  display: grid;
+  gap: 1rem;
+  animation: prepare-in 220ms var(--ease-school-out, ease-out) both;
+}
+.prepareList {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: #334155;
+}
+.prepareList li {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.prepareList li[data-tone="copy"] {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+.prepareList li[data-tone="skip"] {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+.prepareList li[data-tone="info"] {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+@keyframes prepare-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prepareBody {
+    animation: none;
+  }
+}
