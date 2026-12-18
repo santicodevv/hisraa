@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  acceptableRows,
   blockedTitle,
   filterPromotionList,
   formatDecidedDate,
@@ -10,7 +9,6 @@ import {
   promotionTitle,
   buildPromotionRequest,
   canSeePromotionTab,
-  describeSuggestionReason,
   filterPromotionRows,
   isAwaitingGrades,
   paginatePromotionRows,
@@ -50,8 +48,8 @@ describe("promoción del curso", () => {
     ).toEqual(["Promoted", "Repeats"]);
   });
 
-  it("explica la sugerencia en español", () => {
-    const technical = row({
+  it("describe hechos, no sugerencias: materias reprobadas o pendiente anterior", () => {
+    const failed = row({
       suggestionReason: "TechnicalSubjectFailed",
       failedSubjects: [
         {
@@ -61,20 +59,15 @@ describe("promoción del curso", () => {
           finalScore: 40,
           recoveryStatus: "Failed",
         },
-        {
-          subjectId: "n",
-          name: "Lengua",
-          isTechnical: false,
-          finalScore: 50,
-          recoveryStatus: "Failed",
-        },
       ],
     });
-    expect(describeSuggestionReason(technical)).toBe("Reprobó materia técnica: Electricidad");
-    expect(describeSuggestionReason(row({ suggestionReason: "TooManyFailedSubjects" }))).toContain(
-      "más materias",
+    expect(promotionReasonText(failed)).toBe("Reprobó: Electricidad");
+    expect(promotionReasonText(row({ suggestionReason: "CarriedSubjectFailed" }))).toContain(
+      "año anterior",
     );
-    expect(describeSuggestionReason(row())).toBeNull();
+    expect(promotionReasonText(row({ suggestedResult: "Repeats" }))).toBe(
+      "Aprobó todas las materias",
+    );
   });
 
   it("bloquea la decisión mientras faltan notas o recuperaciones", () => {
@@ -83,9 +76,11 @@ describe("promoción del curso", () => {
     expect(isAwaitingGrades(row({ suggestedResult: "Promoted" }))).toBe(false);
   });
 
-  it("resuelve borrador, decisión guardada y sugerencia", () => {
-    const suggested = resolvePromotionRow(row(), undefined, all);
-    expect(suggested).toMatchObject({ result: "Repeats", dirty: false });
+  it("resuelve borrador y decisión guardada; sin decisión no preselecciona nada", () => {
+    expect(resolvePromotionRow(row(), undefined, all)).toMatchObject({
+      result: null,
+      dirty: false,
+    });
     const edited = resolvePromotionRow(row(), { result: "Promoted", note: " ok " }, all);
     expect(edited).toMatchObject({ result: "Promoted", dirty: true });
     const decided = row({
@@ -98,11 +93,11 @@ describe("promoción del curso", () => {
     });
     expect(resolvePromotionRow(decided, { note: "ok " }, all).dirty).toBe(false);
     expect(resolvePromotionRow(decided, { result: "Repeats" }, all).dirty).toBe(true);
-    // Una sugerencia desactivada no se preselecciona.
-    expect(
-      resolvePromotionRow(row({ suggestedResult: "SpecialEvaluation" }), undefined, ["Promoted"])
-        .result,
-    ).toBeNull();
+    // Una decisión con una opción que el colegio desactivó no se preselecciona.
+    const disabled = row({
+      decision: { result: "SpecialEvaluation", note: null, decidedByName: "P", decidedAt: "x" },
+    });
+    expect(resolvePromotionRow(disabled, undefined, ["Promoted"]).result).toBeNull();
   });
 
   it("arma la solicitud sin TenantId y valida la nota", () => {
@@ -154,7 +149,6 @@ describe("promoción del curso", () => {
 });
 
 describe("lista de promoción tipo mockup", () => {
-  const options = ["Promoted", "PromotedWithPending", "SpecialEvaluation", "Repeats"] as const;
   const decision = {
     result: "Promoted" as const,
     note: null,
@@ -169,12 +163,12 @@ describe("lista de promoción tipo mockup", () => {
     row({ enrollmentId: "e", suggestedResult: "PendingRecovery" }),
   ];
 
-  it("cuenta con decisión o sugerencia y excluye bloqueados", () => {
+  it("cuenta solo decisiones del tutor y excluye bloqueados", () => {
     const counts = promotionCounts(rows);
     expect(counts).toMatchObject({ all: 5, undecided: 2, decided: 1, blocked: 2 });
     expect(counts.results).toEqual({
-      Promoted: 2,
-      PromotedWithPending: 1,
+      Promoted: 1,
+      PromotedWithPending: 0,
       SpecialEvaluation: 0,
       Repeats: 0,
     });
@@ -190,16 +184,9 @@ describe("lista de promoción tipo mockup", () => {
     expect(filterPromotionList(rows, "zzz", "all")).toHaveLength(0);
   });
 
-  it("acepta solo sugerencias sin decidir, desbloqueadas y con opción activa", () => {
-    expect(acceptableRows(rows, options).map((item) => item.enrollmentId)).toEqual(["a", "b"]);
-    expect(acceptableRows(rows, ["Promoted", "Repeats"]).map((item) => item.enrollmentId)).toEqual([
-      "a",
-    ]);
-  });
-
   it("redacta motivos, bloqueos, fechas, título y ventana de páginas", () => {
     expect(promotionReasonText(row({ suggestedResult: "Promoted" }))).toBe(
-      "Cumplió con todos los requisitos",
+      "Aprobó todas las materias",
     );
     expect(
       promotionReasonText(

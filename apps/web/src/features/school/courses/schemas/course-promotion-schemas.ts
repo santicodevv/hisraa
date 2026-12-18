@@ -86,7 +86,7 @@ export function awaitingGradesMessage(row: Pick<PromotionRowDto, "suggestedResul
     : "Faltan notas por publicar. Podrás decidir cuando estén completas.";
 }
 
-export function promotionSuggestionLabel(result: ReinscriptionResult): string {
+export function promotionResultLabel(result: ReinscriptionResult): string {
   if (result === "PendingRecovery") return "Pendiente de recuperación";
   if (result === "Incomplete") return "Notas incompletas";
   return OPTION_LABELS[result as PromotionOption] ?? result;
@@ -104,27 +104,6 @@ export const PROMOTION_RESULT_VARIANT: Record<
   Incomplete: "secondary",
 };
 
-/** Motivo de la sugerencia en español, a partir del código del backend. */
-export function describeSuggestionReason(
-  row: Pick<PromotionRowDto, "suggestionReason" | "failedSubjects">,
-): string | null {
-  const technical = row.failedSubjects.filter((subject) => subject.isTechnical);
-  switch (row.suggestionReason) {
-    case "CarriedSubjectFailed":
-      return "Reprobó el examen de una asignatura pendiente del año anterior.";
-    case "TechnicalSubjectFailed":
-      return technical.length
-        ? `Reprobó materia técnica: ${technical.map((subject) => subject.name).join(", ")}`
-        : "Reprobó una materia técnica.";
-    case "SpecialEvaluation":
-      return "Tiene 1 o 2 materias reprobadas: corresponde evaluación especial.";
-    case "TooManyFailedSubjects":
-      return "Reprobó más materias de las que permite la regla del colegio.";
-    default:
-      return null;
-  }
-}
-
 export interface PromotionDraft {
   result?: PromotionOption;
   note?: string;
@@ -137,18 +116,15 @@ export interface ResolvedPromotionRow {
   dirty: boolean;
 }
 
-/** Selección actual: borrador, decisión guardada o la sugerencia si es una opción válida. */
+/** Selección actual: borrador o decisión guardada del tutor; sin decisión no hay selección. */
 export function resolvePromotionRow(
   row: PromotionRowDto,
   draft: PromotionDraft | undefined,
   available: readonly PromotionOption[],
 ): ResolvedPromotionRow {
   const saved = row.decision;
-  const fallback =
-    isPromotionOption(row.suggestedResult) && available.includes(row.suggestedResult)
-      ? row.suggestedResult
-      : null;
-  const result = draft?.result ?? saved?.result ?? fallback;
+  const savedResult = saved && available.includes(saved.result) ? saved.result : null;
+  const result = draft?.result ?? savedResult;
   const note = draft?.note ?? saved?.note ?? "";
   const dirty = saved
     ? result !== saved.result || note.trim() !== (saved.note ?? "").trim()
@@ -204,9 +180,9 @@ export const PROMOTION_FILTER_LABELS: Record<PromotionFilter, string> = {
   blocked: "Bloqueados",
 };
 
-/** Resultado vigente: la decisión del tutor o, si no hay, la sugerencia del sistema. */
-export function effectiveResult(row: Pick<PromotionRowDto, "decision" | "suggestedResult">) {
-  return row.decision?.result ?? row.suggestedResult;
+/** Resultado vigente: solo la decisión del tutor; el sistema no propone resultados. */
+export function decidedResult(row: Pick<PromotionRowDto, "decision">): PromotionOption | null {
+  return row.decision?.result ?? null;
 }
 
 export function matchesPromotionFilter(row: PromotionRowDto, filter: PromotionFilter): boolean {
@@ -245,25 +221,11 @@ export function promotionCounts(rows: readonly PromotionRowDto[]): PromotionCoun
       counts.blocked += 1;
       continue;
     }
-    if (!row.decision) counts.undecided += 1;
-    const result = effectiveResult(row);
-    if (isPromotionOption(result)) counts.results[result] += 1;
+    const result = decidedResult(row);
+    if (result) counts.results[result] += 1;
+    else counts.undecided += 1;
   }
   return counts;
-}
-
-/** Filas cuya sugerencia se puede aceptar con un clic: sin decidir, sin bloqueo y con opción activa. */
-export function acceptableRows(
-  rows: readonly PromotionRowDto[],
-  available: readonly PromotionOption[],
-): PromotionRowDto[] {
-  return rows.filter(
-    (row) =>
-      row.decision === null &&
-      !isAwaitingGrades(row) &&
-      isPromotionOption(row.suggestedResult) &&
-      available.includes(row.suggestedResult),
-  );
 }
 
 export function filterPromotionList(
@@ -284,18 +246,19 @@ export const PROMOTION_OPTION_LABELS: Record<PromotionOption, { long: string; sh
   Repeats: { long: "Repite", short: "Repite" },
 };
 
-/** Motivo breve para la fila; cae a las materias reprobadas o a «Cumplió con todos los requisitos». */
+/** Hechos de la fila para que el tutor decida: materias reprobadas o aprobación completa. */
 export function promotionReasonText(
-  row: Pick<
-    PromotionRowDto,
-    "suggestionReason" | "failedSubjects" | "decision" | "suggestedResult"
-  >,
-): string | null {
-  const coded = describeSuggestionReason(row);
-  if (coded) return coded;
-  if (row.failedSubjects.length > 0)
-    return `Reprobó: ${row.failedSubjects.map((subject) => subject.name).join(", ")}`;
-  return effectiveResult(row) === "Promoted" ? "Cumplió con todos los requisitos" : null;
+  row: Pick<PromotionRowDto, "suggestionReason" | "failedSubjects">,
+): string {
+  const carried =
+    row.suggestionReason === "CarriedSubjectFailed"
+      ? "Reprobó el examen de una asignatura pendiente del año anterior."
+      : null;
+  if (row.failedSubjects.length > 0) {
+    const failed = `Reprobó: ${row.failedSubjects.map((subject) => subject.name).join(", ")}`;
+    return carried ? `${failed}. ${carried}` : failed;
+  }
+  return carried ?? "Aprobó todas las materias";
 }
 
 export function blockedTitle(row: Pick<PromotionRowDto, "suggestedResult">): string {
