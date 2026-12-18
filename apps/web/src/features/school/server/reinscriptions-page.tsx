@@ -1,10 +1,11 @@
 import "server-only";
+import { getWorkingYear } from "./working-year";
 import { getSchoolCapabilities, getSchoolContext, schoolViewKey } from "./school-context";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
 import type { DocumentRequirementDto } from "@/features/school/admissions/schemas/admission-schemas";
 import { ReinscriptionsWorkspace } from "@/features/school/reinscriptions/components/reinscriptions-workspace";
 import {
-  pickDefaultYears,
+  pickWorkingYears,
   type ReinscriptionOverviewDto,
 } from "@/features/school/reinscriptions/schemas/reinscription-schemas";
 import { serverApiFetch } from "@/lib/api/server-api";
@@ -34,7 +35,8 @@ export async function SchoolReinscriptionsPage() {
       ? await serverApiFetch<AcademicStructureOverviewDto>("/api/tenant/academic/overview")
       : null;
   const years = academic?.ok ? academic.data.academicYears : [];
-  const { sourceId, targetId } = pickDefaultYears(years);
+  const working = await getWorkingYear();
+  const { sourceId, targetId } = pickWorkingYears(years, working.selectedYearId);
 
   const [overview, requirements] =
     session && canRead

@@ -5,6 +5,7 @@ import type { ProblemDetails } from "@/lib/api/types";
 import { CourseDetailWorkspace } from "../courses/components/course-detail-workspace";
 import { CourseListWorkspace } from "../courses/components/course-list-workspace";
 import { courseDetailPath, courseListPath } from "../courses/api/courses-api";
+import { getWorkingYear } from "./working-year";
 import {
   COURSES_HREF,
   COURSES_PERMISSION,
@@ -33,7 +34,7 @@ export async function SchoolCoursesPage({
   tab,
   subject,
 }: SchoolCoursesPageProps = {}) {
-  const context = await getSchoolContext();
+  const [context, working] = await Promise.all([getSchoolContext(), getWorkingYear()]);
   const { session, contextResult } = context;
   const canRead =
     contextResult?.ok === true && contextResult.data.permissions.includes(COURSES_PERMISSION);
@@ -75,7 +76,9 @@ export async function SchoolCoursesPage({
         : null,
   };
   const listResult =
-    fetchable && !sectionId ? await serverApiFetch<CourseListDto>(courseListPath()) : null;
+    fetchable && !sectionId
+      ? await serverApiFetch<CourseListDto>(courseListPath(working.selectedYearId))
+      : null;
   const result = detailResult ?? listResult;
   const problem: ProblemDetails | null =
     result && !result.ok

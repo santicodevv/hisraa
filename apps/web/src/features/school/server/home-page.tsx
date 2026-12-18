@@ -3,6 +3,7 @@ import { SchoolPageAccess } from "@/components/school/school-page-access";
 import { SchoolDashboard } from "../components/school-dashboard";
 import { SchoolCommercialStatus } from "@/features/subscriptions/components/school-commercial-status";
 import { getSchoolCapabilities, getSchoolContext, schoolViewKey } from "./school-context";
+import { getWorkingYear } from "./working-year";
 import { serverApiFetch } from "@/lib/api/server-api";
 import type {
   AcademicStructureOverviewDto,
@@ -12,7 +13,7 @@ import type {
 import type { SchoolDashboardProblem } from "../hooks/use-school-dashboard";
 
 export async function SchoolHomeContent() {
-  const data = await getSchoolContext();
+  const [data, working] = await Promise.all([getSchoolContext(), getWorkingYear()]);
   const context = data.contextResult?.ok ? data.contextResult.data : null;
   const permissions = context?.permissions ?? [];
   const capabilitiesResult = context ? await getSchoolCapabilities() : null;
@@ -59,6 +60,7 @@ export async function SchoolHomeContent() {
             brandLogoUrl: "/api/bff/tenant/settings/logo",
             institutionStatus: context.tenant.status,
             permissions,
+            workingYearId: working.selectedYearId,
             academic: academic?.ok
               ? {
                   academicYears: academic.data.academicYears.map(

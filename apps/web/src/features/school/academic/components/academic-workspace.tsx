@@ -29,6 +29,7 @@ interface Props {
   membersAvailable: boolean;
   canReadEnrollments: boolean;
   initialSectionCapacities: AcademicSectionCapacity[] | null;
+  workingYearId?: string | null;
 }
 const views: Record<
   string,

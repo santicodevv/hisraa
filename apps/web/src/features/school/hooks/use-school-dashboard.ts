@@ -1,4 +1,5 @@
 "use client";
+import { workingYearCookie } from "../schemas/working-year";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type {
@@ -173,11 +174,18 @@ export function deriveSchoolDashboard(data: SchoolDashboardData, year: string) {
 export function useSchoolDashboard(data: SchoolDashboardData) {
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
-  const [year, setYear] = useState(
+  const fallback =
     data.academic?.academicYears.find((item) => !item.isClosed)?.id ??
-      data.academic?.academicYears[0]?.id ??
-      "",
-  );
+    data.academic?.academicYears[0]?.id ??
+    "";
+  const year =
+    data.academic?.academicYears.find((item) => item.id === data.workingYearId)?.id ?? fallback;
+  /** Cambiar el año aquí cambia el año de trabajo de todo el portal. */
+  function setYear(value: string) {
+    if (value === year) return;
+    document.cookie = workingYearCookie(value);
+    startTransition(() => router.refresh());
+  }
   function refresh() {
     startTransition(() => router.refresh());
   }

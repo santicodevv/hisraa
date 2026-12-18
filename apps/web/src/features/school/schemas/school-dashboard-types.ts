@@ -41,4 +41,6 @@ export interface SchoolDashboardData {
   capabilities: EffectiveAccess | null;
   permissions: string[];
   problems: SchoolDashboardProblem[];
+  /** Año de trabajo global del portal (cookie validada en el servidor). */
+  workingYearId?: string | null;
 }

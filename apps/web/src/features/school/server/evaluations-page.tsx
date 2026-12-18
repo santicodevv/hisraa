@@ -1,3 +1,4 @@
+import { getWorkingYear } from "./working-year";
 import { schoolViewKey, getSchoolCapabilities } from "./school-context";
 import { headers } from "next/headers";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
@@ -108,6 +109,10 @@ export async function SchoolEvaluationsPage({ path = [] }: { path?: string[] } =
   const canPublishReportCards =
     permissions.includes("institution.report-cards.publish") && writable("reportcards");
 
+  const working = await getWorkingYear();
+  const yearQuery = working.selectedYearId
+    ? `?${new URLSearchParams({ academicYearId: working.selectedYearId })}`
+    : "";
   const [academicRes, attendanceRes, gradingRes, reportCardsRes] =
     session && contextResult?.ok
       ? await Promise.all([
@@ -115,13 +120,13 @@ export async function SchoolEvaluationsPage({ path = [] }: { path?: string[] } =
             ? serverApiFetch<AcademicStructureOverviewDto>("/api/tenant/academic/overview")
             : Promise.resolve(null),
           canReadAttendance && path[0] === "attendance"
-            ? serverApiFetch<SectionAttendanceOverviewDto>("/api/tenant/attendance")
+            ? serverApiFetch<SectionAttendanceOverviewDto>(`/api/tenant/attendance${yearQuery}`)
             : Promise.resolve(null),
           canReadGrades && ["grading", "settings"].includes(path[0])
-            ? serverApiFetch<GradingWorkspaceOverviewDto>("/api/tenant/grading")
+            ? serverApiFetch<GradingWorkspaceOverviewDto>(`/api/tenant/grading${yearQuery}`)
             : Promise.resolve(null),
           canReadReportCards && path[0] === "report-cards"
-            ? serverApiFetch<ReportCardsOverviewDto>("/api/tenant/report-cards")
+            ? serverApiFetch<ReportCardsOverviewDto>(`/api/tenant/report-cards${yearQuery}`)
             : Promise.resolve(null),
         ])
       : [null, null, null, null];

@@ -132,6 +132,7 @@ La gestión de roles personalizados (`POST/PUT/DELETE /api/tenant/roles`) exige 
 | --- | --- | --- | --- |
 | `GET /api/tenant/academic/overview` | `institution.academic.read` (`TeacherAssignments` vacío sin `institution.academic.assignments.read`) | — | `AcademicStructureOverviewDto` |
 | `GET /api/tenant/academic/years` | `institution.academic.years.read` | — | `AcademicYearDto[]` |
+| `GET /api/tenant/academic/years/options` | `institution.context.read` | — | `SchoolYearOptionsDto { currentYearId, nextYearId, years: [{ id, code, startDate, endDate, isClosed }] }`. Año actual: el abierto que contiene la fecha de RD; si no hay, el abierto más reciente que ya empezó; si ninguno empezó, el abierto más próximo; sin abiertos, el más reciente. Año siguiente: el primero que empieza después del actual. Alimenta el selector global del año de trabajo del portal (cookie `hisraa_school_year`, solo preferencia; el servidor la valida contra estos años). |
 | `POST /api/tenant/academic/years` | `institution.academic.manage` | `{ "code", "name", "startDate", "endDate" }` | 201 `AcademicYearDto` |
 | `POST /api/tenant/academic/years/{id}/close` | `institution.academic.manage` | — | 204 |
 | `POST /api/tenant/academic/years/{id}/reopen` | `institution.academic.manage` | — | 204 |

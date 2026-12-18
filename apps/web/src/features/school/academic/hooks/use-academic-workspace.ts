@@ -70,6 +70,8 @@ interface UseAcademicWorkspaceParams {
   canReadAcademic?: boolean;
   overviewAvailable?: boolean;
   initialSectionCapacities?: AcademicSectionCapacity[] | null;
+  /** Año de trabajo global: el filtro de año arranca en él. */
+  workingYearId?: string | null;
 }
 export function useAcademicWorkspace({
   initialOverview,
@@ -77,6 +79,7 @@ export function useAcademicWorkspace({
   csrfToken,
   canReadAcademic = false,
   overviewAvailable: initialAvailable = false,
+  workingYearId = null,
   initialSectionCapacities = null,
 }: UseAcademicWorkspaceParams) {
   const router = useRouter();
@@ -99,6 +102,7 @@ export function useAcademicWorkspace({
   } | null>(null);
   const [isPending, startTransition] = useTransition();
   const defaultYear =
+    initialOverview.academicYears.find((item) => item.id === workingYearId)?.id ??
     initialOverview.academicYears.find((item) => !item.isClosed)?.id ??
     initialOverview.academicYears[0]?.id ??
     "";

@@ -11,6 +11,15 @@ vi.mock("./school-context", () => ({
   schoolViewKey: () => "vista-de-prueba",
 }));
 vi.mock("@/lib/api/server-api", () => ({ serverApiFetch: mocks.api }));
+vi.mock("./working-year", () => ({
+  getWorkingYear: async () => ({
+    years: [],
+    currentYearId: null,
+    nextYearId: null,
+    selectedYearId: null,
+    selected: null,
+  }),
+}));
 vi.mock("@/components/school/school-page-access", () => ({ SchoolPageAccess: () => null }));
 vi.mock("@/features/school/academic/components/academic-workspace", () => ({
   AcademicWorkspace: () => null,

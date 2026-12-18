@@ -26,6 +26,28 @@ internal sealed partial class AcademicStructureService(
         return new AcademicStructureOverviewDto(years, grades, sections, subjects, assignments);
     }
 
+    public async Task<SchoolYearOptionsDto> ListYearOptionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = tenantContextAccessor.Current.TenantId;
+        if (tenantId is null)
+        {
+            return new SchoolYearOptionsDto(null, null, []);
+        }
+
+        var years = await dbContext.AcademicYears
+            .AsNoTracking()
+            .Where(y => y.TenantId == tenantId.Value)
+            .OrderByDescending(y => y.StartDate)
+            .ThenBy(y => y.Code)
+            .Select(y => new SchoolYearOptionDto(y.Id, y.Code, y.StartDate, y.EndDate, y.IsClosed))
+            .ToListAsync(cancellationToken);
+        var calendar = years.Select(y => new SchoolYearSpan(y.Id, y.StartDate, y.EndDate, y.IsClosed)).ToList();
+        var current = SchoolYearCalendar.Current(calendar, SchoolYearCalendar.TodayInDominicanRepublic());
+        var next = current is null ? null : SchoolYearCalendar.Next(calendar, current.Value);
+        return new SchoolYearOptionsDto(current, next, years);
+    }
+
     public async Task<IReadOnlyList<AcademicYearDto>> ListAcademicYearsAsync(
         CancellationToken cancellationToken = default)
     {
