@@ -1,18 +1,16 @@
-import { Check, CircleCheck, CircleX, Lock, Plus, Star, Zap } from "lucide-react";
+import { Check, CircleCheck, CircleX, Lock, Star } from "lucide-react";
 import type { ReactNode } from "react";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { RECOVERY_STATUS_META } from "../../reinscriptions/schemas/reinscription-schemas";
 import {
-  PROMOTION_NOTE_MAX_LENGTH,
   PROMOTION_RESULT_VARIANT,
   awaitingGradesMessage,
   blockedTitle,
-  effectiveResult,
+  decidedResult,
   formatDecidedDate,
   isAwaitingGrades,
-  isPromotionOption,
   promotionReasonText,
-  promotionSuggestionLabel,
+  promotionResultLabel,
   type PromotionOption,
   type PromotionRowDto,
 } from "../schemas/course-promotion-schemas";
@@ -41,14 +39,11 @@ export function CoursePromotionRow({
   const resolved = s.resolve(row);
   const editable = s.canDecide && !blocked;
   const busy = s.busyId === id;
-  const current = effectiveResult(row);
+  const current = decidedResult(row);
   const reason = blocked ? awaitingGradesMessage(row) : promotionReasonText(row);
   const problem = s.rowProblems[id];
-  const noteOpen = !!s.openNotes[id] && editable;
-  const noteId = `promotion-note-${id}`;
   const decided = row.decision;
-  const hasSuggestion = !decided && isPromotionOption(row.suggestedResult) && editable;
-  const statusTone = blocked ? "neutral" : PROMOTION_RESULT_VARIANT[current];
+  const statusTone = blocked || !current ? "neutral" : PROMOTION_RESULT_VARIANT[current];
   return (
     <li
       className={styles.pRow}
@@ -72,8 +67,8 @@ export function CoursePromotionRow({
           ) : (
             <>
               <span className={styles.pStatusPill} data-tone={statusTone}>
-                {isPromotionOption(current) && RESULT_ICONS[current]}
-                {promotionSuggestionLabel(current)}
+                {current && RESULT_ICONS[current]}
+                {current ? promotionResultLabel(current) : "Por decidir"}
               </span>
               {reason && <span className={styles.pReason}>· {reason}</span>}
             </>
@@ -98,12 +93,6 @@ export function CoursePromotionRow({
             ))}
           </ul>
         )}
-        {decided?.note && (
-          <p className={styles.pSavedNote}>
-            <Check size={13} aria-hidden="true" />
-            <span>Guardado: {decided.note}</span>
-          </p>
-        )}
       </div>
 
       <div className={styles.pSide}>
@@ -115,89 +104,24 @@ export function CoursePromotionRow({
           disabled={!editable || s.locked}
           onChange={(value) => s.choose(row, value)}
         />
-        {!blocked && (
+        {!blocked && decided && (
           <div className={styles.pActions}>
-            {hasSuggestion && (
-              <>
-                <button
-                  type="button"
-                  className={styles.pAcceptOne}
-                  disabled={s.locked}
-                  onClick={() => s.acceptSuggestion(row)}
-                >
-                  <Zap size={13} aria-hidden="true" />
-                  Aceptar sugerencia <span className={styles.pLongLabel}>(1 clic)</span>
-                </button>
-                <span className={styles.pMeta}>Sugerencia del sistema</span>
-              </>
-            )}
-            {decided && (
-              <span className={styles.pMeta} data-saved={s.savedId === id}>
-                <Check size={13} aria-hidden="true" className={styles.pCheck} />
-                Decidido por {decided.decidedByName} · {formatDecidedDate(decided.decidedAt)}
-              </span>
-            )}
+            <span className={styles.pMeta} data-saved={s.savedId === id}>
+              <Check size={13} aria-hidden="true" className={styles.pCheck} />
+              Decidido por {decided.decidedByName} · {formatDecidedDate(decided.decidedAt)}
+            </span>
             {editable && (
-              <button
-                type="button"
-                className={styles.pNoteToggle}
-                aria-expanded={noteOpen}
-                aria-controls={noteId}
-                disabled={s.locked}
-                onClick={() => s.toggleNote(id)}
-              >
-                {decided?.note ? (
-                  "Editar nota"
-                ) : (
-                  <>
-                    <Plus size={12} aria-hidden="true" /> Agregar nota
-                  </>
-                )}
-              </button>
-            )}
-            {editable && decided && (
               <button
                 type="button"
                 className={styles.pLink}
                 disabled={s.locked}
                 onClick={() => void s.revert(row)}
               >
-                Volver a la sugerencia
+                Quitar decisión
               </button>
             )}
           </div>
         )}
-        <div id={noteId} className={styles.pNote} data-open={noteOpen}>
-          <div inert={!noteOpen}>
-            <div className={styles.pNoteBox}>
-              <label htmlFor={`${noteId}-input`} className={styles.pNoteLabel}>
-                Nota:
-              </label>
-              <input
-                id={`${noteId}-input`}
-                type="text"
-                className={styles.pNoteInput}
-                placeholder="Nota opcional para la reinscripción"
-                maxLength={PROMOTION_NOTE_MAX_LENGTH}
-                value={resolved.note}
-                disabled={s.locked}
-                onChange={(event) => s.changeNote(id, event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") s.saveNote(row);
-                }}
-              />
-              <button
-                type="button"
-                className={styles.pNoteSave}
-                disabled={s.locked || !resolved.result}
-                onClick={() => s.saveNote(row)}
-              >
-                <Check size={14} aria-hidden="true" />
-                {busy ? "Guardando…" : "Guardar"}
-              </button>
-            </div>
-          </div>
-        </div>
       </div>
 
       {problem && (
