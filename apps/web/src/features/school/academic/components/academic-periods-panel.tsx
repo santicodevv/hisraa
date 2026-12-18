@@ -2,6 +2,7 @@
 
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { SchoolFormField } from "@/features/school/components/school-form-field";
@@ -49,7 +50,7 @@ export function AcademicPeriodsPanel({
         )}
 
         {s.suggested && !s.loading && (
-          <p className="border-school-border bg-school-app text-school-small text-school-secondary rounded-xl border p-3">
+          <p className="rounded-xl border border-[#bfdbfe] bg-[#eff6ff] p-3 text-xs leading-relaxed text-[#1d4ed8]">
             Este año aún no tenía períodos configurados. Se generaron fechas sugeridas para P1–P4;
             ajústalas y guarda para confirmar.
           </p>
@@ -69,24 +70,23 @@ export function AcademicPeriodsPanel({
               return (
                 <fieldset
                   key={period.code}
-                  className="border-school-border space-y-3 rounded-xl border p-4"
+                  className="space-y-3 rounded-xl border border-[#e2e8f0] bg-white p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Badge variant={period.isClosed ? "secondary" : "success"}>
                         {period.code}
                       </Badge>
-                      <span className="text-school-small text-school-secondary">
+                      <span className="text-xs font-medium text-[#52617a]">
                         Bloque {period.sequenceOrder}
                       </span>
                     </div>
                     <label
                       htmlFor={closedId}
-                      className="text-school-small text-school-ink inline-flex items-center gap-2"
+                      className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#0f172a]"
                     >
-                      <input
+                      <Checkbox
                         id={closedId}
-                        type="checkbox"
                         checked={period.isClosed}
                         disabled={readOnly || s.saving}
                         onChange={(event) =>

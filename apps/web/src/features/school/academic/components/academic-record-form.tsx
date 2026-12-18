@@ -50,7 +50,6 @@ export function AcademicRecordForm({
             ? s.submitCreateSubject
             : s.submitAssignTeacher;
   const blocked = kind === "assignment" && (!canReadMembers || !membersAvailable);
-  const yearBlockedReason = kind === "year" ? s.yearCreationBlockedReason : null;
   const isEditing = s.editingTarget?.kind === kind;
   const panelTitle = (isEditing ? editTitles[kind] : titles[kind]) ?? "Registro académico";
   const submitLabel = isEditing ? "Guardar cambios" : (titles[kind] ?? "Guardar");
@@ -72,11 +71,15 @@ export function AcademicRecordForm({
       onExitAnimationReady={s.registerRecordPanelExit}
       onSubmit={blocked ? (event) => event.preventDefault() : submit}
       submitLabel={submitLabel}
-      submitDisabled={blocked || missingPrerequisites || Boolean(yearBlockedReason)}
+      submitDisabled={blocked || missingPrerequisites}
     >
-      {yearBlockedReason && (
-        <p role="status" className="text-school-small text-school-secondary">
-          {yearBlockedReason}
+      {kind === "year" && (
+        <p
+          role="status"
+          className="rounded-xl border border-[#bfdbfe] bg-[#eff6ff] p-3 text-xs leading-relaxed text-[#1d4ed8]"
+        >
+          El año escolar se creará en estado cerrado. Ábrelo desde la lista cuando estés listo para
+          usarlo.
         </p>
       )}
       {!blocked && missingPrerequisites && (

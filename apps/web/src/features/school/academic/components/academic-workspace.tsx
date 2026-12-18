@@ -1,6 +1,5 @@
 "use client";
-import { Button } from "@/components/ui/button";
-import { SchoolIcon } from "@/components/shared/school-icon";
+import { Plus, RefreshCw } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { useUnsavedChanges } from "@/features/platform/hooks/use-unsaved-changes";
@@ -101,27 +100,47 @@ export function AcademicWorkspace({
   const problem = s.problem;
   return (
     <div className={styles.workspace} aria-busy={s.isPending}>
-      <header className="flex flex-wrap items-center gap-4">
-        <div className="min-w-0 basis-full lg:flex-1 lg:basis-0">
-          <h1 className="text-school-page">{config.title}</h1>
-          <p className="text-school-body text-school-secondary mt-1.5">{config.description}</p>
+      <header className={styles.pageHeader}>
+        <div className={styles.pageHeaderText}>
+          <h1 className={styles.pageTitle}>{config.title}</h1>
+          <p className={styles.pageSubtitle}>{config.description}</p>
         </div>
-        <Button variant="outline" disabled={s.isPending} onClick={s.handleRefresh}>
-          <SchoolIcon name="refresh" />
-          {s.isPending ? "Actualizando…" : "Actualizar"}
-        </Button>
-        {manage && (
-          <Button onClick={() => s.toggleDrawer(config.kind)}>
-            <SchoolIcon name="plus" />
-            {config.create}
-          </Button>
-        )}
+        <div className={styles.headerActions}>
+          <button
+            type="button"
+            className={styles.secondaryAction}
+            disabled={s.isPending}
+            onClick={s.handleRefresh}
+          >
+            <RefreshCw
+              size={15}
+              aria-hidden="true"
+              className={s.isPending ? styles.spin : undefined}
+            />
+            {s.isPending ? "Actualizando…" : "Actualizar"}
+          </button>
+          {manage && (
+            <button
+              type="button"
+              className={styles.primaryAction}
+              onClick={() => s.toggleDrawer(config.kind)}
+            >
+              <Plus size={16} aria-hidden="true" />
+              {config.create}
+            </button>
+          )}
+        </div>
       </header>
-      {problem && <ProblemAlert problem={problem} />}
+      {problem && (
+        <div className="animate-fade-in-up">
+          <ProblemAlert problem={problem} />
+        </div>
+      )}
       {!s.overviewAvailable ? (
-        <section className={styles.surface}>
+        <section className={styles.emptySurface}>
           <EmptyState
             variant="school"
+            className="animate-fade-in-up flex-1"
             title={
               problem
                 ? "No se pudo cargar la información"
@@ -136,17 +155,23 @@ export function AcademicWorkspace({
             }
             action={
               problem ? (
-                <Button variant="outline" disabled={s.isPending} onClick={s.handleRefresh}>
+                <button
+                  type="button"
+                  className={styles.secondaryAction}
+                  disabled={s.isPending}
+                  onClick={s.handleRefresh}
+                >
                   Reintentar
-                </Button>
+                </button>
               ) : undefined
             }
           />
         </section>
       ) : creating && !manage ? (
-        <section className={styles.surface}>
+        <section className={styles.emptySurface}>
           <EmptyState
             variant="school"
+            className="animate-fade-in-up flex-1"
             title="Sin permiso para modificar la estructura académica"
             description="Tu cuenta necesita permiso de gestión y el módulo habilitado para crear registros."
           />

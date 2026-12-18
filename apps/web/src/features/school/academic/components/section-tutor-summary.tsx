@@ -1,6 +1,6 @@
-import { Pencil } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Pencil, UserRound } from "lucide-react";
 import type { SectionTutorEntry } from "../hooks/use-section-tutor";
+import styles from "./academic.module.css";
 
 export function SectionTutorSummary({
   entry,
@@ -15,61 +15,85 @@ export function SectionTutorSummary({
   disabled: boolean;
   onManage?: () => void;
 }) {
-  if (!entry || entry.status === "loading")
+  if (!entry || entry.status === "loading") {
     return (
-      <p role="status" className="text-school-small text-school-secondary mt-3">
-        Consultando tutor…
-      </p>
-    );
-  if (entry.status === "error")
-    return (
-      <div className="mt-3">
-        <p className="text-school-small text-school-secondary" role="status">
-          No se pudo consultar el tutor.
-        </p>
-        {canManage && (
-          <Button variant="ghost" size="sm" disabled={disabled || !onManage} onClick={onManage}>
-            Consultar tutor
-          </Button>
-        )}
+      <div className={styles.tutorBox} role="status">
+        <span className={styles.tutorIcon} data-tone="muted" aria-hidden="true">
+          <UserRound size={14} />
+        </span>
+        <span className={styles.tutorMuted}>Consultando tutor…</span>
       </div>
     );
-  if (entry.tutor)
+  }
+
+  if (entry.status === "error") {
     return (
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <p className="text-school-small min-w-0">
-          <span className="text-school-secondary block">Tutor (encargado del curso)</span>
-          <span className="mt-1 block font-medium wrap-anywhere">
-            {entry.tutor.tutorDisplayName}
+      <div className={styles.tutorBox}>
+        <span className={styles.tutorIcon} data-tone="muted" aria-hidden="true">
+          <UserRound size={14} />
+        </span>
+        <div className={styles.tutorBody}>
+          <span className={styles.tutorMuted} role="status">
+            No se pudo consultar el tutor.
           </span>
-        </p>
+          {canManage && (
+            <button
+              type="button"
+              className={styles.tutorAssignBtn}
+              disabled={disabled || !onManage}
+              onClick={onManage}
+            >
+              Consultar tutor
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (entry.tutor) {
+    return (
+      <div className={styles.tutorBox}>
+        <span className={styles.tutorIcon} data-tone="active" aria-hidden="true">
+          <UserRound size={14} />
+        </span>
+        <div className={styles.tutorBody}>
+          <span className={styles.tutorLabel}>Tutor del curso</span>
+          <span className={styles.tutorName}>{entry.tutor.tutorDisplayName}</span>
+        </div>
         {canManage && (
-          <Button
-            variant="ghost"
-            size="icon"
+          <button
+            type="button"
+            className={styles.tutorActionBtn}
             disabled={disabled || !onManage}
             aria-label={`Cambiar docente tutor de ${sectionLabel}`}
             title="Cambiar docente tutor"
             onClick={onManage}
           >
-            <Pencil aria-hidden="true" />
-          </Button>
+            <Pencil size={14} aria-hidden="true" />
+          </button>
         )}
       </div>
     );
+  }
+
   return (
-    <div className="mt-3">
-      <p className="text-school-small text-school-secondary">Sin tutor asignado</p>
+    <div className={styles.tutorBox} data-empty="true">
+      <span className={styles.tutorIcon} data-tone="muted" aria-hidden="true">
+        <UserRound size={14} />
+      </span>
+      <div className={styles.tutorBody}>
+        <span className={styles.tutorMuted}>Sin tutor asignado</span>
+      </div>
       {canManage && (
-        <Button
-          className="mt-2"
-          variant="outline"
-          size="sm"
+        <button
+          type="button"
+          className={styles.tutorAssignBtn}
           disabled={disabled || !onManage}
           onClick={onManage}
         >
           Asignar tutor
-        </Button>
+        </button>
       )}
     </div>
   );
