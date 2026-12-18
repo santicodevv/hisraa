@@ -79,6 +79,14 @@ public sealed record StudentDirectoryOverviewDto(
     IReadOnlyList<StudentDto> Students,
     IReadOnlyList<GuardianDto> Guardians);
 
+public sealed record StudentQuickSearchItemDto(
+    Guid Id,
+    string StudentCode,
+    string FullName,
+    bool IsActive,
+    string? PrimaryGuardianName,
+    string? LatestSectionLabel);
+
 public sealed record CreateStudentCommand(
     string StudentCode,
     string FirstName,
@@ -188,6 +196,11 @@ public interface IStudentDirectoryService
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<StudentDto>> ListStudentsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<StudentQuickSearchItemDto>> SearchStudentsAsync(
+        string? query,
+        int limit = 8,
         CancellationToken cancellationToken = default);
 
     Task<Result<StudentDto>> CreateStudentAsync(

@@ -45,6 +45,17 @@ public sealed class StudentsController(
         return Ok(students);
     }
 
+    [HttpGet("search")]
+    [Authorize(Policy = PermissionCatalog.InstitutionStudentsRead)]
+    public async Task<ActionResult<IReadOnlyList<StudentQuickSearchItemDto>>> SearchStudents(
+        [FromQuery] string? q,
+        [FromQuery] int limit = 8,
+        CancellationToken cancellationToken = default)
+    {
+        var results = await studentDirectoryService.SearchStudentsAsync(q, limit, cancellationToken);
+        return Ok(results);
+    }
+
     [HttpPost]
     [Authorize(Policy = PermissionCatalog.InstitutionStudentsManage)]
     public async Task<ActionResult<StudentDto>> CreateStudent(
