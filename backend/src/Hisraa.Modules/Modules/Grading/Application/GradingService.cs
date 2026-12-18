@@ -35,8 +35,9 @@ internal sealed partial class GradingService(ApplicationDbContext dbContext, ITe
         Guid? sectionId = null, Guid? subjectId = null, string? periodCode = null, Guid? teacherAssignmentId = null,
         CancellationToken cancellationToken = default)
     {
-        var period = NormalizePeriod(periodCode ?? "P1");
-        if (!DefaultPeriods.Contains(period)) return Result.Failure<GradingWorkspaceOverviewDto>(InvalidPeriod());
+        var requestedPeriod = string.IsNullOrWhiteSpace(periodCode) ? null : NormalizePeriod(periodCode);
+        if (requestedPeriod is not null && !DefaultPeriods.Contains(requestedPeriod)) return Result.Failure<GradingWorkspaceOverviewDto>(InvalidPeriod());
+        var period = requestedPeriod ?? "P1";
         var memberId = await ResolveTeacherAsync(cancellationToken);
         if (memberId is null) return teacherAssignmentId.HasValue
             ? Result.Failure<GradingWorkspaceOverviewDto>(CourseNotFound())
@@ -51,7 +52,10 @@ internal sealed partial class GradingService(ApplicationDbContext dbContext, ITe
         var policy = policies.FirstOrDefault();
         var publications = await dbContext.GradePeriodPublications.AsNoTracking().Where(x => x.TeacherAssignmentId == course.TeacherAssignmentId).ToListAsync(cancellationToken);
         var current = publications.Where(x => x.IsCurrent).ToArray();
+        // Sin período pedido se abre el activo: el primero que aún no está publicado.
+        period = requestedPeriod ?? ActivePeriod(current);
         var locked = current.Any(x => x.PeriodCode == period);
+        var pendingPrevious = PendingPreviousPeriod(current, period);
         var roster = await (from e in dbContext.StudentEnrollments.AsNoTracking()
                             join student in dbContext.Students.AsNoTracking() on e.StudentId equals student.Id
                             where e.SectionId == course.SectionId && e.Status == EnrollmentStatus.Active
@@ -65,7 +69,8 @@ internal sealed partial class GradingService(ApplicationDbContext dbContext, ITe
             publications.Any(x => x.PeriodCode == period && x.PublishedByMembershipId != memberId);
         var policyReady = policy is not null && GradingWorkflowRules.SupportsAnnualFinal(policy.RulesSpecificationJson);
         var reason = course.IsClosed ? "El año escolar está cerrado." : !policyReady ? "Configura una política versionada de cuatro períodos para este año." :
-            rowBlocked ? "Hay calificaciones históricas o de otro autor que requieren un traspaso explícito; no se pueden apropiar." : locked ? "El período está publicado. Reábrelo con un motivo para corregirlo." : null;
+            rowBlocked ? "Hay calificaciones históricas o de otro autor que requieren un traspaso explícito; no se pueden apropiar." : locked ? "El período está publicado; sus notas ya no se pueden editar." :
+            pendingPrevious is not null ? $"Publica {pendingPrevious} para habilitar {period}." : null;
         var allPublished = !rowBlocked && policyReady && current.Length == 4 && current.All(x => x.PublishedByMembershipId == memberId && x.EvaluationPolicyVersionId == policy!.Id && x.RosterFingerprint == GradingWorkflowRules.RosterFingerprint(ids));
         var rows = roster.Select(item =>
         {
@@ -85,7 +90,7 @@ internal sealed partial class GradingService(ApplicationDbContext dbContext, ITe
         var access = await authorization.ResolveUserAccessInCurrentTenantAsync(tenantContextAccessor.Current.UserId!.Value, false, cancellationToken);
         var entitlement = await entitlements.GetCurrentAsync(cancellationToken);
         var canWriteModule = entitlement.Modules.Any(x => x.Code == "grading" && x.CanWrite);
-        var canMutate = !course.IsClosed && policyReady && !rowBlocked && !locked && canWriteModule;
+        var canMutate = !course.IsClosed && policyReady && !rowBlocked && !locked && pendingPrevious is null && canWriteModule;
         var canRecord = canMutate && access.EffectivePermissions.Contains(PermissionCatalog.InstitutionGradingRecord);
         var canPublish = canMutate && access.EffectivePermissions.Contains(PermissionCatalog.InstitutionGradingPublish) && rows.Length > 0 && rows.All(x => x.NumericScore.HasValue);
         if (!canWriteModule) reason = "El módulo de calificaciones no permite escrituras.";
@@ -115,6 +120,8 @@ internal sealed partial class GradingService(ApplicationDbContext dbContext, ITe
             return Result.Failure<GradesBatchRecordResultDto>(InvalidPolicy());
         if (await dbContext.GradePeriodPublications.AnyAsync(x => x.TeacherAssignmentId == course.TeacherAssignmentId && x.PeriodCode == period && x.IsCurrent, cancellationToken))
             return Result.Failure<GradesBatchRecordResultDto>(Error.Conflict("Grading.PeriodPublished", "Reabre explícitamente el período con un motivo antes de corregirlo."));
+        var pendingBeforeRecord = PendingPreviousPeriod(await CurrentPublicationsAsync(course.TeacherAssignmentId, cancellationToken), period);
+        if (pendingBeforeRecord is not null) return Result.Failure<GradesBatchRecordResultDto>(PreviousPeriodPending(pendingBeforeRecord, period));
         if (command.Grades.Count == 0 || command.Grades.Select(x => x.EnrollmentId).Distinct().Count() != command.Grades.Count)
             return Result.Failure<GradesBatchRecordResultDto>(Error.Validation("Grading.InvalidBatch", "Incluye al menos un estudiante y no repitas matrículas."));
         if (command.Grades.Any(x => x.NumericScore is < 0 or > 100 || decimal.Round(x.NumericScore, 2) != x.NumericScore))
@@ -165,6 +172,8 @@ internal sealed partial class GradingService(ApplicationDbContext dbContext, ITe
         var previous = await dbContext.GradePeriodPublications.Where(x => x.TeacherAssignmentId == assignmentId && x.PeriodCode == period).OrderByDescending(x => x.VersionNumber).FirstOrDefaultAsync(cancellationToken);
         if (previous is not null && previous.PublishedByMembershipId != memberId) return Result.Failure<PeriodPublicationDto>(OwnershipConflict());
         if (previous?.IsCurrent == true) return Result.Failure<PeriodPublicationDto>(Error.Conflict("Grading.PeriodPublished", "El período ya está publicado."));
+        var pendingBeforePublish = PendingPreviousPeriod(await CurrentPublicationsAsync(assignmentId, cancellationToken), period);
+        if (pendingBeforePublish is not null) return Result.Failure<PeriodPublicationDto>(PreviousPeriodPending(pendingBeforePublish, period));
         var ids = await dbContext.StudentEnrollments.AsNoTracking().Where(x => x.SectionId == course.SectionId && x.Status == EnrollmentStatus.Active).Select(x => x.Id).ToArrayAsync(cancellationToken);
         var entries = await dbContext.GradeEntries.Where(x => ids.Contains(x.EnrollmentId) && x.SubjectId == course.SubjectId && x.PeriodCode == period).ToListAsync(cancellationToken);
         if (ids.Length == 0 || entries.Count != ids.Length) return Result.Failure<PeriodPublicationDto>(Error.Conflict("Grading.IncompletePeriod", "Completa las notas de todos los estudiantes activos antes de publicar."));
@@ -252,6 +261,21 @@ internal sealed partial class GradingService(ApplicationDbContext dbContext, ITe
     private static GradingWorkspaceOverviewDto EmptyWorkspace(string period, string reason) => new(null, null, null, null, null, null, period, [], null,
         new(0, 0, 0, 0, 0, 0, 70), [], BlockedReason: reason, PeriodPublications: DefaultPeriods.Select(p => new PeriodPublicationDto(p, null, 0, false, null)).ToArray());
     private static string NormalizePeriod(string period) => period.Trim().ToUpperInvariant();
+    private Task<GradePeriodPublication[]> CurrentPublicationsAsync(Guid assignmentId, CancellationToken ct) => dbContext.GradePeriodPublications.AsNoTracking()
+        .Where(x => x.TeacherAssignmentId == assignmentId && x.IsCurrent).ToArrayAsync(ct);
+    /// <summary>Los períodos se califican en orden: P2 se habilita cuando P1 está publicado, y así sucesivamente.</summary>
+    private static string? PendingPreviousPeriod(IEnumerable<GradePeriodPublication> current, string period)
+    {
+        var published = current.Select(x => x.PeriodCode).ToHashSet(StringComparer.Ordinal);
+        return DefaultPeriods.TakeWhile(x => x != period).FirstOrDefault(x => !published.Contains(x));
+    }
+    private static string ActivePeriod(IEnumerable<GradePeriodPublication> current)
+    {
+        var published = current.Select(x => x.PeriodCode).ToHashSet(StringComparer.Ordinal);
+        return DefaultPeriods.FirstOrDefault(x => !published.Contains(x)) ?? DefaultPeriods[^1];
+    }
+    private static Error PreviousPeriodPending(string pending, string period) => Error.Conflict("Grading.PreviousPeriodPending",
+        $"Publica {pending} antes de registrar o publicar {period}. Los períodos se califican en orden.");
     private static Error CourseNotFound() => Error.NotFound("Grading.CourseNotFound", "La materia y el curso no pertenecen a tu carga docente activa.");
     private static Error ClosedYear() => Error.Conflict("AcademicYear.Closed", "El año escolar está cerrado.");
     private static Error InvalidPeriod() => Error.Validation("Grading.InvalidPeriod", "Selecciona P1, P2, P3 o P4. La final se calcula desde publicaciones y no se registra manualmente.");
