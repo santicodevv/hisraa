@@ -1,20 +1,21 @@
+"use client";
+import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   CalendarClock,
-  Check,
   CircleCheck,
   CircleX,
   ClipboardList,
   Clock,
   FileText,
-  RotateCcw,
   Search,
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { cn } from "@/lib/utils";
 import type { AttendanceWorkspaceState } from "../hooks/use-attendance-workspace";
 import type { AttendanceListFilter } from "../schemas/attendance-view";
+import { AttendanceNoteDialog } from "./attendance-note-dialog";
 import { AttendanceStudentRow } from "./attendance-student-row";
 import styles from "./attendance.module.css";
 
@@ -37,6 +38,10 @@ function pageNumbers(page: number, pages: number): Array<number | "gap-start" | 
 }
 
 export function AttendanceRoster({ state: s }: { state: AttendanceWorkspaceState }) {
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const editingStudent = editingNoteId
+    ? (s.roster.find((row) => row.enrollmentId === editingNoteId && !row.isSaved) ?? null)
+    : null;
   const c = s.statusCounts;
   const hasActiveFilters = s.rosterSearchQuery.trim().length > 0 || s.rosterFilter !== "all";
   const summaryCards = [
@@ -211,6 +216,7 @@ export function AttendanceRoster({ state: s }: { state: AttendanceWorkspaceState
                     state={s}
                     student={student}
                     index={s.rosterStartIndex + index}
+                    onEditNote={setEditingNoteId}
                   />
                 ))}
               </ul>
@@ -267,45 +273,15 @@ export function AttendanceRoster({ state: s }: { state: AttendanceWorkspaceState
               </nav>
             )}
           </footer>
-
-          {s.data.canRecord && (
-            <div className={styles.saveBar} data-dirty={s.dirtyCount > 0 || undefined}>
-              <div className={styles.saveBarText}>
-                <p className={styles.footerStrong}>
-                  Los cambios de todas las páginas se guardan juntos.
-                </p>
-                <p className={styles.footerSub}>
-                  Las asistencias guardadas no se pueden modificar; puedes completar después los
-                  pendientes.
-                </p>
-              </div>
-              <div className={styles.footerActions}>
-                {s.dirtyCount > 0 && (
-                  <button
-                    type="button"
-                    className={styles.discardBtn}
-                    disabled={!s.canEdit}
-                    onClick={s.discardDrafts}
-                  >
-                    <RotateCcw size={14} aria-hidden="true" />
-                    Descartar
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={styles.primaryAction}
-                  disabled={!s.canEdit || !s.dirtyCount}
-                  onClick={() => void s.save()}
-                >
-                  <Check size={15} aria-hidden="true" />
-                  {s.saving
-                    ? "Guardando…"
-                    : `Guardar todos los cambios${s.dirtyCount ? ` (${s.dirtyCount})` : ""}`}
-                </button>
-              </div>
-            </div>
-          )}
         </>
+      )}
+      {editingStudent && (
+        <AttendanceNoteDialog
+          key={`${editingStudent.enrollmentId}-${editingStudent.effectiveStatus ?? "none"}`}
+          student={editingStudent}
+          onSave={(note) => s.setStudentNote(editingStudent.enrollmentId, note)}
+          onClose={() => setEditingNoteId(null)}
+        />
       )}
     </section>
   );

@@ -67,7 +67,6 @@ export function gradingWorkspace(count = 23): TeacherGradingWorkspaceDto {
 export function gradingData(): TeacherGradingData {
   return {
     assignmentId: gradingAssignmentId,
-    period: "P1",
     page: 1,
     workspace: gradingWorkspace(),
     canRead: true,

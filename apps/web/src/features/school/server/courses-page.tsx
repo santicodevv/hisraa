@@ -23,17 +23,15 @@ import { getSchoolContext, schoolViewKey } from "./school-context";
 
 export interface SchoolCoursesPageProps {
   sectionId?: string | null;
-  /** Pestaña, materia y período pedidos en la URL del detalle del curso. */
+  /** Pestaña y materia pedidas en la URL del detalle del curso. */
   tab?: string;
   subject?: string;
-  period?: string;
 }
 
 export async function SchoolCoursesPage({
   sectionId = null,
   tab,
   subject,
-  period,
 }: SchoolCoursesPageProps = {}) {
   const context = await getSchoolContext();
   const { session, contextResult } = context;
@@ -56,11 +54,11 @@ export async function SchoolCoursesPage({
       : null;
   const selection =
     gradingCanRead && tab === "grading" && detailResult?.ok
-      ? resolveGradingSelection(detailResult.data.subjects, subject, period)
+      ? resolveGradingSelection(detailResult.data.subjects, subject)
       : null;
   const workspaceResult = selection
     ? await serverApiFetch<TeacherGradingWorkspaceDto>(
-        `/api/tenant/grading?${new URLSearchParams({ teacherAssignmentId: selection.teacherAssignmentId, periodCode: selection.period })}`,
+        `/api/tenant/grading?${new URLSearchParams({ teacherAssignmentId: selection.teacherAssignmentId })}`,
       )
     : null;
   const grading = {

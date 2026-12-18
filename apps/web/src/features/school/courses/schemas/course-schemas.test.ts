@@ -188,26 +188,20 @@ describe("asistencia en el curso", () => {
     expect(parseCourseTab("grading", courseTabsFor(true, false))).toBe("students");
     expect(parseCourseTab("grading", courseTabsFor(false, true))).toBe("grading");
   });
-  it("elige una materia propia y un período válido para calificar", () => {
+  it("elige una materia propia para calificar; el período no viene de la URL", () => {
     const mine = (id: string) => ({ ...subject, teacherAssignmentId: id, isMine: true });
     const other = { ...subject, teacherAssignmentId: "x", isMine: false };
-    expect(resolveGradingSelection([other], "x", "P2")).toBeNull();
+    expect(resolveGradingSelection([other], "x")).toBeNull();
     expect(resolveGradingSelection([other, mine("a"), mine("b")])).toEqual({
       teacherAssignmentId: "a",
-      period: "P1",
     });
-    expect(resolveGradingSelection([mine("a"), mine("b")], "b", "P3")).toEqual({
+    expect(resolveGradingSelection([mine("a"), mine("b")], "b")).toEqual({
       teacherAssignmentId: "b",
-      period: "P3",
-    });
-    expect(resolveGradingSelection([mine("a")], "x", "FINAL")).toEqual({
-      teacherAssignmentId: "a",
-      period: "P1",
     });
   });
-  it("arma la URL del curso conservando otros parámetros", () => {
-    expect(courseGradingHref("/academic/courses/s", "?tab=grading&x=1", "t 1", "P2")).toBe(
-      "/academic/courses/s?tab=grading&x=1&subject=t+1&period=P2",
+  it("arma la URL del curso conservando otros parámetros y quitando el período", () => {
+    expect(courseGradingHref("/academic/courses/s", "?tab=grading&x=1&period=P2", "t 1")).toBe(
+      "/academic/courses/s?tab=grading&x=1&subject=t+1",
     );
   });
   it("solo las materias propias sirven para pasar lista", () => {

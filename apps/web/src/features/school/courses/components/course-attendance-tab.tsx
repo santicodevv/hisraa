@@ -1,28 +1,36 @@
 "use client";
 import { EmptyState } from "@/components/shared/empty-state";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { AttendancePanel } from "../../attendance/components/attendance-panel";
-import { useCourseAttendance } from "../hooks/use-course-attendance";
-import type { CourseAttendanceAccess, CourseDetailDto } from "../schemas/course-schemas";
+import type { AttendanceWorkspaceData } from "../../attendance/schemas/attendance-types";
+import {
+  attendanceCourseFor,
+  ownCourseSubjects,
+  type CourseAttendanceAccess,
+  type CourseDetailDto,
+} from "../schemas/course-schemas";
 import styles from "./courses.module.css";
 
 export interface CourseAttendanceTabProps {
   detail: CourseDetailDto;
   access: CourseAttendanceAccess;
   csrfToken: string;
+  subjectId: string | null;
+  date: string;
   onDirtyChange: (dirty: boolean) => void;
-  confirmDiscard: () => boolean;
 }
 
 export function CourseAttendanceTab({
   detail,
   access,
   csrfToken,
+  subjectId,
+  date,
   onDirtyChange,
-  confirmDiscard,
 }: CourseAttendanceTabProps) {
-  const s = useCourseAttendance(detail, access, csrfToken, confirmDiscard);
-  if (!s.data || s.ownSubjects.length === 0)
+  const ownSubjects = ownCourseSubjects(detail.subjects);
+  const subject =
+    ownSubjects.find((item) => item.teacherAssignmentId === subjectId) ?? ownSubjects[0] ?? null;
+  if (!subject || ownSubjects.length === 0)
     return (
       <div className={styles.emptySurface}>
         <EmptyState
@@ -33,28 +41,27 @@ export function CourseAttendanceTab({
         />
       </div>
     );
-  const selector =
-    s.ownSubjects.length > 1 ? (
-      <SegmentedControl
-        name="attendance-subject"
-        label="Materia"
-        value={s.subjectId ?? ""}
-        onValueChange={s.selectSubject}
-        options={s.ownSubjects.map((subject) => ({
-          value: subject.teacherAssignmentId,
-          label: subject.subjectName,
-        }))}
-      />
-    ) : (
+  const data: AttendanceWorkspaceData = {
+    course: attendanceCourseFor(detail.course, subject),
+    attendanceDate: date,
+    today: access.today,
+    overview: null,
+    canRead: access.canRead,
+    canRecord: access.canRecord,
+    csrfToken,
+  };
+  const leading =
+    ownSubjects.length === 1 ? (
       <span className="text-school-small text-school-secondary font-medium">
-        {s.ownSubjects[0].subjectName}
+        {subject.subjectName}
       </span>
-    );
+    ) : undefined;
   return (
     <AttendancePanel
-      key={`${s.subjectId}:${s.data.attendanceDate}`}
-      data={s.data}
-      leading={selector}
+      key={`${subject.teacherAssignmentId}:${date}`}
+      data={data}
+      leading={leading}
+      showDatePicker={false}
       onDirtyChange={onDirtyChange}
     />
   );

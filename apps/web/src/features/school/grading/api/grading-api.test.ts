@@ -1,10 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  getTeacherGrades,
-  publishGradingPeriod,
-  reopenGradingPeriod,
-  saveTeacherGrades,
-} from "./grading-api";
+import { getTeacherGrades, publishGradingPeriod, saveTeacherGrades } from "./grading-api";
 import {
   approveFinalReview,
   getFinalReview,
@@ -15,14 +10,16 @@ const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock("@/lib/api/bff-client", () => ({ bffFetch: mocks.fetch }));
 beforeEach(() => vi.clearAllMocks());
 describe("contratos BFF de publicación y revisión", () => {
-  it("consulta un período explícito sin seleccionar tenant ni docente desde el cliente", async () => {
-    await getTeacherGrades("own-assignment", "P3");
+  it("consulta la carga sin período: el servidor abre el primero sin publicar", async () => {
+    await getTeacherGrades("own-assignment");
     expect(mocks.fetch).toHaveBeenLastCalledWith(
-      "tenant/grading?teacherAssignmentId=own-assignment&periodCode=P3",
-      { signal: undefined },
+      "tenant/grading?teacherAssignmentId=own-assignment",
+      {
+        signal: undefined,
+      },
     );
   });
-  it("separa guardar borrador, publicar período y abrir corrección", async () => {
+  it("separa guardar borrador y publicar período", async () => {
     const body = {
       teacherAssignmentId: "assignment",
       sectionId: "section",
@@ -41,11 +38,6 @@ describe("contratos BFF de publicación y revisión", () => {
     expect(mocks.fetch).toHaveBeenLastCalledWith(
       "tenant/grading/courses/own%2Fid/periods/P1/publish",
       { method: "POST", body: { evaluationPolicyVersionId: "policy" }, csrfToken: "csrf" },
-    );
-    await reopenGradingPeriod("own/id", "P1", "Motivo explícito", "csrf");
-    expect(mocks.fetch).toHaveBeenLastCalledWith(
-      "tenant/grading/courses/own%2Fid/periods/P1/reopen",
-      { method: "POST", body: { reason: "Motivo explícito" }, csrfToken: "csrf" },
     );
   });
   it("la final usa sección y huella del servidor, con aprobación separada", async () => {

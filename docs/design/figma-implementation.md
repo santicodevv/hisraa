@@ -8,6 +8,8 @@ Fuente de verdad visual del portal del colegio en escritorio. Última revisión 
 
 ## 1. Precedencia y decisiones pendientes del propietario
 
+> **Actualización visual autorizada (16–18/12/2026) — Paleta Hisraa:** en el portal del colegio, la paleta neutra con acento negro `#000000` de la sección 2 queda sustituida por **Paleta Hisraa**: azul Hisraa (`#2563EB`, hover `#1D4ED8`), azul noche (`#0F172A`), celeste de foco (`#38BDF8`), azul hielo (`#EFF6FF`), bordes gris niebla (`#E2E8F0`), texto secundario (`#52617A` / `#94A3B8`) y lienzo (`#F8FAFC`). Se conservan las rutas, el alcance funcional, `IBM Plex Sans`, la arquitectura FSD y las animaciones obligatorias. Ver el detalle de patrones aprobados en `AGENTS.md` (sección 10) y `apps/web/AGENTS.md` (sección 7).
+
 Este documento **sustituye la dirección visual** de [school-portal.md](school-portal.md) (azul, fuente del sistema). Se conservan sus reglas funcionales: páginas delgadas, hooks sin JSX, BFF, permisos, sin datos ficticios. La administración global sigue regida por [administration-global.md](administration-global.md); no tiene diseño nuevo.
 
 Confirmar antes de implementar la fase 0:

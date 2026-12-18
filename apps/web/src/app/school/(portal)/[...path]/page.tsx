@@ -12,7 +12,6 @@ type RouteProps = {
   params: Promise<{ path: string[] }>;
   searchParams?: Promise<{
     date?: string | string[];
-    period?: string | string[];
     page?: string | string[];
     section?: string | string[];
     tab?: string | string[];
@@ -42,7 +41,6 @@ async function SchoolRouteContent({ params, searchParams }: RouteProps) {
         sectionId={action}
         tab={typeof search?.tab === "string" ? search.tab : undefined}
         subject={typeof search?.subject === "string" ? search.subject : undefined}
-        period={typeof search?.period === "string" ? search.period : undefined}
       />
     );
   }

@@ -56,6 +56,54 @@ public sealed class GradingWorkflowIntegrationTests(PostgresIntegrationDatabaseF
     }
 
     [Fact]
+    public async Task Periods_UnlockInOrder_AndTheWorkspaceOpensTheFirstUnpublishedPeriod()
+    {
+        await using var scenario = new EvaluationScenario(fixture);
+        using var client = scenario.CreateClient();
+        var school = await scenario.CreateSchoolAsync(client);
+        var policy = await EvaluationScenario.PostAsync<EvaluationPolicyVersionDto>(client, school.Director,
+            "/api/tenant/grading/policies", EvaluationScenario.Policy(school));
+        var assignment = await scenario.AssignTeacherAsync(client, school);
+
+        Assert.Equal("P1", (await WorkspaceAsync(null)).SelectedPeriodCode);
+        using (var early = await RecordAsync("P2", 80))
+            await EvaluationScenario.AssertProblemAsync(early, HttpStatusCode.Conflict, "Grading.PreviousPeriodPending");
+        using (var empty = await PublishAsync("P1"))
+            await EvaluationScenario.AssertProblemAsync(empty, HttpStatusCode.Conflict, "Grading.IncompletePeriod");
+
+        using (var saved = await RecordAsync("P1", 85)) Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var stillP1 = await WorkspaceAsync(null);
+        Assert.Equal("P1", stillP1.SelectedPeriodCode);
+        Assert.True(stillP1.CanPublish);
+        using (var publishedP1 = await PublishAsync("P1")) Assert.Equal(HttpStatusCode.OK, publishedP1.StatusCode);
+
+        var active = await WorkspaceAsync(null);
+        Assert.Equal("P2", active.SelectedPeriodCode);
+        Assert.True(active.CanRecord);
+        var later = await WorkspaceAsync("P3");
+        Assert.False(later.CanRecord);
+        Assert.False(later.CanPublish);
+        Assert.Equal("Publica P2 para habilitar P3.", later.BlockedReason);
+        using (var skipped = await PublishAsync("P3"))
+            await EvaluationScenario.AssertProblemAsync(skipped, HttpStatusCode.Conflict, "Grading.PreviousPeriodPending");
+        using (var nextSaved = await RecordAsync("P2", 78)) Assert.Equal(HttpStatusCode.OK, nextSaved.StatusCode);
+
+        async Task<GradingWorkspaceOverviewDto> WorkspaceAsync(string? period)
+        {
+            var query = period is null ? "" : $"&periodCode={period}";
+            using var response = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Get,
+                $"/api/tenant/grading?teacherAssignmentId={assignment.Id}{query}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<GradingWorkspaceOverviewDto>())!;
+        }
+        Task<HttpResponseMessage> RecordAsync(string period, decimal score) => EvaluationScenario.SendAsync(client, school.Director,
+            HttpMethod.Post, "/api/tenant/grading/entries/batch", new RecordSectionGradesBatchRequest(school.SectionId,
+                school.SubjectId, policy.Id, period, [new(school.EnrollmentId, score)], assignment.Id));
+        Task<HttpResponseMessage> PublishAsync(string period) => EvaluationScenario.SendAsync(client, school.Director,
+            HttpMethod.Post, $"/api/tenant/grading/courses/{assignment.Id}/periods/{period}/publish", new PublishGradePeriodRequest(policy.Id));
+    }
+
+    [Fact]
     public async Task PrivateGrades_RequireFourPublishedPeriods_SeparateApprovalAndFinalPublication_AndPreserveCorrections()
     {
         await using var scenario = new EvaluationScenario(fixture);

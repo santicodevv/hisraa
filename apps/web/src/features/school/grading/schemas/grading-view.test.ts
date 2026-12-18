@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  gradeOutcome,
+  gradeRowState,
   gradingPeriod,
+  matchesGradingFilter,
+  summarizeGradeRows,
   matchesGradingQuery,
-  periodCorrectionSchema,
   projectGradeDrafts,
 } from "./grading-view";
 import { gradeRow } from "../tests/grading-test-data";
@@ -35,10 +38,32 @@ describe("captura de calificaciones por carga y período", () => {
         })[0],
       ).toMatchObject({ scoreInput: "75", isDirty: false });
   });
-  it("exige motivo explícito para abrir una corrección", () => {
-    expect(periodCorrectionSchema.safeParse({ reason: "  " }).success).toBe(false);
-    expect(periodCorrectionSchema.safeParse({ reason: "Corrección solicitada" }).success).toBe(
-      true,
+  it("clasifica el estado de cada fila y su resultado frente a la mínima", () => {
+    const [empty] = projectGradeDrafts([gradeRow()], {});
+    expect(gradeRowState(empty)).toBe("empty");
+    expect(gradeRowState(projectGradeDrafts([gradeRow()], { "enrollment-1": "120" })[0])).toBe(
+      "invalid",
     );
+    expect(gradeRowState(projectGradeDrafts([gradeRow()], { "enrollment-1": "65" })[0])).toBe(
+      "dirty",
+    );
+    expect(gradeRowState({ ...empty, numericScore: 80, isLocked: true })).toBe("published");
+    expect(gradeOutcome("70", 70)).toBe("pass");
+    expect(gradeOutcome("69.99", 70)).toBe("fail");
+    expect(gradeOutcome("", 70)).toBeNull();
+  });
+  it("filtra por nota guardada para que la fila no desaparezca al escribir", () => {
+    const rows = projectGradeDrafts(
+      [gradeRow(1), { ...gradeRow(2), numericScore: 60 }, { ...gradeRow(3), numericScore: 90 }],
+      { "enrollment-1": "50" },
+    );
+    expect(rows.filter((row) => matchesGradingFilter(row, "pending", 70))).toHaveLength(1);
+    expect(rows.filter((row) => matchesGradingFilter(row, "failing", 70))).toHaveLength(1);
+    expect(summarizeGradeRows(rows, 70)).toMatchObject({
+      total: 3,
+      graded: 2,
+      average: 75,
+      counts: { all: 3, pending: 1, dirty: 1, failing: 1 },
+    });
   });
 });
