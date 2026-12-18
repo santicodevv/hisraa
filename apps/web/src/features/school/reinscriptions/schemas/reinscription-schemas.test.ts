@@ -13,6 +13,7 @@ import {
   filterReinscriptionRows,
   localizeReinscriptionProblem,
   pickDefaultYears,
+  pickWorkingYears,
   reinscriptionRuleSchema,
   resolveReinscriptionRow,
   selectReinscriptionRequirements,
@@ -122,6 +123,23 @@ describe("esquemas de reinscripción", () => {
     });
     expect(pickDefaultYears([open])).toEqual({ sourceId: "", targetId: open.id });
     expect(pickDefaultYears([])).toEqual({ sourceId: "", targetId: "" });
+  });
+
+  it("con año de trabajo: origen ese año y destino el siguiente", () => {
+    const previous = year("2025-2026", "2025-08-01", true);
+    const current = year("2026-2027", "2026-08-01", false);
+    const next = year("2027-2028", "2027-08-01", true);
+    const all = [next, previous, current];
+    expect(pickWorkingYears(all, current.id)).toEqual({
+      sourceId: current.id,
+      targetId: next.id,
+    });
+    expect(pickWorkingYears(all, previous.id)).toEqual({
+      sourceId: previous.id,
+      targetId: current.id,
+    });
+    // Sin año siguiente vuelve a la regla de siempre.
+    expect(pickWorkingYears(all, next.id)).toEqual(pickDefaultYears(all));
   });
 
   it("valida el máximo de pendientes entre 0 y 20", () => {

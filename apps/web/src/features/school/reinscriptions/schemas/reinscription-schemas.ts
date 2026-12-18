@@ -306,6 +306,21 @@ export function pickDefaultYears(years: readonly AcademicYearDto[]): {
   return { sourceId: source?.id ?? "", targetId: target.id };
 }
 
+/** Con año de trabajo: origen = ese año y destino = el año que empieza después; si no hay, los de siempre. */
+export function pickWorkingYears(
+  years: readonly AcademicYearDto[],
+  workingYearId: string | null | undefined,
+): { sourceId: string; targetId: string } {
+  const working = years.find((year) => year.id === workingYearId);
+  if (working) {
+    const next = [...years]
+      .filter((year) => dateKey(year.startDate) > dateKey(working.startDate))
+      .sort((a, b) => dateKey(a.startDate).localeCompare(dateKey(b.startDate)))[0];
+    if (next) return { sourceId: working.id, targetId: next.id };
+  }
+  return pickDefaultYears(years);
+}
+
 /** Solo requisitos activos de reinscripción (aplican a todos o a estudiantes que regresan). */
 export function selectReinscriptionRequirements(
   requirements: readonly DocumentRequirementDto[],

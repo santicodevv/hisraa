@@ -1,4 +1,5 @@
 import "server-only";
+import { getWorkingYear } from "./working-year";
 import { schoolViewKey, getSchoolCapabilities, getSchoolContext } from "./school-context";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
 import { AcademicWorkspace } from "@/features/school/academic/components/academic-workspace";
@@ -16,7 +17,7 @@ const EMPTY_OVERVIEW: AcademicStructureOverviewDto = {
   teacherAssignments: [],
 };
 export async function SchoolAcademicPage({ path = [] }: { path?: string[] } = {}) {
-  const context = await getSchoolContext();
+  const [context, working] = await Promise.all([getSchoolContext(), getWorkingYear()]);
   const { session, contextResult } = context;
   const capabilities = session && contextResult?.ok ? await getSchoolCapabilities() : null;
   const permission = (value: string) =>
@@ -63,6 +64,7 @@ export async function SchoolAcademicPage({ path = [] }: { path?: string[] } = {}
           )}
           path={path}
           initialOverview={overviewResult?.ok ? overviewResult.data : EMPTY_OVERVIEW}
+          workingYearId={working.selectedYearId}
           initialProblem={initialProblem}
           members={
             membersResult?.ok

@@ -28,6 +28,17 @@ public sealed class AcademicController(
         return Ok(overview);
     }
 
+    /// <summary>
+    /// Años del colegio para el selector global del portal, con el año actual y el siguiente.
+    /// Solo expone código y fechas; cualquier miembro del colegio lo necesita para trabajar por año.
+    /// </summary>
+    [HttpGet("years/options")]
+    [Authorize(Policy = PermissionCatalog.InstitutionContextRead)]
+    public async Task<ActionResult<SchoolYearOptionsDto>> ListYearOptions(CancellationToken cancellationToken)
+    {
+        return Ok(await academicStructureService.ListYearOptionsAsync(cancellationToken));
+    }
+
     [HttpGet("years")]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicYearsRead)]
     public async Task<ActionResult<IReadOnlyList<AcademicYearDto>>> ListYears(CancellationToken cancellationToken)

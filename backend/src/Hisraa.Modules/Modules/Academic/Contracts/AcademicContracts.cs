@@ -12,6 +12,12 @@ public sealed record AcademicYearDto(
     int SectionsCount,
     DateTimeOffset CreatedAtUtc);
 
+/// <summary>Año escolar para el selector global del portal; lo puede leer cualquier miembro del colegio.</summary>
+public sealed record SchoolYearOptionDto(Guid Id, string Code, DateOnly StartDate, DateOnly EndDate, bool IsClosed);
+
+/// <summary>Años del colegio con el año actual y el siguiente calculados por el servidor.</summary>
+public sealed record SchoolYearOptionsDto(Guid? CurrentYearId, Guid? NextYearId, IReadOnlyList<SchoolYearOptionDto> Years);
+
 public sealed record GradeLevelDto(
     Guid Id,
     string Stage,
@@ -148,6 +154,9 @@ public interface IAcademicStructureService
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<AcademicYearDto>> ListAcademicYearsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<SchoolYearOptionsDto> ListYearOptionsAsync(
         CancellationToken cancellationToken = default);
 
     Task<Result<AcademicYearDto>> CreateAcademicYearAsync(
