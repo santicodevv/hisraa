@@ -69,4 +69,69 @@ describe("estados del workspace escolar", () => {
     expect(markup).not.toContain("Crear primer expediente");
     expect(markup).not.toContain("Nuevo estudiante");
   });
+
+  it("muestra el directorio de responsables en tarjetas con barra de filtros y acciones", () => {
+    const guardianId = randomUUID();
+    const studentId = randomUUID();
+    const markup = renderToStaticMarkup(
+      createElement(StudentsWorkspace, {
+        ...props(),
+        path: ["guardians"],
+        canManageStudents: true,
+        canReadDocuments: true,
+        initialDirectory: {
+          guardians: [
+            {
+              id: guardianId,
+              fullName: "María Pérez",
+              email: "maria@colegio.do",
+              phoneNumber: "809-555-0101",
+              nationalIdNumber: "001-0000001-1",
+              occupation: "Contadora",
+              userAccountId: null,
+              linkedStudentsCount: 1,
+              createdAtUtc: "2026-01-01T00:00:00Z",
+            },
+          ],
+          students: [
+            {
+              id: studentId,
+              studentCode: "EST-001",
+              firstName: "Ana",
+              lastName: "Pérez",
+              fullName: "Ana Pérez",
+              birthDate: "2016-05-15",
+              sigerdExternalId: null,
+              isActive: true,
+              guardians: [
+                {
+                  linkId: randomUUID(),
+                  guardianId,
+                  fullName: "María Pérez",
+                  email: "maria@colegio.do",
+                  phoneNumber: "809-555-0101",
+                  relationshipType: "Madre",
+                  hasAcademicAccess: true,
+                  hasFinancialResponsibility: true,
+                  hasPickupAuthorization: true,
+                },
+              ],
+              latestEnrollment: null,
+              createdAtUtc: "2026-01-01T00:00:00Z",
+            },
+          ],
+        },
+      }),
+    );
+    expect(markup).toContain("Responsables");
+    expect(markup).toContain("Todos (1)");
+    expect(markup).toContain("Con estudiantes (1)");
+    expect(markup).toContain("Sin vínculos (0)");
+    expect(markup).toContain("María Pérez");
+    expect(markup).toContain("1 estudiante");
+    expect(markup).toContain("Ana Pérez");
+    expect(markup).toContain("Editar a María Pérez");
+    expect(markup).toContain("Ver documentos de María Pérez");
+    expect(markup).toContain("Mostrando 1 responsable");
+  });
 });

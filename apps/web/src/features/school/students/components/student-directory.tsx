@@ -1,33 +1,13 @@
-import Link from "next/link";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Select, type SelectOption } from "@/components/ui/select";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from "@/components/ui/table";
+import { Plus, Search } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
-import { SchoolPagination } from "../../components/school-pagination";
 import { useStudentDirectory } from "../hooks/use-student-directory";
-import { studentInitials } from "../schemas/student-directory";
+import { summarizeStudentDirectory } from "../schemas/student-directory";
 import { studentProfileHref } from "../student-navigation";
 import { StudentIcon } from "./student-icon";
-import { StudentDirectoryCards } from "./student-directory-cards";
-import { StudentGuardiansSummary } from "./student-guardians-summary";
+import { StudentDirectoryPagination } from "./student-directory-pagination";
+import { StudentDirectoryRow } from "./student-directory-row";
 import type { ReturnTypeOfStudents, StudentStatusFilter } from "../hooks/use-students-workspace";
 import styles from "./students.module.css";
-
-const statusOptions = [
-  { value: "all", label: "Todos los expedientes" },
-  { value: "active", label: "Activos" },
-  { value: "inactive", label: "Inactivos" },
-  { value: "unassigned", label: "Sin matrícula" },
-] as const satisfies readonly SelectOption<StudentStatusFilter>[];
 
 export function StudentDirectory({
   state: s,
@@ -37,133 +17,107 @@ export function StudentDirectory({
   canCreate?: boolean;
 }) {
   const list = useStudentDirectory(s.filteredStudents);
+  const counts = summarizeStudentDirectory(s.directory.students);
   const href = (id: string) =>
     studentProfileHref(id, s.studentSearchQuery, s.studentStatusFilter, list.page);
+
+  const filterOptions: readonly { value: StudentStatusFilter; label: string }[] = [
+    { value: "all", label: `Todos (${counts.all})` },
+    { value: "active", label: `Activos (${counts.active})` },
+    { value: "unassigned", label: `Sin matrícula (${counts.unassigned})` },
+    { value: "inactive", label: `Inactivos (${counts.inactive})` },
+  ];
+
+  function handleStatusChange(nextStatus: StudentStatusFilter) {
+    s.setStudentStatusFilter(nextStatus);
+    list.setPage(1);
+  }
+
   return (
-    <section className={styles.directory} aria-label="Directorio de estudiantes">
-      <div className={styles.filters}>
-        <div className={styles.search}>
-          <span className={styles.searchIcon}>
-            <StudentIcon name="search" />
-          </span>
-          <Input
+    <section className={styles.directoryView} aria-label="Directorio de estudiantes">
+      <div className={styles.toolbar}>
+        <div className={styles.searchField}>
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
             aria-label="Buscar estudiantes"
-            placeholder="Buscar nombre, código o SIGERD"
+            placeholder="Buscar por nombre o matrícula…"
             value={s.studentSearchQuery}
-            onChange={(e) => {
-              s.setStudentSearchQuery(e.target.value);
+            onChange={(event) => {
+              s.setStudentSearchQuery(event.target.value);
               list.setPage(1);
             }}
+            className={styles.searchInput}
           />
         </div>
-        <Select
-          className={styles.statusSelect}
-          aria-label="Estado del estudiante"
-          options={statusOptions}
-          value={s.studentStatusFilter}
-          onValueChange={(value) => {
-            s.setStudentStatusFilter(value);
-            list.setPage(1);
-          }}
-        />
+
+        <fieldset className={styles.filterGroup}>
+          <legend className="sr-only">Filtrar estudiantes por estado</legend>
+          {filterOptions.map((option) => {
+            const active = s.studentStatusFilter === option.value;
+            return (
+              <label key={option.value} className={styles.filterOption} data-active={active}>
+                <input
+                  type="radio"
+                  name="student-status-filter"
+                  value={option.value}
+                  checked={active}
+                  onChange={() => handleStatusChange(option.value)}
+                  className="sr-only"
+                />
+                <span>{option.label}</span>
+              </label>
+            );
+          })}
+        </fieldset>
       </div>
+
       {!list.total ? (
-        <EmptyState
-          variant="school"
-          className="flex-1"
-          icon={<StudentIcon name="empty-students" />}
-          title="Sin estudiantes coincidentes"
-          description="Prueba otra búsqueda o crea el primer expediente."
-          action={
-            canCreate ? (
-              <Button onClick={() => s.toggleDrawer("student")}>
-                <StudentIcon name="plus" />
-                Crear primer expediente
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <>
-          <StudentDirectoryCards
-            students={list.rows}
-            query={s.studentSearchQuery}
-            status={s.studentStatusFilter}
-            page={list.page}
+        <div className={styles.emptySurface}>
+          <EmptyState
+            variant="school"
+            className="flex-1"
+            icon={<StudentIcon name="empty-students" />}
+            title="Sin estudiantes coincidentes"
+            description="Prueba otra búsqueda o crea el primer expediente."
+            action={
+              canCreate ? (
+                <button
+                  type="button"
+                  className={styles.primaryAction}
+                  onClick={() => s.toggleDrawer("student")}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  Crear primer expediente
+                </button>
+              ) : undefined
+            }
           />
-          <div className="hidden md:block">
-            <Table className={styles.table}>
-              <colgroup>
-                <col className="w-[35%]" />
-                <col className="w-[14%]" />
-                <col className="w-[23%]" />
-                <col className="w-[15%]" />
-                <col />
-              </colgroup>
-              <TableHeader className="school:bg-school-surface school:border-t-0">
-                <TableRow>
-                  <TableHead>Estudiante</TableHead>
-                  <TableHead>Grado y sección</TableHead>
-                  <TableHead>Responsable</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead>
-                    <span className="sr-only">Ver ficha</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {list.rows.map((student) => (
-                  <TableRow key={student.id} className={styles.clickableRow}>
-                    <TableCell>
-                      <Link
-                        className={`${styles.studentCell} ${styles.rowLink}`}
-                        href={href(student.id)}
-                      >
-                        <span className={styles.avatar}>{studentInitials(student.fullName)}</span>
-                        <span className="min-w-0">
-                          <span className={styles.name}>{student.fullName}</span>
-                          <span className={styles.meta + " block"}>{student.studentCode}</span>
-                        </span>
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      {student.latestEnrollment?.status === "Active" ? (
-                        <span className="text-school-ink">
-                          {student.latestEnrollment.gradeLevelName}{" "}
-                          {student.latestEnrollment.sectionCode}
-                        </span>
-                      ) : student.isActive ? (
-                        "Sin sección"
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <StudentGuardiansSummary guardians={student.guardians} />
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={student.isActive ? "success" : "secondary"}>
-                        {student.isActive ? "Activo" : "Inactivo"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Link
-                        aria-label={`Ver ficha de ${student.fullName}`}
-                        href={href(student.id)}
-                        className="ui-button flex min-h-11 min-w-8 items-center justify-end"
-                      >
-                        <StudentIcon name="chevron" />
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </>
+        </div>
+      ) : (
+        <ul className={styles.cardList}>
+          {list.rows.map((student, index) => (
+            <StudentDirectoryRow
+              key={student.id}
+              student={student}
+              href={href(student.id)}
+              index={index}
+              canEdit={canCreate}
+              onEdit={() => s.openEditStudent(student)}
+            />
+          ))}
+        </ul>
       )}
-      {list.total > 0 && <div className="flex-1" />}
-      <SchoolPagination variant="school" {...list} onPage={list.setPage} />
+
+      {list.total > 0 && (
+        <StudentDirectoryPagination
+          page={list.page}
+          pages={list.pages}
+          total={list.total}
+          visibleCount={list.rows.length}
+          onPage={list.setPage}
+        />
+      )}
     </section>
   );
 }

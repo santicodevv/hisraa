@@ -1,22 +1,13 @@
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Award, CircleCheck, CircleMinus, Plus } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from "@/components/ui/table";
 import {
   getAdmissionTypeLabel,
   getEnrollmentStatusMeta,
   getScholarshipStatusLabel,
 } from "../schemas/students-schemas";
-import { StudentIcon } from "./student-icon";
 import type { ReturnTypeOfStudents } from "../hooks/use-students-workspace";
 import styles from "./students.module.css";
+
 export function StudentProfileEnrollments({
   state: s,
   canManage,
@@ -26,103 +17,134 @@ export function StudentProfileEnrollments({
 }) {
   const student = s.selectedStudent;
   if (!student) return null;
-  if (!s.enrollmentsAvailable)
+
+  if (!s.enrollmentsAvailable) {
     return (
-      <EmptyState
-        variant="school"
-        title={
-          s.canReadEnrollments
-            ? "Información de matrículas no disponible"
-            : "Sin permiso para consultar matrículas"
-        }
-      />
+      <div className={styles.emptySurface}>
+        <EmptyState
+          variant="school"
+          title={
+            s.canReadEnrollments
+              ? "Información de matrículas no disponible"
+              : "Sin permiso para consultar matrículas"
+          }
+        />
+      </div>
     );
+  }
+
   const rows = s.enrollmentsOverview.enrollments.filter((item) => item.studentId === student.id);
+
   return (
-    <section
-      className="bg-school-surface rounded-school-card overflow-hidden"
-      aria-label="Matrículas del estudiante"
-    >
+    <section aria-label="Matrículas del estudiante" className={styles.tabSection}>
+      <header className={styles.tabSectionHead}>
+        <div>
+          <h2 className={styles.profileCardTitle}>Historial de matrículas</h2>
+          <p className={styles.profileCardDesc}>
+            Inscripciones por año escolar, grado y sección asignada.
+          </p>
+        </div>
+        {canManage && student.isActive && (
+          <button
+            type="button"
+            className={styles.primaryAction}
+            disabled={s.isPending}
+            onClick={() => s.toggleDrawer("enroll")}
+          >
+            <Plus size={16} aria-hidden="true" />
+            Matricular estudiante
+          </button>
+        )}
+      </header>
+
       {rows.length ? (
-        <Table className={styles.table}>
-          <colgroup>
-            <col className="w-[20%]" />
-            <col className="w-[26%]" />
-            <col className="w-[16%]" />
-            <col />
-          </colgroup>
-          <TableHeader className="school:bg-school-surface school:border-t-0">
-            <TableRow>
-              <TableHead>Año escolar</TableHead>
-              <TableHead>Sección</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((item) => (
-              <TableRow key={item.id}>
-                <TableCell>
-                  <strong className="text-school-ink font-semibold">{item.academicYearCode}</strong>
-                </TableCell>
-                <TableCell>
-                  {item.gradeLevelName} {item.sectionCode}
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant={item.status === "Active" ? "success" : "secondary"}>
-                      {getEnrollmentStatusMeta(item.status).shortLabel}
-                    </Badge>
+        <ul className={styles.cardList}>
+          {rows.map((item, index) => {
+            const isActive = item.status === "Active";
+            const statusLabel = getEnrollmentStatusMeta(item.status).shortLabel;
+            return (
+              <li
+                key={item.id}
+                className={styles.studentCard}
+                data-inactive={!isActive}
+                style={{ animationDelay: `${Math.min(index, 8) * 25}ms` }}
+              >
+                <div className={styles.cardMain}>
+                  <div className={styles.cardTitleLine}>
+                    <strong className={styles.cardName}>
+                      {item.gradeLevelName} {item.sectionCode}
+                    </strong>
+                    <span className={styles.cardCode}>· Año {item.academicYearCode}</span>
+                  </div>
+
+                  <div className={styles.cardStatusLine}>
+                    <span
+                      className={styles.statusChip}
+                      data-tone={isActive ? "success" : "neutral"}
+                    >
+                      {isActive ? (
+                        <CircleCheck size={13} strokeWidth={2.2} aria-hidden="true" />
+                      ) : (
+                        <CircleMinus size={13} strokeWidth={2.2} aria-hidden="true" />
+                      )}
+                      {statusLabel}
+                    </span>
                     {item.admissionType && (
-                      <Badge variant="outline">{getAdmissionTypeLabel(item.admissionType)}</Badge>
-                    )}
-                    {item.scholarshipStatus && item.scholarshipStatus !== "None" && (
-                      <Badge variant="secondary">
-                        Beca {getScholarshipStatusLabel(item.scholarshipStatus).toLowerCase()}
-                      </Badge>
+                      <span className={styles.cardDetail}>
+                        · {getAdmissionTypeLabel(item.admissionType)}
+                      </span>
                     )}
                   </div>
-                </TableCell>
-                <TableCell>
-                  {canManage && item.status === "Active" && (
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
+
+                  {item.scholarshipStatus && item.scholarshipStatus !== "None" && (
+                    <ul className={styles.chipRow} aria-label="Detalles de matrícula">
+                      <li className={styles.infoChip} data-tone="section">
+                        <Award size={12} aria-hidden="true" />
+                        Beca {getScholarshipStatusLabel(item.scholarshipStatus).toLowerCase()}
+                      </li>
+                    </ul>
+                  )}
+                </div>
+
+                {canManage && isActive && (
+                  <div className={styles.cardSide}>
+                    <div
+                      className={styles.cardActionGroup}
+                      role="group"
+                      aria-label={`Acciones de matrícula ${item.academicYearCode}`}
+                    >
+                      <button
+                        type="button"
+                        className={styles.cardActionBtn}
                         disabled={s.isPending}
                         onClick={() => s.openTransferForEnrollment(item)}
                       >
                         Trasladar
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.cardActionBtn}
+                        data-danger="true"
                         disabled={s.isPending}
                         onClick={() => s.handleWithdrawEnrollment(item.id, item.studentFullName)}
                       >
                         Retirar
-                      </Button>
+                      </button>
                     </div>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       ) : (
-        <EmptyState
-          variant="school"
-          title="Sin matrículas registradas"
-          description="La matrícula vincula este expediente a una sección y un año escolar."
-        />
-      )}
-      {canManage && student.isActive && (
-        <footer className="border-school-border border-t p-5">
-          <Button disabled={s.isPending} onClick={() => s.toggleDrawer("enroll")}>
-            <StudentIcon name="plus" />
-            Matricular estudiante
-          </Button>
-        </footer>
+        <div className={styles.emptySurface}>
+          <EmptyState
+            variant="school"
+            title="Sin matrículas registradas"
+            description="La matrícula vincula este expediente a una sección y un año escolar."
+          />
+        </div>
       )}
     </section>
   );

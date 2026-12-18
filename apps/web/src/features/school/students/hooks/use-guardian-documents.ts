@@ -32,10 +32,11 @@ export function useGuardianDocuments({
   const [problem, setProblem] = useState<ProblemDetails | null>(null);
   const [feedback, setFeedback] = useState<Parameters<typeof useSchoolFeedback>[0]>(null);
   useSchoolFeedback(feedback);
-  const [mode, setMode] = useState<GuardianDocumentMode>("pdf");
-  const [pdf, setPdf] = useState<File | null>(null);
+  const [mode] = useState<GuardianDocumentMode>("images");
   const [front, setFront] = useState<File | null>(null);
   const [back, setBack] = useState<File | null>(null);
+  const [frontPreviewUrl, setFrontPreviewUrl] = useState<string | null>(null);
+  const [backPreviewUrl, setBackPreviewUrl] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ url: string; file: GuardianIdentityFileDto } | null>(
     null,
@@ -71,6 +72,18 @@ export function useGuardianDocuments({
 
   useEffect(
     () => () => {
+      if (frontPreviewUrl) URL.revokeObjectURL(frontPreviewUrl);
+    },
+    [frontPreviewUrl],
+  );
+  useEffect(
+    () => () => {
+      if (backPreviewUrl) URL.revokeObjectURL(backPreviewUrl);
+    },
+    [backPreviewUrl],
+  );
+  useEffect(
+    () => () => {
       if (preview) URL.revokeObjectURL(preview.url);
     },
     [preview],
@@ -96,10 +109,10 @@ export function useGuardianDocuments({
       setProblem(null);
       setFeedback(null);
       setFileError(null);
-      setPdf(null);
       setFront(null);
       setBack(null);
-      setMode("pdf");
+      setFrontPreviewUrl(null);
+      setBackPreviewUrl(null);
       setReviewConfirmed(false);
       setInputKey((key) => key + 1);
       setIsReplacing(false);
@@ -114,43 +127,34 @@ export function useGuardianDocuments({
     setGuardian(null);
     setDocument(null);
     setPreview(null);
-    setPdf(null);
     setFront(null);
     setBack(null);
+    setFrontPreviewUrl(null);
+    setBackPreviewUrl(null);
   }, []);
 
-  const changeMode = (value: GuardianDocumentMode) => {
-    setMode(value);
-    setPdf(null);
-    setFront(null);
-    setBack(null);
-    setFileError(null);
-    setInputKey((key) => key + 1);
-  };
-
-  const selectPdf = (file: File | null) => {
-    setPdf(file);
-    setFileError(null);
-  };
   const selectFront = (file: File | null) => {
     setFront(file);
+    setFrontPreviewUrl(file ? URL.createObjectURL(file) : null);
     setFileError(null);
   };
   const selectBack = (file: File | null) => {
     setBack(file);
+    setBackPreviewUrl(file ? URL.createObjectURL(file) : null);
     setFileError(null);
   };
   const startReplacement = () => {
-    replacementFocus.current = "guardian-identity-format";
+    replacementFocus.current = "guardian-identity-front";
     setIsReplacing(true);
     setFeedback(null);
   };
   const cancelReplacement = () => {
     replacementFocus.current = "guardian-identity-replace";
     setIsReplacing(false);
-    setPdf(null);
     setFront(null);
     setBack(null);
+    setFrontPreviewUrl(null);
+    setBackPreviewUrl(null);
     setFileError(null);
     setInputKey((key) => key + 1);
   };
@@ -158,7 +162,7 @@ export function useGuardianDocuments({
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canManage || !guardian || !document || submitting.current) return;
-    const error = validateGuardianDocumentFiles(mode, mode === "pdf" ? [pdf] : [front, back]);
+    const error = validateGuardianDocumentFiles("images", [front, back]);
     setFileError(error);
     if (error) return;
     previewRequest.current?.abort();
@@ -166,8 +170,7 @@ export function useGuardianDocuments({
     setPreview(null);
     const body = new FormData();
     if (document.version) body.set("expectedVersion", document.version);
-    if (mode === "pdf" && pdf) body.set("pdf", pdf);
-    if (mode === "images" && front && back) {
+    if (front && back) {
       body.set("front", front);
       body.set("back", back);
     }
@@ -182,9 +185,10 @@ export function useGuardianDocuments({
     setBusy(false);
     if (result.ok) {
       setDocument(result.data);
-      setPdf(null);
       setFront(null);
       setBack(null);
+      setFrontPreviewUrl(null);
+      setBackPreviewUrl(null);
       setPreview(null);
       setReviewConfirmed(false);
       setInputKey((key) => key + 1);
@@ -256,11 +260,10 @@ export function useGuardianDocuments({
     problem,
     feedback,
     mode,
-    changeMode,
-    pdf,
     front,
     back,
-    setPdf: selectPdf,
+    frontPreviewUrl,
+    backPreviewUrl,
     setFront: selectFront,
     setBack: selectBack,
     fileError,

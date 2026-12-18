@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { ArrowLeft, CircleCheck, CircleMinus, Pencil, Power } from "lucide-react";
 import { useStudentProfile } from "../hooks/use-student-profile";
 import { calculateStudentAge } from "../schemas/students-schemas";
-import { StudentIcon } from "./student-icon";
+import type { StudentProfileTab } from "../student-navigation";
 import { StudentProfileSummary } from "./student-profile-summary";
 import { StudentProfileGuardians } from "./student-profile-guardians";
 import { StudentProfileEnrollments } from "./student-profile-enrollments";
@@ -14,6 +12,14 @@ import type { ReturnTypeOfStudents } from "../hooks/use-students-workspace";
 import type { GuardianDocumentsState } from "../hooks/use-guardian-documents";
 import type { StudentHealthState } from "../hooks/use-student-health";
 import type { StudentDocumentsState } from "../hooks/use-student-documents";
+import styles from "./students.module.css";
+
+const PROFILE_TABS: readonly { value: StudentProfileTab; label: string }[] = [
+  { value: "summary", label: "Resumen" },
+  { value: "guardians", label: "Responsables" },
+  { value: "enrollments", label: "Matrículas" },
+  { value: "documents", label: "Documentos" },
+];
 
 export function StudentProfile({
   state: s,
@@ -33,62 +39,96 @@ export function StudentProfile({
   const { back, tab, setTab, contentRef, onPointerDown, onKeyDown } = useStudentProfile();
   const student = s.selectedStudent;
   if (!student) return null;
+
+  const activeEnrollment =
+    student.latestEnrollment?.status === "Active" ? student.latestEnrollment : null;
+  const subtitle = [
+    student.studentCode,
+    `${calculateStudentAge(student.birthDate)} años`,
+    activeEnrollment
+      ? `${activeEnrollment.gradeLevelName} ${activeEnrollment.sectionCode} · ${activeEnrollment.academicYearCode}`
+      : "Sin matrícula vigente",
+    student.sigerdExternalId ? `SIGERD ${student.sigerdExternalId}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <>
-      <header className="flex flex-wrap items-center gap-4">
-        <div className="min-w-0 basis-full lg:flex-1 lg:basis-0">
-          <Link
-            href={back}
-            className="ui-button text-school-button text-school-secondary mb-1.5 inline-flex items-center gap-1.5"
-          >
-            <StudentIcon name="back" />
-            Estudiantes
+    <div className={styles.profileShell}>
+      <header className={styles.profileHeader}>
+        <div className={styles.profileHeaderMain}>
+          <Link href={back} className={styles.backLink}>
+            <ArrowLeft size={14} aria-hidden="true" />
+            Volver a Estudiantes
           </Link>
-          <h1 className="text-school-page break-words">{student.fullName}</h1>
-          <p className="text-school-body text-school-secondary mt-1.5">
-            {student.studentCode} · {calculateStudentAge(student.birthDate)} años
-          </p>
+          <div className={styles.profileTitleRow}>
+            <h1 className={styles.profileTitle}>{student.fullName}</h1>
+            <span
+              className={styles.statusChip}
+              data-tone={student.isActive ? "success" : "neutral"}
+            >
+              {student.isActive ? (
+                <CircleCheck size={13} strokeWidth={2.2} aria-hidden="true" />
+              ) : (
+                <CircleMinus size={13} strokeWidth={2.2} aria-hidden="true" />
+              )}
+              {student.isActive ? "Activo" : "Inactivo"}
+            </span>
+          </div>
+          <p className={styles.profileSubtitle}>{subtitle}</p>
         </div>
-        <Badge variant={student.isActive ? "success" : "secondary"}>
-          {student.isActive ? "Activo" : "Inactivo"}
-        </Badge>
+
         {canManageStudents && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
+          <div className={styles.profileActions}>
+            <button
+              type="button"
+              className={styles.secondaryAction}
               disabled={s.isPending}
               onClick={() => s.openEditStudent(student)}
             >
+              <Pencil size={14} aria-hidden="true" />
               Editar ficha
-            </Button>
-            <Button
-              variant="outline"
+            </button>
+            <button
+              type="button"
+              className={student.isActive ? styles.dangerAction : styles.secondaryAction}
               disabled={s.isPending}
               onClick={() =>
                 s.handleToggleStudentActive(student.id, student.fullName, student.isActive)
               }
             >
+              <Power size={14} aria-hidden="true" />
               {student.isActive ? "Desactivar expediente" : "Activar expediente"}
-            </Button>
+            </button>
           </div>
         )}
       </header>
-      <div>
-        <SegmentedControl
-          name="student-profile-tab"
-          label="Ficha del estudiante"
-          options={[
-            { value: "summary", label: "Resumen" },
-            { value: "guardians", label: "Responsables" },
-            { value: "enrollments", label: "Matrículas" },
-            { value: "documents", label: "Documentos" },
-          ]}
-          value={tab}
-          onValueChange={setTab}
-          onPointerDownCapture={onPointerDown}
-          onKeyDownCapture={onKeyDown}
-        />
-      </div>
+
+      <nav
+        aria-label="Secciones de la ficha del estudiante"
+        className={styles.profileTabs}
+        role="tablist"
+        onPointerDownCapture={onPointerDown}
+        onKeyDownCapture={onKeyDown}
+      >
+        {PROFILE_TABS.map(({ value, label }) => {
+          const active = tab === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-active={active}
+              className={styles.profileTab}
+              onClick={() => setTab(value)}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+
       <div ref={contentRef} className="min-w-0">
         {tab === "guardians" ? (
           <StudentProfileGuardians state={s} canManage={canManageStudents} documents={documents} />
@@ -105,6 +145,6 @@ export function StudentProfile({
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }
