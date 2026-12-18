@@ -1,10 +1,10 @@
-using Hisraa.Modules.Modules.Authorization.Contracts;
 using System.Net;
 using System.Net.Http.Json;
 using Hisraa.Api.Contracts;
 using Hisraa.IntegrationTests.Evaluation;
 using Hisraa.IntegrationTests.Infrastructure;
 using Hisraa.Modules.Modules.Academic.Contracts;
+using Hisraa.Modules.Modules.Authorization.Contracts;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
 
 namespace Hisraa.IntegrationTests.Api;
