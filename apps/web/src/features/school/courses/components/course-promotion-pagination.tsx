@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { pageWindow, promotionRangeLabel } from "../schemas/course-promotion-schemas";
 import styles from "./courses.module.css";
 
@@ -11,17 +11,18 @@ export function CoursePromotionPagination({
 }) {
   return (
     <footer className={styles.pPager}>
-      <span>{promotionRangeLabel(page)}</span>
+      <span className="tabular-nums">{promotionRangeLabel(page)}</span>
       {page.pages > 1 && (
         <nav aria-label="Páginas de estudiantes" className={styles.pPagerNav}>
-          <Button
-            variant="ghost"
-            size="sm"
+          <button
+            type="button"
+            className={styles.pPagerStep}
             disabled={page.page <= 1}
             onClick={() => onPage(page.page - 1)}
           >
-            ← Anterior
-          </Button>
+            <ArrowLeft size={14} aria-hidden="true" />
+            Anterior
+          </button>
           {pageWindow(page.page, page.pages).map((item) =>
             typeof item === "number" ? (
               <button
@@ -35,19 +36,20 @@ export function CoursePromotionPagination({
                 {item}
               </button>
             ) : (
-              <span key={item} aria-hidden="true">
+              <span key={item} className={styles.pPageGap} aria-hidden="true">
                 …
               </span>
             ),
           )}
-          <Button
-            variant="ghost"
-            size="sm"
+          <button
+            type="button"
+            className={styles.pPagerStep}
             disabled={page.page >= page.pages}
             onClick={() => onPage(page.page + 1)}
           >
-            Siguiente →
-          </Button>
+            Siguiente
+            <ArrowRight size={14} aria-hidden="true" />
+          </button>
         </nav>
       )}
     </footer>

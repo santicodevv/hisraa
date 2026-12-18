@@ -8,12 +8,20 @@ import {
 import styles from "./courses.module.css";
 
 export function CourseCapacityBar({ course }: { course: CourseSummaryDto }) {
+  const percent = courseOccupancyPercent(course);
   const full = courseRemainingSeats(course) === 0;
+  const high = !full && percent >= 90;
   return (
-    <div>
+    <div className={styles.capacityBlock}>
       <div className={styles.capacityLine}>
         <strong className="tabular-nums">{courseStudentsLabel(course)}</strong>
-        {full && <span>Completo</span>}
+        {full ? (
+          <span className={styles.capacityFullTag}>Completo</span>
+        ) : (
+          <span className={cn(styles.capacityPct, high && styles.capacityPctHigh, "tabular-nums")}>
+            {percent}%
+          </span>
+        )}
       </div>
       <div
         className={styles.track}
@@ -24,8 +32,8 @@ export function CourseCapacityBar({ course }: { course: CourseSummaryDto }) {
         aria-valuenow={Math.min(course.activeCount, course.capacity)}
       >
         <div
-          className={cn(styles.bar, full && styles.barFull)}
-          style={{ width: `${courseOccupancyPercent(course)}%` }}
+          className={cn(styles.bar, high && styles.barHigh, full && styles.barFull)}
+          style={{ width: `${percent}%` }}
         />
       </div>
     </div>

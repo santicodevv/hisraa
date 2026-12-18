@@ -195,6 +195,17 @@ export const REINSCRIPTION_DECISION_FILTER_OPTIONS: Array<{
   { value: "NotReturning", label: "No regresan" },
 ];
 
+/** Pestañas compactas de decisión para la barra de filtros (con conteo). */
+export const REINSCRIPTION_DECISION_TABS: Array<{
+  value: ReinscriptionDecisionFilter;
+  label: string;
+}> = [
+  { value: "all", label: "Todos" },
+  { value: "Undecided", label: "Sin decidir" },
+  { value: "Reinscribed", label: "Reinscritos" },
+  { value: "NotReturning", label: "No regresan" },
+];
+
 export const REINSCRIPTION_STATUS_META: Record<
   ReinscriptionStatus | "Undecided",
   { label: string; variant: "success" | "secondary" | "outline" }
@@ -452,6 +463,19 @@ export function summarizeReinscriptions(
   return summary;
 }
 
+/** Conteos por decisión para la barra de filtros. */
+export function countReinscriptionDecisions(
+  summary: ReinscriptionSummary,
+  total: number,
+): Record<ReinscriptionDecisionFilter, number> {
+  return {
+    all: total,
+    Undecided: summary.undecided,
+    Reinscribed: summary.reinscribed,
+    NotReturning: summary.notReturning,
+  };
+}
+
 export interface ReinscriptionFilters {
   result: ReinscriptionResultFilter;
   decision: ReinscriptionDecisionFilter;
@@ -669,6 +693,17 @@ export const PENDING_EXAM_FILTER_OPTIONS: Array<{ value: PendingExamFilter; labe
   { value: "Pending", label: "Pendientes" },
   { value: "Failed", label: "Reprobados" },
 ];
+
+/** Conteos por estado del examen para la barra de filtros de asignaturas pendientes. */
+export function summarizePendingExams(
+  rows: readonly ReinscriptionRowDto[],
+): Record<PendingExamFilter, number> {
+  const debtors = rows.filter((row) => row.carriedSubjects.length > 0);
+  const withStatus = (status: PendingExamStatus) =>
+    debtors.filter((row) => row.carriedSubjects.some((subject) => subject.status === status))
+      .length;
+  return { all: debtors.length, Pending: withStatus("Pending"), Failed: withStatus("Failed") };
+}
 
 export function describePendingExamHelp(minPassingScore: number): string {
   return `El examen salda la asignatura que debe del año anterior. Se aprueba con ${minPassingScore}. Si lo reprueba, repite el grado que cursa.`;

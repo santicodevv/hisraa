@@ -1,10 +1,8 @@
 "use client";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Lock, ShieldCheck } from "lucide-react";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { EmptyState } from "@/components/shared/empty-state";
-import { Badge } from "@/components/ui/badge";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { placementShiftLabel } from "../../enrollments/schemas/placement-schemas";
 import { useCourseDetail } from "../hooks/use-course-detail";
 import { useCoursePlacement } from "../hooks/use-course-placement";
@@ -53,9 +51,9 @@ export function CourseDetailWorkspace({
   const placement = useCoursePlacement(detail, csrfToken, s.refresh);
   const actions = useCourseStudentActions(detail, csrfToken, s.refresh);
   const back = (
-    <Link href={COURSES_HREF} className={styles.back}>
-      <ArrowLeft size={16} aria-hidden="true" />
-      Cursos
+    <Link href={COURSES_HREF} className={styles.backLink}>
+      <ArrowLeft size={14} aria-hidden="true" />
+      Volver a Cursos
     </Link>
   );
   if (!detail)
@@ -63,45 +61,83 @@ export function CourseDetailWorkspace({
       <div className={styles.workspace}>
         {back}
         {problem && <ProblemAlert problem={problem} />}
-        <EmptyState
-          variant="school"
-          className="animate-fade-in-up"
-          title="No encontramos este curso"
-          description="Puede que no exista o que no tengas acceso a él."
-        />
+        <div className={styles.emptySurface}>
+          <EmptyState
+            variant="school"
+            className="animate-fade-in-up"
+            title="No encontramos este curso"
+            description="Puede que no exista o que no tengas acceso a él."
+          />
+        </div>
       </div>
     );
   const { course } = detail;
+  const isPromotion = s.tab === "promotion";
+  const subtitle = [
+    `Año escolar ${course.academicYearCode}`,
+    placementShiftLabel(course.shift),
+    courseTutorLabel(course),
+  ].join(" · ");
   return (
     <div className={styles.workspace} aria-busy={s.refreshing}>
-      <header className="flex flex-col gap-3">
-        {back}
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="min-w-0 basis-full lg:flex-1 lg:basis-0">
-            <h1 className="text-school-page">{course.label}</h1>
-            <div className={styles.facts}>
-              <span>Año escolar {course.academicYearCode}</span>
-              <span>{placementShiftLabel(course.shift)}</span>
-              <span>{courseTutorLabel(course)}</span>
-              {course.isClosed && <Badge variant="secondary">Año cerrado</Badge>}
-              {(course.isTutor || course.isLeader) && (
-                <Badge variant="default">Eres el tutor del curso</Badge>
+      <header className={styles.detailHeader}>
+        <div className={styles.detailHeaderMain}>
+          {back}
+          <div className={styles.detailTitleRow}>
+            <h1 className={styles.detailTitle}>
+              {isPromotion ? (
+                <>
+                  <span className={styles.pLongLabel}>
+                    Promoción · {course.label} · {course.academicYearCode}
+                  </span>
+                  <span className={styles.pShortLabel}>{course.label}</span>
+                </>
+              ) : (
+                course.label
               )}
-            </div>
+            </h1>
+            {course.isClosed && (
+              <span className={styles.closedPill}>
+                <Lock size={11} aria-hidden="true" />
+                Año cerrado
+              </span>
+            )}
+            {(course.isTutor || course.isLeader) && (
+              <span className={styles.tutorRoleChip}>
+                <ShieldCheck size={12} aria-hidden="true" />
+                Eres el tutor del curso
+              </span>
+            )}
           </div>
+          <p className={styles.detailSubtitle}>{subtitle}</p>
+        </div>
+        {!isPromotion && (
           <div className={styles.headCapacity}>
             <CourseCapacityBar course={course} />
           </div>
-        </div>
+        )}
       </header>
-      <SegmentedControl
-        name="course-tab"
-        label="Secciones del curso"
-        value={s.tab}
-        onValueChange={s.changeTab}
-        options={s.tabs.map(({ value, label }) => ({ value, label }))}
-      />
-      <div key={s.tab} className="animate-fade-in-up">
+
+      <nav aria-label="Secciones del curso" className={styles.detailTabs} role="tablist">
+        {s.tabs.map(({ value, label }) => {
+          const active = s.tab === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-active={active}
+              className={styles.detailTab}
+              onClick={() => s.changeTab(value)}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div key={s.tab} className="animate-fade-in-up min-w-0">
         {s.tab === "students" ? (
           <CourseStudentsTab detail={detail} state={s} placement={placement} actions={actions} />
         ) : s.tab === "attendance" ? (

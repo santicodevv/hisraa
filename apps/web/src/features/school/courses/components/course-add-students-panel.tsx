@@ -1,13 +1,18 @@
 import { Search } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { SchoolSidePanel } from "../../components/school-side-panel";
 import { PLACEMENT_SOURCE_META } from "../../enrollments/schemas/placement-schemas";
 import { cn } from "@/lib/utils";
 import { seatsLabel, type CourseSummaryDto } from "../schemas/course-schemas";
 import type { CoursePlacementState } from "../hooks/use-course-placement";
 import styles from "./courses.module.css";
+
+const SOURCE_BADGE_CLASS = {
+  default: styles.courseBadgePrimary,
+  outline: styles.courseBadgeOutline,
+  secondary: styles.courseBadgeMuted,
+  warning: styles.courseBadgeWarning,
+} as const;
 
 export function CourseAddStudentsPanel({
   course,
@@ -31,64 +36,94 @@ export function CourseAddStudentsPanel({
       submitLabel={p.selectedCount ? `Agregar ${p.selectedCount}` : "Agregar"}
       submitDisabled={p.selectedCount === 0}
     >
-      <div className={styles.seats}>
-        <strong>{seatsLabel(p.remaining)}</strong>
-        <span>{p.selectedCount} seleccionados</span>
+      <div className={styles.seatsBar}>
+        <strong className="tabular-nums">{seatsLabel(p.remaining)}</strong>
+        <span
+          className={cn(
+            styles.seatsSelected,
+            p.selectedCount > 0 && styles.seatsSelectedActive,
+            "tabular-nums",
+          )}
+        >
+          {p.selectedCount} {p.selectedCount === 1 ? "seleccionado" : "seleccionados"}
+        </span>
       </div>
-      <div className={`${styles.search} ${styles.searchBlock}`}>
-        <Search size={16} aria-hidden="true" />
-        <Input
+
+      <div className={styles.pickSearch}>
+        <Search size={15} aria-hidden="true" />
+        <input
           type="search"
+          className={styles.pSearchInput}
           aria-label="Buscar estudiante por ubicar"
-          placeholder="Buscar por nombre o código"
+          placeholder="Buscar por nombre o código…"
           value={p.query}
           onChange={(event) => p.setQuery(event.target.value)}
         />
       </div>
+
       {p.notice && <p className={styles.hint}>{p.notice}</p>}
+
       {p.visible.length === 0 ? (
-        <p className="text-school-small text-school-secondary animate-fade-in-up">
+        <p className={styles.pickEmpty}>
           {p.query ? "Ningún estudiante coincide." : "No hay estudiantes por ubicar en este grado."}
         </p>
       ) : (
-        <>
-          <label className={cn(styles.meta, "flex cursor-pointer items-center gap-2")}>
+        <div className={styles.pickCard}>
+          <label className={styles.pickSelectAll}>
             <Checkbox
               checked={allSelected}
               disabled={p.remaining === 0}
               onChange={p.toggleVisible}
               aria-label="Seleccionar visibles"
             />
-            Seleccionar visibles
+            <span>Seleccionar visibles</span>
+            <span className={cn(styles.pickVisibleCount, "tabular-nums")}>
+              {p.visible.length} {p.visible.length === 1 ? "estudiante" : "estudiantes"}
+            </span>
           </label>
-          <ul className={styles.list}>
+          <ul className={styles.pickList}>
             {p.visible.map((item) => {
               const checked = p.selected.has(item.studentId);
+              const disabled = !checked && p.remaining - p.selectedCount <= 0;
               const source = PLACEMENT_SOURCE_META[item.source];
               return (
-                <li key={item.studentId} className={cn(styles.row, checked && styles.rowSelected)}>
+                <li key={item.studentId} className={styles.pickListItem}>
                   <label
-                    className={cn(styles.rowMain, styles.pickRow, "flex-row items-center gap-3")}
+                    className={styles.pickItem}
+                    data-selected={checked}
+                    data-disabled={disabled}
                   >
                     <Checkbox
                       checked={checked}
-                      disabled={!checked && p.remaining - p.selectedCount <= 0}
+                      disabled={disabled}
                       onChange={() => p.toggle(item.studentId)}
                     />
-                    <span className={styles.rowMain}>
+                    <span className={styles.pickInfo}>
                       <span className={styles.rowName}>{item.studentFullName}</span>
-                      <span className={styles.meta}>{item.studentCode}</span>
+                      <span className={cn(styles.rowCode, "tabular-nums")}>{item.studentCode}</span>
+                    </span>
+                    <span className={styles.pickBadges}>
+                      <span
+                        className={cn(
+                          styles.courseBadge,
+                          SOURCE_BADGE_CLASS[source.variant as keyof typeof SOURCE_BADGE_CLASS] ??
+                            styles.courseBadgeOutline,
+                        )}
+                      >
+                        {source.label}
+                      </span>
+                      {item.isRepeatingGrade && (
+                        <span className={cn(styles.courseBadge, styles.courseBadgeWarning)}>
+                          Repite
+                        </span>
+                      )}
                     </span>
                   </label>
-                  <div className={styles.badges}>
-                    <Badge variant={source.variant}>{source.label}</Badge>
-                    {item.isRepeatingGrade && <Badge variant="warning">Repite</Badge>}
-                  </div>
                 </li>
               );
             })}
           </ul>
-        </>
+        </div>
       )}
     </SchoolSidePanel>
   );

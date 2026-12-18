@@ -1,9 +1,15 @@
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { getEnrollmentStatusMeta } from "@/features/school/students/schemas/students-schemas";
-import { studentBadges, type CourseStudentDto } from "../schemas/course-schemas";
+import { studentBadges, type CourseBadge, type CourseStudentDto } from "../schemas/course-schemas";
 import type { CourseStudentActionsState } from "../hooks/use-course-student-actions";
 import styles from "./courses.module.css";
+
+const BADGE_CLASS: Record<CourseBadge["variant"], string> = {
+  default: styles.courseBadgePrimary,
+  outline: styles.courseBadgeOutline,
+  warning: styles.courseBadgeWarning,
+  secondary: styles.courseBadgeMuted,
+};
 
 export function CourseRosterRow({
   student,
@@ -21,38 +27,42 @@ export function CourseRosterRow({
     <li className={styles.row} style={{ animationDelay: `${Math.min(index, 10) * 20}ms` }}>
       <div className={styles.rowMain}>
         <span className={styles.rowName}>{student.studentFullName}</span>
-        <span className={styles.meta}>{student.studentCode}</span>
+        <span className={cn(styles.rowCode, "tabular-nums")}>{student.studentCode}</span>
       </div>
-      <div className={styles.badges}>
-        {student.status !== "Active" && (
-          <Badge variant="secondary">{getEnrollmentStatusMeta(student.status).label}</Badge>
-        )}
-        {badges.map((badge) => (
-          <Badge key={badge.label} variant={badge.variant}>
-            {badge.label}
-          </Badge>
-        ))}
-      </div>
+      {(student.status !== "Active" || badges.length > 0) && (
+        <div className={styles.courseBadges}>
+          {student.status !== "Active" && (
+            <span className={cn(styles.courseBadge, styles.courseBadgeMuted)}>
+              {getEnrollmentStatusMeta(student.status).label}
+            </span>
+          )}
+          {badges.map((badge) => (
+            <span key={badge.label} className={cn(styles.courseBadge, BADGE_CLASS[badge.variant])}>
+              {badge.label}
+            </span>
+          ))}
+        </div>
+      )}
       {actions.canManage && (
         <div className={styles.rowActions}>
           {canTransfer && student.status === "Active" && (
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
+              className={styles.rowActionBtn}
               disabled={actions.busy}
               onClick={() => actions.openTransfer(student)}
             >
               Trasladar
-            </Button>
+            </button>
           )}
-          <Button
-            variant="outline"
-            size="sm"
+          <button
+            type="button"
+            className={styles.rowActionDanger}
             disabled={actions.busy}
             onClick={() => actions.openStatus(student, "Withdrawn")}
           >
             Retirar
-          </Button>
+          </button>
         </div>
       )}
     </li>

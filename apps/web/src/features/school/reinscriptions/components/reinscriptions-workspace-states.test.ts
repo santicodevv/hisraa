@@ -67,28 +67,30 @@ function props() {
 }
 
 describe("estados del workspace de reinscripciones", () => {
-  it("muestra encabezado, años, regla y resumen en modo lectura", () => {
+  it("muestra encabezado, ciclo y tarjetas en modo lectura sin regla ni selección masiva", () => {
     const markup = renderToStaticMarkup(createElement(ReinscriptionsWorkspace, props()));
     expect(markup).toContain("Reinscripciones");
     expect(markup).toContain("Confirma quién regresa el próximo año");
     expect(markup).toContain("Año que termina");
     expect(markup).toContain("Año que empieza");
-    expect(markup).toContain("Valor por defecto");
-    expect(markup).toContain("Promovidos");
+    expect(markup).toContain("Promovido");
     expect(markup).toContain("Sin decidir");
     expect(markup).toContain("Ana Pérez");
+    expect(markup).not.toContain("Regla de promoción");
     expect(markup).not.toContain("Cambiar regla");
+    expect(markup).not.toContain("Seleccionar todos");
     expect(markup).not.toContain("Reinscribir seleccionados");
     expect(markup).not.toContain("<dialog");
   });
 
-  it("ofrece cambiar la regla y detalle con permiso de gestión", () => {
+  it("ofrece decisión directa y detalle con permiso de gestión sin checkboxes", () => {
     const markup = renderToStaticMarkup(
       createElement(ReinscriptionsWorkspace, { ...props(), canManage: true }),
     );
-    expect(markup).toContain("Cambiar regla");
     expect(markup).toContain("Ver detalle de Ana Pérez");
-    expect(markup).toContain("Seleccionar a Ana Pérez");
+    expect(markup).toContain("Decisión para Ana Pérez");
+    expect(markup).not.toContain("Cambiar regla");
+    expect(markup).not.toContain("Seleccionar a Ana Pérez");
   });
 
   it("muestra el estado vacío sin estudiantes", () => {
@@ -142,16 +144,12 @@ describe("estados del workspace de reinscripciones", () => {
     expect(markup).toContain("57.5");
   });
 
-  it("ofrece recuperación solo con permiso de gestión", () => {
+  it("no expone registro de recuperación en reinscripciones (pertenece a Cursos)", () => {
     const failing = row({
       failedSubjectsCount: 1,
       computedResult: "PendingRecovery",
       subjects: [subject()],
     });
-    const readOnly = renderToStaticMarkup(
-      createElement(ReinscriptionsWorkspace, { ...props(), initialOverview: overview([failing]) }),
-    );
-    expect(readOnly).not.toContain("Registrar recuperación de Ana Pérez");
     const manage = renderToStaticMarkup(
       createElement(ReinscriptionsWorkspace, {
         ...props(),
@@ -159,19 +157,7 @@ describe("estados del workspace de reinscripciones", () => {
         initialOverview: overview([failing]),
       }),
     );
-    expect(manage).toContain("Registrar recuperación de Ana Pérez");
-  });
-
-  it("no muestra recuperación para estudiantes que repiten sin recuperación", () => {
-    const repeats = row({ computedResult: "Repeats", failedSubjectsCount: 3 });
-    const markup = renderToStaticMarkup(
-      createElement(ReinscriptionsWorkspace, {
-        ...props(),
-        canManage: true,
-        initialOverview: overview([repeats]),
-      }),
-    );
-    expect(markup).not.toContain("Registrar recuperación");
+    expect(manage).not.toContain("Registrar recuperación");
   });
 
   it("distingue falta de permiso de lectura", () => {
@@ -214,7 +200,6 @@ describe("estados del workspace de reinscripciones", () => {
     expect(markup).toContain("Fin de año");
     expect(markup).toContain("Asignaturas pendientes");
     expect(markup).toContain("Debe 2");
-    expect(markup).toContain("Pasa de grado debiendo hasta 2 asignaturas; con más, repite.");
   });
 
   it("detalla las asignaturas que arrastra un promovido con pendientes", () => {

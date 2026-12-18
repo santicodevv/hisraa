@@ -319,5 +319,11 @@ describe("pestaña Calificaciones del curso", () => {
     expect(html).toContain('name="grading-period"');
     expect(html).toContain("Guardar todos los borradores");
     expect(html).not.toContain("Cargando calificaciones");
+    expect(html).toContain("Recuperación");
+  });
+  it("abre la vista de recuperación por materia para el docente cuando ?mode=recovery", () => {
+    const html = open(detail(), gradingAccess({ canRead: true }), "tab=grading&mode=recovery");
+    expect(html).toContain("Recuperación de Matemática");
+    expect(html).toContain("Cargando recuperaciones");
   });
 });

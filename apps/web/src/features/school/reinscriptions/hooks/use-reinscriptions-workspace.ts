@@ -1,48 +1,40 @@
 "use client";
-import { useCallback, useMemo, useState, useTransition } from "react";
-import { useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import toast from "react-hot-toast";
 import { useSchoolFeedback } from "../../hooks/use-school-feedback";
 import { usePanelExitRegistration } from "../../hooks/use-school-panel-motion";
 import {
   fetchReinscriptionOverview,
   saveReinscriptions,
   savePendingExam,
-  saveSubjectRecovery,
-  updateReinscriptionRule,
 } from "../api/reinscriptions-api";
 import {
   REINSCRIPTION_MAX_ITEMS,
   buildReinscriptionItems,
   buildPendingExamRequest,
-  buildSubjectRecoveryRequest,
   filterPendingExamRows,
   listPendingExamRows,
   pendingExamDraftKey,
-  recoveryDraftKey,
+  countReinscriptionDecisions,
   describeBlockers,
+  describePromotionSettings,
   filterReinscriptionRows,
   paginateReinscriptionRows,
   listReinscriptionSections,
   localizeReinscriptionProblem,
   pickDefaultYears,
-  reinscriptionRuleSchema,
   resolveReinscriptionRow,
-  ruleToFormValues,
   selectReinscriptionRequirements,
   summarizeReinscriptions,
   toSaveReinscriptionsRequest,
   type PendingExamDrafts,
   type PendingExamFilter,
-  type RecoveryDraft,
-  type RecoveryDrafts,
   type ReinscriptionDecisionFilter,
   type ReinscriptionDraft,
   type ReinscriptionDrafts,
   type ReinscriptionOverviewDto,
   type ReinscriptionResultFilter,
   type ReinscriptionRowDto,
-  type ReinscriptionRuleFormValues,
   type ReinscriptionStatus,
 } from "../schemas/reinscription-schemas";
 import type { DocumentRequirementDto } from "../../admissions/schemas/admission-schemas";
@@ -89,25 +81,32 @@ export function useReinscriptionsWorkspace({
   const [sectionFilter, setSectionFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState<ReinscriptionDrafts>({});
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [panelRowId, setPanelRowId] = useState<string | null>(null);
-  const [recoveryRowId, setRecoveryRowId] = useState<string | null>(null);
-  const [recoveryDrafts, setRecoveryDrafts] = useState<RecoveryDrafts>({});
   const [view, setView] = useState<WorkspaceView>("endOfYear");
   const [pendingFilter, setPendingFilter] = useState<PendingExamFilter>("all");
   const [pendingQuery, setPendingQuery] = useState("");
   const [pendingPage, setPendingPageState] = useState({ key: "", page: 1 });
   const [pendingDrafts, setPendingDrafts] = useState<PendingExamDrafts>({});
-  const [ruleEditing, setRuleEditing] = useState(false);
   const [problem, setProblem] = useState<ProblemDetails | null>(initialProblem);
   const [formProblem, setFormProblem] = useState<ProblemDetails | null>(null);
   const [blockMessage, setBlockMessage] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tone: "success"; title: string } | null>(null);
   const [isPending, startTransition] = useTransition();
   const panelExit = usePanelExitRegistration();
+  const notifiedDefaultRule = useRef(false);
 
   useSchoolFeedback(feedback);
+
+  useEffect(() => {
+    if (!overview?.rule.isDefault || notifiedDefaultRule.current) return;
+    notifiedDefaultRule.current = true;
+    const summaryLine = describePromotionSettings(overview.rule)[0] ?? "";
+    toast(
+      `Usando regla de promoción por defecto (${summaryLine} Mínima: ${overview.minPassingScore}).`,
+      { id: "reinscription-default-rule", duration: 5000 },
+    );
+  }, [overview]);
 
   const requirements = useMemo(
     () => selectReinscriptionRequirements(allRequirements),
@@ -126,12 +125,16 @@ export function useReinscriptionsWorkspace({
     [gradeLevels],
   );
   const yearOptions = useMemo(
-    () => academicYears.map((year) => ({ value: year.id, label: `${year.code} · ${year.name}` })),
+    () => academicYears.map((year) => ({ value: year.id, label: year.code })),
     [academicYears],
   );
 
   const rows = useMemo(() => overview?.rows ?? [], [overview]);
   const summary = useMemo(() => summarizeReinscriptions(rows), [rows]);
+  const decisionCounts = useMemo(
+    () => countReinscriptionDecisions(summary, rows.length),
+    [summary, rows.length],
+  );
   const sectionOptions = useMemo(() => listReinscriptionSections(rows), [rows]);
   const filtered = useMemo(
     () =>
@@ -175,33 +178,15 @@ export function useReinscriptionsWorkspace({
     () => rows.find((row) => row.sourceEnrollmentId === panelRowId) ?? null,
     [rows, panelRowId],
   );
-  const recoveryRow = useMemo(
-    () => rows.find((row) => row.sourceEnrollmentId === recoveryRowId) ?? null,
-    [rows, recoveryRowId],
-  );
   const resolve = useCallback(
     (row: ReinscriptionRowDto) => resolveReinscriptionRow(row, drafts[row.sourceEnrollmentId]),
     [drafts],
   );
-  const selectedRows = useMemo(
-    () => rows.filter((row) => selected.has(row.sourceEnrollmentId)),
-    [rows, selected],
-  );
-  const allVisibleSelected =
-    filtered.length > 0 && filtered.every((row) => selected.has(row.sourceEnrollmentId));
-
-  const ruleForm = useForm<ReinscriptionRuleFormValues>({
-    resolver: zodResolver(reinscriptionRuleSchema),
-    defaultValues: ruleToFormValues(initialOverview?.rule),
-  });
 
   const resetWorkingState = () => {
     setDrafts({});
-    setSelected(new Set());
     setExpanded(new Set());
     setPanelRowId(null);
-    setRecoveryRowId(null);
-    setRecoveryDrafts({});
     setPendingDrafts({});
     setBlockMessage(null);
   };
@@ -214,13 +199,11 @@ export function useReinscriptionsWorkspace({
         setOverview(result.data);
         setAvailable(true);
         setProblem(null);
-        ruleForm.reset(ruleToFormValues(result.data.rule));
       } else {
         setProblem(toProblem(result));
         if (!keepWork) setOverview(null);
       }
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const changeYears = (sourceId: string, targetId: string) => {
@@ -248,20 +231,6 @@ export function useReinscriptionsWorkspace({
     setBlockMessage(null);
     setDrafts((current) => ({ ...current, [id]: { ...current[id], ...patch } }));
   };
-  const toggleSelected = (id: string) =>
-    setSelected((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const toggleAllVisible = () =>
-    setSelected((current) => {
-      const next = new Set(current);
-      if (allVisibleSelected) filtered.forEach((row) => next.delete(row.sourceEnrollmentId));
-      else filtered.forEach((row) => next.add(row.sourceEnrollmentId));
-      return next;
-    });
-  const clearSelection = () => setSelected(new Set());
   const toggleExpanded = (id: string) =>
     setExpanded((current) => {
       const next = new Set(current);
@@ -277,55 +246,6 @@ export function useReinscriptionsWorkspace({
   const closePanel = () => {
     setPanelRowId(null);
     setFormProblem(null);
-  };
-
-  const openRecovery = (row: ReinscriptionRowDto) => {
-    if (!canManage) return;
-    setFormProblem(null);
-    setPanelRowId(null);
-    setRecoveryRowId(row.sourceEnrollmentId);
-  };
-  const closeRecovery = () => {
-    setRecoveryRowId(null);
-    setFormProblem(null);
-  };
-  const updateRecoveryDraft = (enrollmentId: string, subjectId: string, patch: RecoveryDraft) => {
-    setFormProblem(null);
-    const key = recoveryDraftKey(enrollmentId, subjectId);
-    setRecoveryDrafts((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
-  };
-  /** Un PUT por materia; luego recarga la vista general para recalcular el resultado. */
-  const saveRecovery = (subjectId: string) => {
-    if (!canManage || !recoveryRow) return;
-    const subject = recoveryRow.subjects.find((item) => item.subjectId === subjectId);
-    if (!subject) return;
-    const enrollmentId = recoveryRow.sourceEnrollmentId;
-    const key = recoveryDraftKey(enrollmentId, subjectId);
-    const build = buildSubjectRecoveryRequest(
-      sourceYearId,
-      enrollmentId,
-      subject,
-      recoveryDrafts[key],
-    );
-    if (!build.ok) {
-      setFormProblem({ title: "Nota inválida", detail: build.message, status: 400 });
-      return;
-    }
-    setFormProblem(null);
-    startTransition(async () => {
-      const result = await saveSubjectRecovery(build.request, csrfToken);
-      if (!result.ok) {
-        setFormProblem(toProblem(result));
-        return;
-      }
-      setRecoveryDrafts((current) =>
-        Object.fromEntries(Object.entries(current).filter(([item]) => item !== key)),
-      );
-      const refreshed = await fetchReinscriptionOverview(sourceYearId, targetYearId);
-      if (refreshed.ok) setOverview(refreshed.data);
-      else setProblem(toProblem(refreshed));
-      setFeedback({ tone: "success", title: `Recuperación de ${subject.subjectName} guardada` });
-    });
   };
 
   const updatePendingDraft = (enrollmentId: string, subjectId: string, value: string) => {
@@ -373,7 +293,9 @@ export function useReinscriptionsWorkspace({
     }
     const { items, blockers } = buildReinscriptionItems(targets, drafts, status, requirementIds);
     if (blockers.length) {
-      setBlockMessage(describeBlockers(blockers));
+      const message = describeBlockers(blockers);
+      setBlockMessage(message);
+      toast.error(message, { id: "reinscription-blocker" });
       return;
     }
     const payload = toSaveReinscriptionsRequest(sourceYearId, targetYearId, items);
@@ -392,7 +314,6 @@ export function useReinscriptionsWorkspace({
       setDrafts((current) =>
         Object.fromEntries(Object.entries(current).filter(([id]) => !savedIds.has(id))),
       );
-      setSelected((current) => new Set([...current].filter((id) => !savedIds.has(id))));
       const count = result.data.savedCount;
       setFeedback({
         tone: "success",
@@ -408,38 +329,12 @@ export function useReinscriptionsWorkspace({
     });
   };
 
-  const reinscribeSelected = () => submit(selectedRows, "Reinscribed");
-  const markSelectedNotReturning = () => submit(selectedRows, "NotReturning");
   const decidePanelRow = (status: ReinscriptionStatus) => {
     if (panelRow) submit([panelRow], status);
   };
-
-  const openRuleEditor = () => {
-    if (!canManage || !overview) return;
-    ruleForm.reset(ruleToFormValues(overview.rule));
-    setFormProblem(null);
-    setRuleEditing(true);
-  };
-  const closeRuleEditor = () => {
-    setRuleEditing(false);
-    setFormProblem(null);
-  };
-  const ruleAllowsPending = useWatch({ control: ruleForm.control, name: "allowPendingSubjects" });
-  const submitRule = ruleForm.handleSubmit((values) => {
-    if (!canManage) return;
-    setFormProblem(null);
-    startTransition(async () => {
-      const result = await updateReinscriptionRule(values, csrfToken);
-      if (!result.ok) {
-        setFormProblem(toProblem(result));
-        return;
-      }
-      setOverview((current) => (current ? { ...current, rule: result.data } : current));
-      setRuleEditing(false);
-      setFeedback({ tone: "success", title: "Regla de promoción actualizada" });
-      loadOverview(sourceYearId, targetYearId, true);
-    });
-  });
+  /** Decisión directa desde la tarjeta: usa el resultado y grado sugeridos o ajustados. */
+  const decideRow = (row: ReinscriptionRowDto, status: ReinscriptionStatus) =>
+    submit([row], status);
 
   return {
     overview,
@@ -461,6 +356,7 @@ export function useReinscriptionsWorkspace({
     updatePendingDraft,
     savePendingScore,
     summary,
+    decisionCounts,
     requirements,
     academicYears,
     yearOptions,
@@ -487,32 +383,14 @@ export function useReinscriptionsWorkspace({
     available,
     resolve,
     updateDraft,
-    selected,
-    allVisibleSelected,
-    toggleSelected,
-    toggleAllVisible,
-    clearSelection,
     expanded,
     toggleExpanded,
     panelRow,
     openPanel,
     closePanel,
     decidePanelRow,
+    decideRow,
     registerPanelExit: panelExit.register,
-    recoveryRow,
-    recoveryDrafts,
-    openRecovery,
-    closeRecovery,
-    updateRecoveryDraft,
-    saveRecovery,
-    reinscribeSelected,
-    markSelectedNotReturning,
-    ruleEditing,
-    ruleForm,
-    ruleAllowsPending,
-    openRuleEditor,
-    closeRuleEditor,
-    submitRule,
     handleRefresh,
   };
 }

@@ -88,7 +88,8 @@ describe("vista de asignaturas pendientes", () => {
     expect(markup).toContain("Estudiante 0");
     expect(markup).toContain("Estudiante 9");
     expect(markup).not.toContain("Estudiante 10");
-    expect(markup).toContain("Página 1 de 2");
+    expect(markup).toContain("Mostrando 1–10 de 12 estudiantes");
+    expect(markup).toContain('aria-label="Página 2"');
   });
 
   it("avisa cuando el filtro no coincide", () => {

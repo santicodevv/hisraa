@@ -15,6 +15,7 @@ import {
   groupCoursesByGrade,
   parseCourseTab,
   studentBadges,
+  summarizeCourseList,
   toggleAllCandidates,
   toggleCandidate,
   transferTargetLabel,
@@ -75,9 +76,21 @@ describe("esquemas de cursos", () => {
   });
 
   it("filtra por curso o tutor sin acentos ni mayúsculas", () => {
-    const list = [course({}), course({ sectionId: "x", label: "2.º B", tutorName: "Mónica Díaz" })];
+    const list = [
+      course({}),
+      course({
+        sectionId: "x",
+        label: "2.º B",
+        tutorName: "Mónica Díaz",
+        activeCount: 30,
+        capacity: 30,
+      }),
+    ];
     expect(filterCourses(list, "monica").map((c) => c.sectionId)).toEqual(["x"]);
     expect(filterCourses(list, "primaria")).toHaveLength(1);
+    expect(filterCourses(list, "", "available").map((c) => c.sectionId)).toEqual(["s1"]);
+    expect(filterCourses(list, "", "full").map((c) => c.sectionId)).toEqual(["x"]);
+    expect(summarizeCourseList(list)).toEqual({ all: 2, available: 1, full: 1 });
   });
 
   it("calcula ocupación y etiquetas de tutor e insignias del docente", () => {
