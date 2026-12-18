@@ -48,8 +48,15 @@ export async function SchoolHomeContent() {
       {context && data.session && (
         <SchoolDashboard
           key={schoolViewKey(["home"], academic, directory, enrollments, capabilities)}
+          user={{
+            name: data.session.user.name,
+            email: data.session.user.email,
+            roleLabels: context.roles.map((role) => role.name),
+          }}
           data={{
             name: data.session.user.name,
+            tenantName: context.tenant.name,
+            brandLogoUrl: "/api/bff/tenant/settings/logo",
             institutionStatus: context.tenant.status,
             permissions,
             academic: academic?.ok
@@ -60,7 +67,13 @@ export async function SchoolHomeContent() {
                 }
               : null,
             directory: directory?.ok
-              ? { students: directory.data.students.map(({ id, isActive }) => ({ id, isActive })) }
+              ? {
+                  students: directory.data.students.map(({ id, isActive, createdAtUtc }) => ({
+                    id,
+                    isActive,
+                    createdAtUtc,
+                  })),
+                }
               : null,
             enrollments: enrollments?.ok
               ? {

@@ -1,8 +1,8 @@
 "use client";
 import { useId, type FormEventHandler, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { SidePanel } from "@/components/ui/side-panel";
 import { Button } from "@/components/ui/button";
-import { SchoolIcon } from "@/components/shared/school-icon";
 import { useSchoolDialog } from "../hooks/use-school-dialog";
 import { useSchoolPanelMotion, type PanelExitAnimation } from "../hooks/use-school-panel-motion";
 import { cn } from "@/lib/utils";
@@ -82,12 +82,12 @@ export function SchoolSidePanel({
           <Button
             type="button"
             aria-label="Cerrar panel"
-            variant="secondary"
+            variant="ghost"
             size="icon"
             disabled={busy || closing}
             onClick={requestClose}
           >
-            <SchoolIcon name="close" />
+            <X aria-hidden="true" />
           </Button>
         </header>
         <div className={styles.panelBody}>{children}</div>

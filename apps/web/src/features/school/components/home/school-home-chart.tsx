@@ -1,95 +1,143 @@
-import { Plus } from "lucide-react";
+import { ChartNoAxesCombined } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { getEnrollmentTrend, useEnrollmentRange } from "../../hooks/use-school-dashboard";
+import type { SchoolDashboardMonth } from "../../schemas/school-dashboard-types";
 import { SchoolHomePanel } from "./school-home-panel";
 import styles from "./school-home.module.css";
-type MonthCount = { key: string; label: string; count: number };
-const emptyGuideHeights = [18, 28, 22, 38, 30, 46, 34, 26, 20, 14, 10, 8];
+
+const ranges = [
+  { size: 3, label: "3M", name: "3 meses" },
+  { size: 6, label: "6M", name: "6 meses" },
+  { size: 12, label: "Año", name: "Año completo" },
+] as const;
+const numberFormat = new Intl.NumberFormat("es-DO");
+
+function buildSmoothPath(points: readonly { x: number; y: number }[]): string {
+  if (points.length === 0) return "";
+  let path = `M${points[0].x} ${points[0].y}`;
+  for (let index = 1; index < points.length; index += 1) {
+    const prev = points[index - 1];
+    const curr = points[index];
+    const mid = (prev.x + curr.x) / 2;
+    path += ` C${mid} ${prev.y} ${mid} ${curr.y} ${curr.x} ${curr.y}`;
+  }
+  return path;
+}
+
 export function SchoolHomeChart({
   chart,
   available,
   noYear,
   allowed,
-  canEnroll,
   canOrganize,
 }: {
-  chart: readonly MonthCount[];
+  chart: readonly SchoolDashboardMonth[];
   available: boolean;
   noYear: boolean;
   allowed: boolean;
-  canEnroll: boolean;
   canOrganize: boolean;
 }) {
-  const max = Math.max(1, ...chart.map((item) => item.count));
-  const hasData = available && chart.some((item) => item.count > 0);
+  const [range, setRange] = useEnrollmentRange();
+  const showChart = allowed && available && chart.length > 0;
+  const trend = showChart ? getEnrollmentTrend(chart, range) : [];
+  const step = Math.max(1, Math.ceil(Math.max(0, ...trend.map((item) => item.total)) / 4));
+  const points = trend.map((item, index) => ({
+    ...item,
+    x: (index * 100) / Math.max(1, trend.length - 1),
+    y: 100 - (item.total * 100) / (step * 4),
+  }));
+  const curvePath = buildSmoothPath(points);
+
   return (
     <SchoolHomePanel
-      title="Matrículas por mes"
-      description="Registros del año seleccionado, incluidos traslados."
-    >
-      {hasData ? (
-        <div
-          className={styles.chart}
-          role="img"
-          aria-label={chart.map((item) => item.label + ": " + item.count).join(", ")}
-        >
-          {chart.map((item) => (
-            <div className={styles.chartColumn} key={item.key}>
-              <span
-                className={cn(
-                  "text-school-label",
-                  item.count === max ? "text-school-ink font-semibold" : "text-school-secondary",
-                )}
+      title="Matrículas acumuladas"
+      description="Evolución durante el año escolar"
+      actions={
+        showChart && (
+          <div className={styles.ranges} role="group" aria-label="Período del gráfico">
+            {ranges.map(({ size, label, name }) => (
+              <button
+                key={size}
+                type="button"
+                aria-label={name}
+                aria-pressed={range === size}
+                onClick={() => setRange(size)}
               >
-                {item.count}
-              </span>
-              <div
-                className={cn(styles.bar, item.count === max && styles.dominantBar)}
-                style={{ height: (item.count / max) * 180 }}
-              />
-              <span className="text-school-secondary text-school-label font-normal">
-                {item.label}
+                {label}
+              </button>
+            ))}
+          </div>
+        )
+      }
+    >
+      {showChart ? (
+        <div className={styles.plot} key={range}>
+          {[4, 3, 2, 1, 0].map((level) => (
+            <div
+              className={styles.gridline}
+              key={level}
+              style={{ top: (4 - level) * 25 + "%" }}
+              aria-hidden="true"
+            >
+              <span>{numberFormat.format(level * step)}</span>
+            </div>
+          ))}
+          <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path d={curvePath + " V100 H0 Z"} fill="var(--home-tint)" fillOpacity=".76" />
+            <path
+              d={curvePath}
+              className={styles.trendLine}
+              fill="none"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+          {points.map(({ key, label, total, x, y }, index) => (
+            <div key={key}>
+              <button
+                type="button"
+                className={styles.point}
+                style={{ left: x + "%", top: y + "%" }}
+                data-edge={x < 15 ? "start" : x > 85 ? "end" : undefined}
+                aria-label={label + ": " + numberFormat.format(total) + " matrículas acumuladas"}
+                onClick={(event) => event.currentTarget.focus()}
+              >
+                <span aria-hidden="true">
+                  {label}: {numberFormat.format(total)}
+                </span>
+              </button>
+              <span
+                className={styles.month}
+                style={{ left: x + "%" }}
+                data-alternate={index % 2 === 1 && range === 12}
+                aria-hidden="true"
+              >
+                {label}
               </span>
             </div>
           ))}
         </div>
       ) : (
         <div className={styles.emptyChart}>
-          {available && (
-            <div className={styles.guide} aria-hidden="true">
-              {emptyGuideHeights.map((height, index) => (
-                <span key={index} className={styles.guideBar} style={{ height }} />
-              ))}
-            </div>
-          )}
+          <span className={styles.emptyIcon}>
+            <ChartNoAxesCombined size={22} aria-hidden="true" />
+          </span>
           <div>
-            <h3 className="text-school-body font-semibold">
+            <h3>
               {!allowed
                 ? "Sin permiso para consultar matrículas"
                 : noYear
                   ? "Aún no hay años escolares"
-                  : available
-                    ? "Aún no hay matrículas"
-                    : "Información no disponible"}
+                  : "Información no disponible"}
             </h3>
-            <p className="text-school-secondary text-school-small mt-1">
-              {!allowed
-                ? "Tu equipo de administración puede revisar los accesos de tu cuenta."
-                : noYear
+            <p className={styles.panelDescription}>
+              {allowed &&
+                (noYear
                   ? "Organiza el año escolar para comenzar a matricular estudiantes."
-                  : available
-                    ? "Cuando matricules estudiantes, verás aquí cómo avanzan mes a mes."
-                    : "No se pudo obtener este resumen. Revisa los avisos de la página."}
+                  : "Consulta los avisos de la página.")}
             </p>
           </div>
-          {available && canEnroll && (
-            <ButtonLink variant="outline" href="/academic/courses" className={styles.outlineAction}>
-              <Plus aria-hidden="true" />
-              Matricular estudiante
-            </ButtonLink>
-          )}
           {noYear && canOrganize && (
-            <ButtonLink variant="outline" href="/academic/years" className={styles.outlineAction}>
+            <ButtonLink variant="outline" href="/academic/years">
               Organizar el año
             </ButtonLink>
           )}
