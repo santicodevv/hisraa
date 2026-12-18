@@ -8,6 +8,7 @@ import {
   getAdmissionDocumentProgress,
   rejectAdmissionSchema,
   selectAdmissionRequirements,
+  summarizeAdmissions,
   toUpsertAdmissionRequest,
   type AdmissionApplicationDto,
   type DocumentRequirementDto,
@@ -146,5 +147,20 @@ describe("admission-schemas", () => {
     expect(filterAdmissions(rows, "", "Pending").map((r) => r.id)).toEqual(["1"]);
     expect(filterAdmissions(rows, "nunez", "all").map((r) => r.id)).toEqual(["2"]);
     expect(filterAdmissions(rows, "gomez", "all")).toHaveLength(2);
+  });
+
+  it("resume conteos por estado para la barra de filtros", () => {
+    const rows = [
+      { id: "1", status: "Pending" },
+      { id: "2", status: "Pending" },
+      { id: "3", status: "Accepted" },
+      { id: "4", status: "Rejected" },
+    ] as AdmissionApplicationDto[];
+    expect(summarizeAdmissions(rows)).toEqual({
+      Pending: 2,
+      Accepted: 1,
+      Rejected: 1,
+      all: 4,
+    });
   });
 });
