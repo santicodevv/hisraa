@@ -11,9 +11,12 @@ import {
   ATTENDANCE_ROSTER_PAGE_SIZE,
   attendanceEntries,
   attendanceRoster,
+  attendanceStatusCounts,
   filterAttendanceRoster,
   isAttendanceDate,
   reconcileSavedAttendance,
+  shiftAttendanceDate,
+  type AttendanceListFilter,
 } from "../schemas/attendance-view";
 import type { AttendanceDraft, AttendanceWorkspaceData } from "../schemas/attendance-types";
 
@@ -27,6 +30,7 @@ export function useAttendanceWorkspace(
   const teacherAssignmentId = selectedCourse.teacherAssignmentId;
   const [selectedDate, setSelectedDate] = useState(data.attendanceDate);
   const [rosterSearchQuery, updateRosterSearchQuery] = useState("");
+  const [rosterFilter, updateRosterFilter] = useState<AttendanceListFilter>("all");
   const [rosterPage, setRosterPage] = useState(1);
   const [overview, setOverview] = useState(() =>
     data.overview?.selectedTeacherAssignmentId === teacherAssignmentId &&
@@ -62,7 +66,8 @@ export function useAttendanceWorkspace(
       row.effectiveStatus === "Excused" && !row.effectiveJustificationNote.trim(),
   }));
   const dirtyCount = roster.filter((row) => row.isDirty).length;
-  const filteredRoster = filterAttendanceRoster(roster, rosterSearchQuery);
+  const statusCounts = attendanceStatusCounts(roster);
+  const filteredRoster = filterAttendanceRoster(roster, rosterSearchQuery, rosterFilter);
   const rosterPagination = paginateRecords(filteredRoster, rosterPage, ATTENDANCE_ROSTER_PAGE_SIZE);
   const rosterStartIndex = (rosterPagination.page - 1) * ATTENDANCE_ROSTER_PAGE_SIZE;
   const confirmLeave = useUnsavedChanges(dirtyCount > 0);
@@ -121,6 +126,7 @@ export function useAttendanceWorkspace(
     if (saveInFlight.current || date === selectedDate || !isAttendanceDate(date) || !confirmLeave())
       return;
     setSelectedDate(date);
+    updateRosterFilter("all");
     setRosterPage(1);
     setFeedback(null);
     setDrafts({});
@@ -128,6 +134,19 @@ export function useAttendanceWorkspace(
     params.set("date", date);
     window.history.replaceState(null, "", `${window.location.pathname}?${params}`);
     void load(date);
+  }
+
+  function stepDate(deltaDays: -1 | 1) {
+    const next = shiftAttendanceDate(selectedDate, deltaDays);
+    if (!next) return;
+    if (deltaDays > 0 && next > today) return;
+    changeDate(next);
+  }
+
+  function discardDrafts() {
+    if (!canEdit || !dirtyCount) return;
+    setDrafts({});
+    setFeedback(null);
   }
 
   function refresh() {
@@ -252,15 +271,24 @@ export function useAttendanceWorkspace(
       updateRosterSearchQuery(query);
       setRosterPage(1);
     },
+    rosterFilter,
+    setRosterFilter: (filter: AttendanceListFilter) => {
+      updateRosterFilter(filter);
+      setRosterPage(1);
+    },
+    statusCounts,
     setRosterPage,
     dirtyCount,
-    pendingCount: roster.filter((row) => !row.isSaved && row.effectiveStatus === null).length,
+    pendingCount: statusCounts.pending,
     canEdit,
     readonlyReason,
     loading,
     saving,
     feedback,
     changeDate,
+    stepDate,
+    goToToday: () => changeDate(today),
+    discardDrafts,
     refresh,
     setStudentStatus,
     setStudentNote,

@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   attendanceEntries,
   attendanceRoster,
+  attendanceStatusCounts,
   filterAttendanceRoster,
   getDominicanToday,
   isAttendanceDate,
   reconcileSavedAttendance,
+  shiftAttendanceDate,
 } from "./attendance-view";
 import { attendanceDataWithStudents, attendanceOverview } from "../tests/attendance-test-data";
 
@@ -57,5 +59,22 @@ describe("asistencia por materia y día", () => {
     });
     expect(rows[1].isDirty).toBe(false);
     expect(attendanceEntries(rows)).toEqual([]);
+  });
+  it("calcula conteos por estado, filtra pendientes/marcados y navega días", () => {
+    const rows = attendanceRoster(attendanceOverview(), {});
+    expect(attendanceStatusCounts(rows)).toEqual({
+      total: 2,
+      pending: 1,
+      marked: 1,
+      Present: 0,
+      Absent: 1,
+      Late: 0,
+      Excused: 0,
+    });
+    expect(filterAttendanceRoster(rows, "", "pending")).toHaveLength(1);
+    expect(filterAttendanceRoster(rows, "", "marked")).toHaveLength(1);
+    expect(shiftAttendanceDate("2026-12-01", -1)).toBe("2026-11-30");
+    expect(shiftAttendanceDate("2026-11-30", 1)).toBe("2026-12-01");
+    expect(shiftAttendanceDate("invalida", 1)).toBeNull();
   });
 });
