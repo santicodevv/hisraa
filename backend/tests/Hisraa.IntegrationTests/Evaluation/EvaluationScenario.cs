@@ -40,6 +40,8 @@ internal sealed class EvaluationScenario(PostgresIntegrationDatabaseFixture fixt
 
         var year = await PostAsync<AcademicYearDto>(client, director, "/api/tenant/academic/years",
             new CreateAcademicYearRequest("2026-2027", "Año Escolar 2026-2027", new DateOnly(2026, 8, 24), new DateOnly(2027, 6, 25)));
+        using (var openYear = await SendAsync(client, director, HttpMethod.Post, $"/api/tenant/academic/years/{year.Id}/reopen"))
+            Assert.Equal(HttpStatusCode.NoContent, openYear.StatusCode);
         var grade = await PostAsync<GradeLevelDto>(client, director, "/api/tenant/academic/grade-levels",
             new CreateGradeLevelRequest("Secondary", 11, "S5", "5.º de Secundaria"));
         var section = await PostAsync<SchoolSectionDto>(client, director, "/api/tenant/academic/sections",

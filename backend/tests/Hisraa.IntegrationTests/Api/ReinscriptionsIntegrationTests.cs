@@ -140,6 +140,8 @@ public sealed class ReinscriptionsIntegrationTests(PostgresIntegrationDatabaseFi
             Assert.True(close.IsSuccessStatusCode, $"Cerrar año: {(int)close.StatusCode} {await close.Content.ReadAsStringAsync()}");
         var year = await EvaluationScenario.PostAsync<AcademicYearDto>(client, school.Director, "/api/tenant/academic/years",
             new CreateAcademicYearRequest("2027-2028", "Año Escolar 2027-2028", new DateOnly(2027, 8, 23), new DateOnly(2028, 6, 24)));
+        using (var open = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, $"/api/tenant/academic/years/{year.Id}/reopen"))
+            Assert.True(open.IsSuccessStatusCode, $"Abrir año: {(int)open.StatusCode} {await open.Content.ReadAsStringAsync()}");
         using var gradesResponse = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Get, "/api/tenant/academic/grade-levels");
         var grades = (await gradesResponse.Content.ReadFromJsonAsync<List<GradeLevelDto>>())!;
         var next = grades.FirstOrDefault(g => g.Code == "S6") ?? await EvaluationScenario.PostAsync<GradeLevelDto>(client, school.Director,

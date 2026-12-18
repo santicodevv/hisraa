@@ -211,6 +211,8 @@ public sealed class SubjectRecoveryIntegrationTests(PostgresIntegrationDatabaseF
             Assert.True(close.IsSuccessStatusCode, await close.Content.ReadAsStringAsync());
         var thirdYear = await EvaluationScenario.PostAsync<AcademicYearDto>(client, school.Director, "/api/tenant/academic/years",
             new CreateAcademicYearRequest("2028-2029", "Año Escolar 2028-2029", new DateOnly(2028, 8, 21), new DateOnly(2029, 6, 22)));
+        using (var openThird = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, $"/api/tenant/academic/years/{thirdYear.Id}/reopen"))
+            Assert.True(openThird.IsSuccessStatusCode, await openThird.Content.ReadAsStringAsync());
 
         using var response = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Get,
             $"/api/tenant/reinscriptions?sourceAcademicYearId={nextYear.Id}&targetAcademicYearId={thirdYear.Id}");

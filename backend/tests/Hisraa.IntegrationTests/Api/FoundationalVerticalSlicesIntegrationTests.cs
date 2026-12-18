@@ -549,7 +549,18 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
             Assert.Equal(HttpStatusCode.Created, res.StatusCode);
             yearA = (await res.Content.ReadFromJsonAsync<Hisraa.Modules.Modules.Academic.Contracts.AcademicYearDto>())!;
             Assert.Equal("2026-2027", yearA.Code);
-            Assert.False(yearA.IsClosed);
+            Assert.True(yearA.IsClosed);
+        }
+
+        using (var openYearA = CreateRequest(
+            HttpMethod.Post,
+            $"/api/tenant/academic/years/{yearA.Id}/reopen",
+            $"{slugA}.localhost:3000",
+            directorASub,
+            directorAEmail))
+        {
+            var openRes = await client.SendAsync(openYearA);
+            Assert.Equal(HttpStatusCode.NoContent, openRes.StatusCode);
         }
 
         // 2. Crear Grado (4to de Secundaria) en Colegio A
@@ -711,13 +722,24 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
             Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
         }
 
-        // 9. El año siguiente no se puede crear mientras el vigente siga abierto, aunque no se solapen.
-        using (var blockedCreation = await CreateYearAsync(slugA, directorASub, directorAEmail, 2027))
+        // 9. El año siguiente sí se puede crear mientras el vigente siga abierto, pero nace cerrado hasta abrirlo manualmente.
+        Guid nextYearId;
+        using (var nextCreation = await CreateYearAsync(slugA, directorASub, directorAEmail, 2027))
         {
-            await AssertOpenYearConflictAsync(blockedCreation);
+            Assert.Equal(HttpStatusCode.Created, nextCreation.StatusCode);
+            var nextYear = Assert.IsType<Hisraa.Modules.Modules.Academic.Contracts.AcademicYearDto>(
+                await nextCreation.Content.ReadFromJsonAsync<Hisraa.Modules.Modules.Academic.Contracts.AcademicYearDto>());
+            nextYearId = nextYear.Id;
+            Assert.True(nextYear.IsClosed);
         }
 
-        // La regla pertenece al colegio: el año abierto de A no impide crear el de B.
+        // Abrir el año siguiente mientras el vigente siga abierto se bloquea.
+        using (var blockedOpen = await ChangeYearStatusAsync(nextYearId, "reopen"))
+        {
+            await AssertOpenYearConflictAsync(blockedOpen);
+        }
+
+        // La regla pertenece al colegio: el año abierto de A no impide crear y abrir el de B.
         using (var independentCreation = await CreateYearAsync(slugB, directorBSub, directorBEmail, 2026))
         {
             Assert.Equal(HttpStatusCode.Created, independentCreation.StatusCode);
@@ -728,14 +750,9 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
             Assert.Equal(HttpStatusCode.NoContent, closeCurrent.StatusCode);
         }
 
-        Guid nextYearId;
-        using (var nextCreation = await CreateYearAsync(slugA, directorASub, directorAEmail, 2027))
+        using (var openNext = await ChangeYearStatusAsync(nextYearId, "reopen"))
         {
-            Assert.Equal(HttpStatusCode.Created, nextCreation.StatusCode);
-            var nextYear = Assert.IsType<Hisraa.Modules.Modules.Academic.Contracts.AcademicYearDto>(
-                await nextCreation.Content.ReadFromJsonAsync<Hisraa.Modules.Modules.Academic.Contracts.AcademicYearDto>());
-            nextYearId = nextYear.Id;
-            Assert.False(nextYear.IsClosed);
+            Assert.Equal(HttpStatusCode.NoContent, openNext.StatusCode);
         }
 
         // Reabrir un año anterior tampoco puede producir dos años abiertos.
@@ -759,19 +776,31 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
             Assert.Equal(HttpStatusCode.NoContent, closePrevious.StatusCode);
         }
 
-        // Dos solicitudes simultáneas tampoco deben abrir dos años en el mismo colegio.
-        var concurrentCreations = await Task.WhenAll(
-            CreateYearAsync(slugA, directorASub, directorAEmail, 2028),
-            CreateYearAsync(slugA, directorASub, directorAEmail, 2029));
+        // Dos solicitudes simultáneas de apertura tampoco deben abrir dos años en el mismo colegio.
+        Guid year2028Id;
+        Guid year2029Id;
+        using (var y28 = await CreateYearAsync(slugA, directorASub, directorAEmail, 2028))
+        {
+            Assert.Equal(HttpStatusCode.Created, y28.StatusCode);
+            year2028Id = (await y28.Content.ReadFromJsonAsync<Hisraa.Modules.Modules.Academic.Contracts.AcademicYearDto>())!.Id;
+        }
+        using (var y29 = await CreateYearAsync(slugA, directorASub, directorAEmail, 2029))
+        {
+            Assert.Equal(HttpStatusCode.Created, y29.StatusCode);
+            year2029Id = (await y29.Content.ReadFromJsonAsync<Hisraa.Modules.Modules.Academic.Contracts.AcademicYearDto>())!.Id;
+        }
+        var concurrentOpens = await Task.WhenAll(
+            ChangeYearStatusAsync(year2028Id, "reopen"),
+            ChangeYearStatusAsync(year2029Id, "reopen"));
         try
         {
-            Assert.Single(concurrentCreations, response => response.StatusCode == HttpStatusCode.Created);
-            var rejected = Assert.Single(concurrentCreations, response => response.StatusCode == HttpStatusCode.Conflict);
+            Assert.Single(concurrentOpens, response => response.StatusCode == HttpStatusCode.NoContent);
+            var rejected = Assert.Single(concurrentOpens, response => response.StatusCode == HttpStatusCode.Conflict);
             await AssertOpenYearConflictAsync(rejected);
         }
         finally
         {
-            foreach (var response in concurrentCreations)
+            foreach (var response in concurrentOpens)
             {
                 response.Dispose();
             }
@@ -788,7 +817,7 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
             Assert.Equal(HttpStatusCode.OK, finalOverviewResponse.StatusCode);
             var overview = Assert.IsType<Hisraa.Modules.Modules.Academic.Contracts.AcademicStructureOverviewDto>(
                 await finalOverviewResponse.Content.ReadFromJsonAsync<Hisraa.Modules.Modules.Academic.Contracts.AcademicStructureOverviewDto>());
-            Assert.Equal(3, overview.AcademicYears.Count);
+            Assert.Equal(4, overview.AcademicYears.Count);
             Assert.Single(overview.AcademicYears, year => !year.IsClosed);
             Assert.True(overview.AcademicYears.Single(year => year.Id == yearA.Id).IsClosed);
             Assert.True(overview.AcademicYears.Single(year => year.Id == nextYearId).IsClosed);
@@ -927,6 +956,17 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
         {
             var res = await client.SendAsync(createYearReq);
             yearA = (await res.Content.ReadFromJsonAsync<Hisraa.Modules.Modules.Academic.Contracts.AcademicYearDto>())!;
+        }
+
+        using (var openYearReq = CreateRequest(
+            HttpMethod.Post,
+            $"/api/tenant/academic/years/{yearA.Id}/reopen",
+            $"{slugA}.localhost:3000",
+            directorASub,
+            directorAEmail))
+        {
+            var res = await client.SendAsync(openYearReq);
+            Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
         }
 
         Hisraa.Modules.Modules.Academic.Contracts.GradeLevelDto gradeA;
@@ -1221,6 +1261,17 @@ public sealed class FoundationalVerticalSlicesIntegrationTests(PostgresIntegrati
         {
             var res = await client.SendAsync(req);
             yearA = (await res.Content.ReadFromJsonAsync<Hisraa.Modules.Modules.Academic.Contracts.AcademicYearDto>())!;
+        }
+
+        using (var openReq = CreateRequest(
+            HttpMethod.Post,
+            $"/api/tenant/academic/years/{yearA.Id}/reopen",
+            $"{slugA}.localhost:3000",
+            directorASub,
+            directorAEmail))
+        {
+            var res = await client.SendAsync(openReq);
+            Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
         }
 
         Hisraa.Modules.Modules.Academic.Contracts.GradeLevelDto gradeA;

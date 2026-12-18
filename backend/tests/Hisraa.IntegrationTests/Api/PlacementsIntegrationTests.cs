@@ -76,6 +76,8 @@ public sealed class PlacementsIntegrationTests(PostgresIntegrationDatabaseFixtur
             Assert.True(close.IsSuccessStatusCode);
         var year = await EvaluationScenario.PostAsync<AcademicYearDto>(client, school.Director, "/api/tenant/academic/years",
             new CreateAcademicYearRequest("2027-2028", "Año Escolar 2027-2028", new DateOnly(2027, 8, 23), new DateOnly(2028, 6, 24)));
+        using (var open = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Post, $"/api/tenant/academic/years/{year.Id}/reopen"))
+            Assert.True(open.IsSuccessStatusCode);
         var grade = await EvaluationScenario.PostAsync<GradeLevelDto>(client, school.Director, "/api/tenant/academic/grade-levels",
             new CreateGradeLevelRequest("Secondary", 12, "S6", "6.º de Secundaria"));
         var otherGrade = await EvaluationScenario.PostAsync<GradeLevelDto>(client, school.Director, "/api/tenant/academic/grade-levels",

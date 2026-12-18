@@ -85,17 +85,12 @@ internal sealed partial class AcademicStructureService(
             normalizedCode,
             command.Name,
             command.StartDate,
-            command.EndDate);
+            command.EndDate,
+            isClosed: true);
 
         if (createResult.IsFailure)
         {
             return Result.Failure<AcademicYearDto>(createResult.Error);
-        }
-
-        var openYearError = await FindOpenYearConflictAsync(scope.TenantId.Value, null, cancellationToken);
-        if (openYearError is not null)
-        {
-            return Result.Failure<AcademicYearDto>(openYearError);
         }
 
         var year = createResult.Value;
@@ -108,7 +103,7 @@ internal sealed partial class AcademicStructureService(
             action: "academic.year_created",
             resourceType: "AcademicYear",
             resourceId: year.Id.ToString(),
-            summary: $"Año escolar '{year.Name}' ({year.Code}) creado ({year.StartDate:yyyy-MM-dd} a {year.EndDate:yyyy-MM-dd})."));
+            summary: $"Año escolar '{year.Name}' ({year.Code}) creado en estado cerrado ({year.StartDate:yyyy-MM-dd} a {year.EndDate:yyyy-MM-dd})."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -236,7 +231,7 @@ internal sealed partial class AcademicStructureService(
             ? null
             : Error.Conflict(
                 "AcademicYear.OpenYearExists",
-                $"Debes cerrar el año escolar '{openYearCode}' antes de crear o reabrir otro, aunque sus fechas sean posteriores.");
+                $"Debes cerrar el año escolar '{openYearCode}' antes de abrir otro.");
     }
 
     public async Task<IReadOnlyList<GradeLevelDto>> ListGradeLevelsAsync(
