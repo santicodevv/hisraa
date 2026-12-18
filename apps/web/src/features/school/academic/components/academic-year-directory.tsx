@@ -1,4 +1,12 @@
-import { Calendar, CalendarRange, CircleCheck, Layers, Lock, Plus } from "lucide-react";
+import {
+  Calendar,
+  CalendarPlus,
+  CalendarRange,
+  CircleCheck,
+  Layers,
+  Lock,
+  Plus,
+} from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import type { AcademicYearDto } from "@/lib/api/types";
 import { calculateAcademicYearProgress } from "../schemas/academic-schemas";
@@ -10,10 +18,13 @@ export function AcademicYearDirectory({
   state: s,
   canManage,
   onManagePeriods,
+  onPrepareNext,
 }: {
   state: AcademicState;
   canManage: boolean;
   onManagePeriods?: (year: AcademicYearDto) => void;
+  /** Solo en años vigentes: copia los cursos vacíos al año siguiente. */
+  onPrepareNext?: (year: AcademicYearDto) => void;
 }) {
   if (!s.overview.academicYears.length) {
     return (
@@ -113,6 +124,17 @@ export function AcademicYearDirectory({
                     >
                       <CalendarRange size={14} aria-hidden="true" />
                       Períodos (P1–P4)
+                    </button>
+                  )}
+                  {canManage && onPrepareNext && !year.isClosed && (
+                    <button
+                      type="button"
+                      className={styles.cardActionBtn}
+                      disabled={s.isPending}
+                      onClick={() => onPrepareNext(year)}
+                    >
+                      <CalendarPlus size={14} aria-hidden="true" />
+                      Preparar año siguiente
                     </button>
                   )}
                   {canManage && (

@@ -95,6 +95,21 @@ public sealed record CreateAcademicYearCommand(
     DateOnly StartDate,
     DateOnly EndDate);
 
+/// <summary>Datos del año siguiente si aún no existe; lo que falte se deduce del año actual (+1 año).</summary>
+public sealed record PrepareNextYearCommand(
+    string? Code,
+    string? Name,
+    DateOnly? StartDate,
+    DateOnly? EndDate);
+
+/// <summary>Resultado de preparar el año siguiente: año usado y cursos copiados (vacíos).</summary>
+public sealed record PrepareNextYearResultDto(
+    Guid NextYearId,
+    string NextYearCode,
+    bool YearCreated,
+    int SectionsCreated,
+    int SectionsSkipped);
+
 public sealed record CreateGradeLevelCommand(
     string Stage,
     int OfficialGradeNumber,
@@ -157,6 +172,12 @@ public interface IAcademicStructureService
         CancellationToken cancellationToken = default);
 
     Task<SchoolYearOptionsDto> ListYearOptionsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<Result<PrepareNextYearResultDto>> PrepareNextYearAsync(
+        Guid actorUserId,
+        Guid sourceYearId,
+        PrepareNextYearCommand command,
         CancellationToken cancellationToken = default);
 
     Task<Result<AcademicYearDto>> CreateAcademicYearAsync(

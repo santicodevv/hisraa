@@ -243,3 +243,30 @@ export async function deleteAcademicItem(
     csrfToken,
   });
 }
+
+export interface PrepareNextYearRequest {
+  code?: string | null;
+  name?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+}
+
+export interface PrepareNextYearResultDto {
+  nextYearId: string;
+  nextYearCode: string;
+  yearCreated: boolean;
+  sectionsCreated: number;
+  sectionsSkipped: number;
+}
+
+/** Prepara el año siguiente: lo crea cerrado si falta y copia los cursos vacíos. */
+export async function prepareNextAcademicYear(
+  academicYearId: string,
+  payload: PrepareNextYearRequest,
+  csrfToken: string,
+): Promise<ApiResult<PrepareNextYearResultDto>> {
+  return bffFetch<PrepareNextYearResultDto>(
+    `tenant/academic/years/${encodeURIComponent(academicYearId)}/prepare-next`,
+    { method: "POST", body: payload, csrfToken },
+  );
+}
