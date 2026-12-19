@@ -209,6 +209,47 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                     b.ToTable("grade_levels", (string)null);
                 });
 
+            modelBuilder.Entity("Hisraa.Modules.Modules.Academic.Domain.GradeLevelSubject", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("GradeLevelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grade_level_id");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_grade_level_subjects_tenant_id");
+
+                    b.HasIndex("TenantId", "SubjectId")
+                        .HasDatabaseName("ix_grade_level_subjects_tenant_subject");
+
+                    b.HasIndex("TenantId", "GradeLevelId", "SubjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_grade_level_subjects_tenant_grade_subject");
+
+                    b.ToTable("grade_level_subjects", (string)null);
+                });
+
             modelBuilder.Entity("Hisraa.Modules.Modules.Academic.Domain.SchoolSection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3516,6 +3557,23 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hisraa.Modules.Modules.Academic.Domain.GradeLevelSubject", b =>
+                {
+                    b.HasOne("Hisraa.Modules.Modules.Academic.Domain.GradeLevel", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "GradeLevelId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hisraa.Modules.Modules.Academic.Domain.Subject", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SubjectId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

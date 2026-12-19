@@ -96,6 +96,8 @@ public sealed record CreateSubjectRequest(
     string Name,
     bool IsTechnical = false);
 
+public sealed record UpdateGradePlanRequest(IReadOnlyList<Guid>? SubjectIds);
+
 public sealed record AssignTeacherRequest(
     Guid SectionId,
     Guid SubjectId,
@@ -208,6 +210,17 @@ public sealed class ChangeAssignmentTeacherRequestValidator : AbstractValidator<
     public ChangeAssignmentTeacherRequestValidator()
     {
         RuleFor(x => x.TeacherMembershipId).NotEmpty().WithMessage("Selecciona el nuevo docente.");
+    }
+}
+
+public sealed class UpdateGradePlanRequestValidator : AbstractValidator<UpdateGradePlanRequest>
+{
+    public UpdateGradePlanRequestValidator()
+    {
+        RuleFor(x => x.SubjectIds)
+            .NotNull().WithMessage("Envía la lista de materias del grado.")
+            .Must(ids => ids is null || ids.Count <= 60).WithMessage("Elige hasta 60 materias para el grado.")
+            .Must(ids => ids is null || ids.All(id => id != Guid.Empty)).WithMessage("Una de las materias no es válida.");
     }
 }
 

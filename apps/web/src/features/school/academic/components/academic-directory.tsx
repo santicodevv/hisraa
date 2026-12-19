@@ -3,6 +3,7 @@ import { AcademicGradesDirectory } from "./academic-grades-directory";
 import { AcademicSubjectsDirectory } from "./academic-subjects-directory";
 import { AcademicAssignmentsDirectory } from "./academic-assignments-directory";
 import type { AcademicYearDto } from "@/lib/api/types";
+import type { AcademicMember } from "../schemas/academic-view";
 import type { AcademicState } from "../hooks/use-academic-workspace";
 import type { SectionTutorEntry } from "../hooks/use-section-tutor";
 export function AcademicDirectory({
@@ -13,6 +14,8 @@ export function AcademicDirectory({
   onManagePeriods,
   onPrepareNext,
   tutors,
+  csrfToken,
+  members,
 }: {
   view: string;
   state: AcademicState;
@@ -21,6 +24,8 @@ export function AcademicDirectory({
   onManagePeriods?: (year: AcademicYearDto) => void;
   onPrepareNext?: (year: AcademicYearDto) => void;
   tutors?: Record<string, SectionTutorEntry>;
+  csrfToken: string;
+  members: readonly AcademicMember[];
 }) {
   return view === "years" ? (
     <AcademicYearDirectory
@@ -39,6 +44,11 @@ export function AcademicDirectory({
   ) : view === "subjects" ? (
     <AcademicSubjectsDirectory state={state} canManage={canManage} />
   ) : (
-    <AcademicAssignmentsDirectory state={state} canManage={canManage} />
+    <AcademicAssignmentsDirectory
+      state={state}
+      canManage={canManage}
+      csrfToken={csrfToken}
+      members={members}
+    />
   );
 }

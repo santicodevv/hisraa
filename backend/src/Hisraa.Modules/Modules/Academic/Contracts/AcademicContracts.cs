@@ -153,6 +153,58 @@ public sealed record AssignTeacherCommand(
     Guid SubjectId,
     Guid TeacherMembershipId);
 
+/// <summary>Plan de materias de un grado: las materias que debe tener cada curso del grado.</summary>
+public sealed record GradePlanDto(
+    Guid GradeLevelId,
+    string GradeLevelName,
+    int SectionsCount,
+    IReadOnlyList<Guid> SubjectIds);
+
+public sealed record UpdateGradePlanCommand(IReadOnlyList<Guid> SubjectIds);
+
+public sealed record TeacherLoadQuery(
+    Guid? AcademicYearId,
+    string? Search,
+    string? Status,
+    int Page = 1,
+    int PageSize = 10);
+
+/// <summary>Una materia del curso: del plan del grado o asignada fuera del plan.</summary>
+public sealed record TeacherLoadSlotDto(
+    Guid SubjectId,
+    string SubjectCode,
+    string SubjectName,
+    bool IsTechnical,
+    bool InPlan,
+    Guid? AssignmentId,
+    Guid? TeacherMembershipId,
+    string? TeacherDisplayName);
+
+public sealed record TeacherLoadSectionDto(
+    Guid SectionId,
+    Guid GradeLevelId,
+    string GradeLevelName,
+    string SectionCode,
+    string Shift,
+    string? TutorDisplayName,
+    int StudentsCount,
+    int PlannedCount,
+    int CoveredCount,
+    IReadOnlyList<TeacherLoadSlotDto> Slots);
+
+public sealed record TeacherLoadBoardDto(
+    Guid? AcademicYearId,
+    string? AcademicYearCode,
+    bool YearClosed,
+    int Total,
+    int Page,
+    int PageSize,
+    int SectionsCount,
+    int CompleteSections,
+    int MissingAssignments,
+    int GradesWithoutPlan,
+    IReadOnlyList<TeacherLoadSectionDto> Items);
+
 public interface IAcademicStructureService
 {
     Task<Result<Guid>> DeleteAcademicYearAsync(Guid actorUserId, Guid academicYearId, CancellationToken cancellationToken = default);
@@ -259,6 +311,18 @@ public interface IAcademicStructureService
         string? search,
         int page,
         int pageSize,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<GradePlanDto>> ListGradePlansAsync(CancellationToken cancellationToken = default);
+
+    Task<Result<GradePlanDto>> UpdateGradePlanAsync(
+        Guid actorUserId,
+        Guid gradeLevelId,
+        UpdateGradePlanCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<TeacherLoadBoardDto>> GetTeacherLoadBoardAsync(
+        TeacherLoadQuery query,
         CancellationToken cancellationToken = default);
 
     Task<Result<TeacherAssignmentGroupPageDto>> ListTeacherAssignmentGroupsAsync(

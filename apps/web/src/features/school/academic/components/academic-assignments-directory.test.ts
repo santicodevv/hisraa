@@ -16,7 +16,6 @@ type PageState = {
 };
 
 const mocks = vi.hoisted(() => ({
-  assignments: null as PageState | null,
   teachers: null as PageState | null,
   calls: [] as { kind: string; options: Record<string, unknown> }[],
   setPage: vi.fn(),
@@ -25,13 +24,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../hooks/use-teacher-assignment-groups", () => {
   const empty: PageState = { rows: [], page: 1, pages: 1, total: 0, status: "idle" };
-  const hook = (kind: "assignments" | "teachers") => (options: Record<string, unknown>) => {
-    mocks.calls.push({ kind, options });
-    return { ...(mocks[kind] ?? empty), setPage: mocks.setPage, reload: mocks.reload };
-  };
   return {
-    useTeacherAssignmentsPage: hook("assignments"),
-    useTeacherAssignmentGroups: hook("teachers"),
+    useTeacherAssignmentGroups: (options: Record<string, unknown>) => {
+      mocks.calls.push({ kind: "teachers", options });
+      return { ...(mocks.teachers ?? empty), setPage: mocks.setPage, reload: mocks.reload };
+    },
   };
 });
 
@@ -59,7 +56,14 @@ function state(count = 24, view = "section", year = "year") {
     filteredAssignments,
     assignmentView: view,
     selectedAcademicYearId: year,
-    overview: { academicYears: [{ id: "year", code: "2026-2027" }], teacherAssignments: [] },
+    overview: {
+      academicYears: [{ id: "year", code: "2026-2027" }],
+      teacherAssignments: [],
+      subjects: [],
+    },
+    refreshOverview: vi.fn(),
+    teacherChange: { isSaving: false, request: vi.fn() },
+    deletion: { isDeleting: false, request: vi.fn() },
     setSelectedAcademicYearId: vi.fn(),
     setAssignmentView: vi.fn(),
   } as unknown as AcademicState;
@@ -77,7 +81,6 @@ function list(input: AcademicState) {
 }
 
 beforeEach(() => {
-  mocks.assignments = null;
   mocks.teachers = null;
   mocks.calls = [];
   mocks.setPage.mockReset();
@@ -92,36 +95,41 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("teacher workload pagination", () => {
-  it("only requests the active view from the API with the selected year", () => {
-    const sectionView = list(state());
-    expect(sectionView.pagination).toBe(sectionView.assignments);
-    expect(mocks.calls).toContainEqual({
-      kind: "assignments",
-      options: expect.objectContaining({ enabled: true, academicYearId: "year", search: "" }),
-    });
+function render(input: AcademicState) {
+  return renderToStaticMarkup(
+    createElement(AcademicAssignmentsDirectory, {
+      state: input,
+      canManage: false,
+      csrfToken: "csrf",
+      members: [],
+    }),
+  );
+}
+
+describe("teacher workload directory", () => {
+  it("only requests teacher groups in the teacher view, with the selected year", () => {
+    list(state());
     expect(mocks.calls).toContainEqual({
       kind: "teachers",
       options: expect.objectContaining({ enabled: false }),
     });
 
     mocks.calls = [];
-    const teacherView = list(state(24, "teacher", "all"));
-    expect(teacherView.pagination).toBe(teacherView.teachers);
+    list(state(24, "teacher", "all"));
     expect(mocks.calls).toContainEqual({
       kind: "teachers",
-      options: expect.objectContaining({ enabled: true, academicYearId: undefined }),
+      options: expect.objectContaining({ enabled: true, academicYearId: undefined, search: "" }),
     });
   });
 
   it("reports results while loading and empty only when the server says so", () => {
-    mocks.assignments = { rows: [], page: 1, pages: 1, total: 0, status: "loading" };
-    expect(list(state()).hasResults).toBe(true);
-    mocks.assignments = { rows: [], page: 1, pages: 1, total: 0, status: "ready" };
-    expect(list(state()).hasResults).toBe(false);
+    mocks.teachers = { rows: [], page: 1, pages: 1, total: 0, status: "loading" };
+    expect(list(state(2, "teacher")).hasResults).toBe(true);
+    mocks.teachers = { rows: [], page: 1, pages: 1, total: 0, status: "ready" };
+    expect(list(state(2, "teacher")).hasResults).toBe(false);
   });
 
-  it("resets both views to the first page when the year or grouping changes", () => {
+  it("resets the teacher page when the year or grouping changes", () => {
     const input = state();
     const result = list(input);
     result.setAcademicYear("other-year");
@@ -129,41 +137,26 @@ describe("teacher workload pagination", () => {
     result.setView("teacher");
     expect(input.setAssignmentView).toHaveBeenCalledWith("teacher");
     expect(mocks.setPage).toHaveBeenCalledWith(1);
-    expect(mocks.setPage).toHaveBeenCalledTimes(4);
+    expect(mocks.setPage).toHaveBeenCalledTimes(2);
   });
 
-  it("renders the same server page on desktop and mobile with shared controls", () => {
-    const rows = Array.from({ length: 9 }, (_, index) => assignment(index + 10));
-    mocks.assignments = { rows, page: 2, pages: 2, total: 19, status: "ready" };
-    const html = renderToStaticMarkup(
-      createElement(AcademicAssignmentsDirectory, { state: state(19), canManage: false }),
-    );
-    expect(html.match(/<tbody[^>]*>[\s\S]*?<\/tbody>/)?.[0].match(/<tr/g)).toHaveLength(9);
-    expect(html.match(/<li /g)).toHaveLength(9);
-    expect(html).toContain("Materia 18");
-    expect(html).toContain("Anterior");
-    expect(html).toContain("Siguiente");
-    expect(html).toContain("Página 2 de 2");
+  it("shows the course board in the course view", () => {
+    const html = render(state());
+    expect(html).toContain("Por curso");
+    expect(html).toContain("Buscar curso, materia o docente");
   });
 
-  it("renders teacher groups from the server page", () => {
+  it("renders teacher groups with their load", () => {
     const groups = groupTeacherAssignments([assignment(0), assignment(1)]);
     mocks.teachers = { rows: groups, page: 1, pages: 1, total: 1, status: "ready" };
-    const html = renderToStaticMarkup(
-      createElement(AcademicAssignmentsDirectory, {
-        state: state(2, "teacher"),
-        canManage: false,
-      }),
-    );
+    const html = render(state(2, "teacher"));
     expect(html).toContain("Docente 0");
-    expect(html).toContain("2 asignaciones");
+    expect(html).toContain("2 materias · 1 curso");
   });
 
-  it("shows a retry state when the page fails to load", () => {
-    mocks.assignments = { rows: [], page: 1, pages: 1, total: 0, status: "error" };
-    const html = renderToStaticMarkup(
-      createElement(AcademicAssignmentsDirectory, { state: state(), canManage: false }),
-    );
+  it("shows a retry state when the teacher page fails to load", () => {
+    mocks.teachers = { rows: [], page: 1, pages: 1, total: 0, status: "error" };
+    const html = render(state(2, "teacher"));
     expect(html).toContain("No se pudo cargar la carga docente");
     expect(html).toContain("Reintentar");
   });

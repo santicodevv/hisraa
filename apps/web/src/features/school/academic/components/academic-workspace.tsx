@@ -18,6 +18,7 @@ import { useAcademicPeriods } from "../hooks/use-academic-periods";
 import type { AcademicMember, AcademicSectionCapacity } from "../schemas/academic-view";
 import type { AcademicStructureOverviewDto, ProblemDetails } from "@/lib/api/types";
 import styles from "./academic.module.css";
+import loadStyles from "./teacher-load.module.css";
 interface Props {
   path?: string[];
   initialOverview: AcademicStructureOverviewDto;
@@ -112,8 +113,10 @@ export function AcademicWorkspace({
         <div className={styles.headerActions}>
           <button
             type="button"
-            className={styles.secondaryAction}
+            className={loadStyles.refreshIcon}
             disabled={s.isPending}
+            aria-label={s.isPending ? "Actualizando" : "Actualizar"}
+            title="Actualizar"
             onClick={s.handleRefresh}
           >
             <RefreshCw
@@ -121,7 +124,6 @@ export function AcademicWorkspace({
               aria-hidden="true"
               className={s.isPending ? styles.spin : undefined}
             />
-            {s.isPending ? "Actualizando…" : "Actualizar"}
           </button>
           {manage && (
             <button
@@ -186,6 +188,8 @@ export function AcademicWorkspace({
           state={s}
           canManage={manage}
           tutors={tutor.tutors}
+          csrfToken={data.csrfToken}
+          members={members}
           onManagePeriods={(year) => {
             void periods.open(year);
           }}

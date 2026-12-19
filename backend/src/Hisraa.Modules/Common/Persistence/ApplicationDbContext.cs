@@ -91,6 +91,7 @@ public sealed partial class ApplicationDbContext(
     public DbSet<Subject> Subjects => Set<Subject>();
     public DbSet<TeacherAssignment> TeacherAssignments => Set<TeacherAssignment>();
     public DbSet<SectionTutorAssignment> SectionTutorAssignments => Set<SectionTutorAssignment>();
+    public DbSet<GradeLevelSubject> GradeLevelSubjects => Set<GradeLevelSubject>();
 
     // 9. Enrollments
     public DbSet<StudentEnrollment> StudentEnrollments => Set<StudentEnrollment>();
@@ -199,6 +200,8 @@ public sealed partial class ApplicationDbContext(
         modelBuilder.Entity<TeacherAssignment>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
         modelBuilder.Entity<SectionTutorAssignment>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+        modelBuilder.Entity<GradeLevelSubject>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<StudentEnrollment>()

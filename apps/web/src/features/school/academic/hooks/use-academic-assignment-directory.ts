@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useState, type SetStateAction } from "react";
-import {
-  useTeacherAssignmentGroups,
-  useTeacherAssignmentsPage,
-} from "./use-teacher-assignment-groups";
+import { useTeacherAssignmentGroups } from "./use-teacher-assignment-groups";
 import type { AcademicState } from "./use-academic-workspace";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+/** Vista "Por docente": la vista "Por curso" tiene su propio tablero. */
 export function useAcademicAssignmentDirectory(state: AcademicState) {
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -17,38 +15,29 @@ export function useAcademicAssignmentDirectory(state: AcademicState) {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const isTeacherView = state.assignmentView === "teacher";
-  const filters = {
+  const teachers = useTeacherAssignmentGroups({
     academicYearId:
       state.selectedAcademicYearId === "all" ? undefined : state.selectedAcademicYearId,
     search: debouncedQuery,
     refreshKey: state.overview.teacherAssignments,
-  };
-  const assignments = useTeacherAssignmentsPage({ ...filters, enabled: !isTeacherView });
-  const teachers = useTeacherAssignmentGroups({ ...filters, enabled: isTeacherView });
-  const current = isTeacherView ? teachers : assignments;
-  const resetPage = () => {
-    assignments.setPage(1);
-    teachers.setPage(1);
-  };
+    enabled: state.assignmentView === "teacher",
+  });
 
   return {
     query,
-    hasResults: current.status !== "ready" || current.total > 0,
+    hasResults: teachers.status !== "ready" || teachers.total > 0,
     setQuery: (value: string) => {
       setQuery(value);
-      resetPage();
+      teachers.setPage(1);
     },
-    assignments,
     teachers,
-    pagination: current,
     setAcademicYear: (value: SetStateAction<string>) => {
       state.setSelectedAcademicYearId(value);
-      resetPage();
+      teachers.setPage(1);
     },
     setView: (value: string) => {
       state.setAssignmentView(value);
-      resetPage();
+      teachers.setPage(1);
     },
   };
 }
