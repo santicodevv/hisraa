@@ -495,6 +495,7 @@ export function useAcademicWorkspace({
     isPending,
     actionLoadingId: isPending ? (confirmation?.id ?? null) : null,
     handleRefresh,
+    refreshOverview: refresh,
     handleToggleYearStatus,
     confirmation,
     confirmYearStatus,

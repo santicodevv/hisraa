@@ -321,6 +321,22 @@ public static partial class PostgresRlsPolicySql
         );
         """;
 
+    public static string BuildGradeLevelSubjectsUpSql() => """
+        ALTER TABLE public.grade_level_subjects ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE public.grade_level_subjects FORCE ROW LEVEL SECURITY;
+        CREATE POLICY rls_grade_level_subjects_tenant_isolation
+        ON public.grade_level_subjects
+        FOR ALL USING (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        ) WITH CHECK (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        );
+        """;
+
     public static string BuildPendingExamAttemptsUpSql() => """
         ALTER TABLE public.pending_exam_attempts ENABLE ROW LEVEL SECURITY;
         ALTER TABLE public.pending_exam_attempts FORCE ROW LEVEL SECURITY;

@@ -339,6 +339,49 @@ public sealed class AcademicController(
             : this.ToProblemResult(result.Error);
     }
 
+    [HttpGet("grade-plans")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicGradesRead)]
+    public async Task<ActionResult<IReadOnlyList<GradePlanDto>>> ListGradePlans(CancellationToken cancellationToken)
+        => Ok(await academicStructureService.ListGradePlansAsync(cancellationToken));
+
+    [HttpPut("grade-levels/{id:guid}/subjects")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<ActionResult<GradePlanDto>> UpdateGradePlan(
+        Guid id,
+        [FromBody] UpdateGradePlanRequest request,
+        [FromServices] IValidator<UpdateGradePlanRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var result = await academicStructureService.UpdateGradePlanAsync(
+            HttpContext.GetAuthenticatedUserId(),
+            id,
+            new UpdateGradePlanCommand(request.SubjectIds ?? []),
+            cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    [HttpGet("teacher-load")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicAssignmentsRead)]
+    public async Task<ActionResult<TeacherLoadBoardDto>> GetTeacherLoadBoard(
+        [FromQuery] Guid? academicYearId,
+        [FromQuery] string? search,
+        [FromQuery] string? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await academicStructureService.GetTeacherLoadBoardAsync(
+            new TeacherLoadQuery(academicYearId, search, status, page, pageSize),
+            cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
     [HttpGet("teacher-assignments")]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicAssignmentsRead)]
     public async Task<ActionResult<IReadOnlyList<TeacherAssignmentDto>>> ListTeacherAssignments(

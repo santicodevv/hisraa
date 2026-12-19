@@ -1,5 +1,6 @@
 import { bffFetch } from "@/lib/api/bff-client";
 import type { SectionTutorDto } from "../schemas/section-tutor";
+import type { GradePlanDto, TeacherLoadBoardDto } from "../schemas/teacher-load";
 import type {
   AcademicPeriodDto,
   AcademicStructureOverviewDto,
@@ -15,7 +16,6 @@ import type {
   SubjectDto,
   TeacherAssignmentDto,
   TeacherAssignmentGroupPageDto,
-  TeacherAssignmentPageDto,
   UpdateGradeLevelRequest,
   UpdateSchoolSectionRequest,
   UpdateSubjectRequest,
@@ -179,16 +179,6 @@ export async function fetchTeacherAssignmentGroups(
   );
 }
 
-export async function fetchTeacherAssignmentsPage(
-  query: TeacherAssignmentGroupQuery,
-  signal?: AbortSignal,
-): Promise<ApiResult<TeacherAssignmentPageDto>> {
-  return bffFetch<TeacherAssignmentPageDto>(
-    `tenant/academic/teacher-assignments/paged?${teacherAssignmentParams(query)}`,
-    { signal },
-  );
-}
-
 export const getSectionTutor = (sectionId: string) =>
   bffFetch<SectionTutorDto | null>(
     `tenant/academic/sections/${encodeURIComponent(sectionId)}/tutor`,
@@ -270,3 +260,12 @@ export async function prepareNextAcademicYear(
     { method: "POST", body: payload, csrfToken },
   );
 }
+
+export const fetchTeacherLoadBoard = (query: string, signal?: AbortSignal) =>
+  bffFetch<TeacherLoadBoardDto>(`tenant/academic/teacher-load?${query}`, { signal });
+
+export const updateGradePlan = (gradeLevelId: string, subjectIds: string[], csrfToken: string) =>
+  bffFetch<GradePlanDto>(
+    `tenant/academic/grade-levels/${encodeURIComponent(gradeLevelId)}/subjects`,
+    { method: "PUT", body: { subjectIds }, csrfToken },
+  );
