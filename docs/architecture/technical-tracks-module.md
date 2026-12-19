@@ -22,15 +22,15 @@
 
 ## 1. Tablero de control
 
-| Fase | Nombre                               | Rama                                  | PR  | Estado       | Depende de |
-| ---- | ------------------------------------ | ------------------------------------- | --- | ------------ | ---------- |
-| P    | Rediseño de Carga docente (previa)   | `feat/KNO-60-teacher-load-redesign`   | —   | 🔄 Sin subir | —          |
-| 0    | Módulos que se apagan de verdad      | `feat/KNO-60-module-gating`           | —   | ⬜ Pendiente | P          |
-| 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-catalog`       | —   | ⬜ Pendiente | 0          |
-| 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | —   | ⬜ Pendiente | 1          |
-| 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | —   | ⬜ Pendiente | 2          |
-| 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | —   | ⬜ Pendiente | 3          |
-| 5    | Boletín, promoción y resultados      | `feat/KNO-60-technical-results`       | —   | ⬜ Pendiente | 4          |
+| Fase | Nombre                               | Rama                                  | PR   | Estado         | Depende de |
+| ---- | ------------------------------------ | ------------------------------------- | ---- | -------------- | ---------- |
+| P    | Rediseño de Carga docente (previa)   | `feat/KNO-60-teacher-load-redesign`   | #109 | 👀 En revisión | —          |
+| 0    | Módulos que se apagan de verdad      | `feat/KNO-60-module-gating`           | —    | ⬜ Pendiente   | P          |
+| 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-catalog`       | —    | ⬜ Pendiente   | 0          |
+| 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | —    | ⬜ Pendiente   | 1          |
+| 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | —    | ⬜ Pendiente   | 2          |
+| 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | —    | ⬜ Pendiente   | 3          |
+| 5    | Boletín, promoción y resultados      | `feat/KNO-60-technical-results`       | —    | ⬜ Pendiente   | 4          |
 
 > La fase **P** es el trabajo ya hecho de Carga docente (plan por grado, pestañas, tabla "Por docente", menú "⋯"). Está terminado en local pero **no se ha subido**. Se sube primero para no mezclarlo con lo nuevo.
 
@@ -250,8 +250,8 @@ new("technical", "Técnicas (politécnico)", ["academic", "enrollments"], true)
 
 **Objetivo:** dejar en `develop` el trabajo ya hecho antes de empezar lo nuevo.
 
-- [ ] Correr las verificaciones completas del portal (`format:check`, `lint`, `typecheck`, `test`, `build`)
-- [ ] Commit y PR hacia `develop` con KNO-60 en el título
+- [x] Correr las verificaciones completas del portal (`format:check`, `lint`, `typecheck`, `test`, `build`)
+- [x] Commit y PR hacia `develop` con KNO-60 en el título (#109)
 - [ ] CI en verde y merge
 
 **Listo cuando:** el PR está mergeado.
@@ -438,3 +438,4 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | 2026-12-19 | Revisión del sistema de módulos: se confirma que hoy no se apagan. Se agrega la Fase 0. |
 | 2026-12-19 | Aclarado: el módulo de Técnicas solo agrega piezas y nunca quita pantallas.             |
 | 2026-12-19 | El documento pasa a ser el plan de control, con tablero, fases y tareas.                |
+| 2026-12-19 | Fase P: verificaciones completas en verde y PR #109 abierto hacia `develop`.            |
