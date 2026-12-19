@@ -3,6 +3,7 @@ import { Building2, UserPlus, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   administratorLabels,
+  modulesLabel,
   type InstitutionRow,
 } from "../schemas/institution-management-schemas";
 export function InstitutionDirectoryMobile({
@@ -53,7 +54,7 @@ export function InstitutionDirectoryMobile({
                   ) : null}
                 </div>
                 <span className="shrink-0 text-slate-500">
-                  {row.enabledModules.length} de 6 módulos
+                  {modulesLabel(row.enabledModules.length)}
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">

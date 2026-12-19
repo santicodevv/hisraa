@@ -1,6 +1,7 @@
 using FluentValidation;
 using Hisraa.Api.Common;
 using Hisraa.Api.Contracts;
+using Hisraa.Api.Security;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Microsoft.AspNetCore.Authorization;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hisraa.Api.Controllers;
 
 [ApiController]
+[RequiresModule("enrollments")]
 [Route("api/tenant/enrollments")]
 public sealed class EnrollmentsController(
     IStudentEnrollmentService studentEnrollmentService) : ControllerBase

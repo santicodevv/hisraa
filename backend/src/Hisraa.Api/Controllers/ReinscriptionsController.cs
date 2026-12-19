@@ -1,6 +1,7 @@
 using FluentValidation;
 using Hisraa.Api.Common;
 using Hisraa.Api.Contracts;
+using Hisraa.Api.Security;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Microsoft.AspNetCore.Authorization;
@@ -12,6 +13,7 @@ namespace Hisraa.Api.Controllers;
 /// Reinscripción y promoción de fin de año (RD): resultado por estudiante según notas finales y regla del colegio.
 /// </summary>
 [ApiController]
+[RequiresModule("enrollments")]
 [Route("api/tenant/reinscriptions")]
 public sealed class ReinscriptionsController(IReinscriptionService reinscriptionService) : ControllerBase
 {

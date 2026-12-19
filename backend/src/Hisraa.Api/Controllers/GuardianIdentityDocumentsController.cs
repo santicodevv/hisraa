@@ -1,5 +1,6 @@
 using Hisraa.Api.Common;
 using Hisraa.Api.Contracts;
+using Hisraa.Api.Security;
 using Hisraa.Modules.Modules.Files.Contracts;
 using Hisraa.Modules.Modules.Students.Contracts;
 using Hisraa.SharedKernel.Authorization;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hisraa.Api.Controllers;
 
 [ApiController]
+[RequiresModule("students")]
 [Route("api/tenant/students/guardians/{guardianId:guid}/identity-document")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class GuardianIdentityDocumentsController(

@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { InstitutionRowActions } from "./institution-row-actions";
 import {
   administratorLabels,
+  modulesLabel,
   type InstitutionRow,
 } from "../schemas/institution-management-schemas";
 export function InstitutionDirectoryRow({
@@ -59,7 +60,7 @@ export function InstitutionDirectoryRow({
         ) : null}
       </td>
       <td className="px-[18px] py-4">
-        <Badge>{row.enabledModules.length} de 6</Badge>
+        <Badge>{modulesLabel(row.enabledModules.length)}</Badge>
       </td>
       <td className="px-[18px] py-4">
         <div className="flex items-center justify-end gap-1.5">

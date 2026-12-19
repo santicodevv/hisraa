@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 import { getSchoolCapabilities } from "@/features/school/server/school-context";
+import { moduleState, type SchoolModuleCode } from "@/features/school/modules/module-access";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { Badge } from "@/components/ui/badge";
 import { statusLabels, type EffectiveAccess } from "../schemas/subscription-schemas";
@@ -10,7 +11,10 @@ export async function SchoolCommercialStatus({
   const result = accessResult ?? (await getSchoolCapabilities());
   if (!result.ok) return <ProblemAlert problem={result.problem} />;
   const access = result.data;
-  const restricted = access.modules.filter((item) => item.canRead && !item.canWrite);
+  // Solo los módulos contratados en solo lectura; los no contratados no se mencionan.
+  const restricted = access.modules.filter(
+    (item) => moduleState(access.modules, item.code as SchoolModuleCode) === "ReadOnly",
+  );
   if (restricted.length === 0) return null;
   return (
     <section

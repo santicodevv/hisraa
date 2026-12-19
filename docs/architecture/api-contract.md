@@ -347,6 +347,28 @@ El navegador acepta por POST /api/auth/accept-invitation del BFF, con Origin val
 | PUT | /api/platform/institutions/{id}/subscription | platform.institutions.manage |
 | GET | /api/tenant/capabilities | institution.context.read |
 
+**Módulos contratados (Fase 0, 2026-12-19).** Cada elemento de `modules` en `GET /api/tenant/capabilities` trae `state`:
+- `Enabled`: contratado, con sus dependencias contratadas y suscripción vigente (`canRead` y `canWrite` en `true`).
+- `ReadOnly`: contratado, pero la suscripción no está vigente (`canRead` en `true` y `canWrite` en `false`).
+- `Disabled`: no contratado, sin alguna dependencia o no disponible (`canRead` y `canWrite` en `false`).
+
+Los controladores de cada módulo llevan `[RequiresModule("<código>")]`:
+
+| Controlador | Módulo |
+|---|---|
+| students, admissions, documentos de estudiantes y responsables | `students` |
+| academic, courses | `academic` |
+| enrollments, placements, reinscriptions, pending-exams; promoción y recuperaciones dentro de courses | `enrollments` |
+| attendance | `attendance` |
+| grading | `grading` |
+| report-cards | `reportcards` |
+
+Si el módulo está `Disabled`, la API responde **404** con ProblemDetails `Entitlement.ModuleDisabled`, como si el endpoint no existiera. La comprobación se hace después de la autorización, así que un anónimo sigue recibiendo 401.
+
+`GET /api/tenant/academic/years/options` queda excluido (`[SkipModuleCheck]`), porque es el selector global de año del portal.
+
+Las escrituras de un módulo `ReadOnly` siguen bloqueadas con **403** por la invariante de persistencia.
+
 Crear plan: code, name, description, revision, price/currency opcionales, billingPeriod (Monthly/Annual/Custom), maxActiveStudents/maxSections opcionales y modules. Código+versión únicos; dependencias obligatorias. Respuesta 201 con versión inmutable.
 
 Asignar: planVersionId, startsAtUtc, endsAtUtc, status (Active/Suspended/Cancelled), reason, overrides [{code, enabled}], version. La versión de concurrencia es null en el alta y la devuelta por GET en actualizaciones. Overrides reemplaza la selección completa; [] hereda todo del plan. Respuesta 200 con Subscription, Plan y Access efectivos; 409 si cambió la versión.

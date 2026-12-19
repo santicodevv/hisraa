@@ -1,4 +1,5 @@
 import "server-only";
+import { canReadModule, canWriteModule } from "../modules/module-access";
 import { getSchoolCapabilities, getSchoolContext, schoolViewKey } from "./school-context";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
 import { AdmissionsWorkspace } from "@/features/school/admissions/components/admissions-workspace";
@@ -12,10 +13,9 @@ import type { AcademicStructureOverviewDto } from "@/lib/api/types";
 export async function SchoolAdmissionsPage() {
   const { session, contextResult, rawHost, slug } = await getSchoolContext();
   const capabilities = session && contextResult?.ok ? await getSchoolCapabilities() : null;
+  const modules = capabilities?.ok ? capabilities.data.modules : null;
   const moduleAllows = (flag: "canRead" | "canWrite") =>
-    Boolean(
-      capabilities?.ok && capabilities.data.modules.some((m) => m.code === "students" && m[flag]),
-    );
+    Boolean(modules && (flag === "canRead" ? canReadModule : canWriteModule)(modules, "students"));
   const canRead = Boolean(
     contextResult?.ok &&
     contextResult.data.permissions.includes("institution.students.read") &&

@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   getActiveSchoolNavigationItem,
   getDeniedSchoolNavItem,
+  getHiddenModuleNavItem,
   getSchoolNavigationItems,
   normalizeSchoolPath,
 } from "./school-navigation";
+import type { ModuleAccess } from "@/features/subscriptions/schemas/subscription-schemas";
 
 describe("navegación escolar", () => {
   it("mantiene Inicio disponible sin conceder acceso a módulos sin permiso", () => {
@@ -176,5 +178,75 @@ describe("navegación escolar", () => {
     const items = getSchoolNavigationItems([]);
     expect(getActiveSchoolNavigationItem(items, "/academic/years")?.href).toBe("/");
     expect(getActiveSchoolNavigationItem([], "/students")).toBeUndefined();
+  });
+
+  describe("módulos contratados", () => {
+    const moduleOf = (code: string, state: ModuleAccess["state"]): ModuleAccess => ({
+      code,
+      name: code,
+      canRead: state !== "Disabled",
+      canWrite: state === "Enabled",
+      reason: null,
+      state,
+    });
+    const everything = [
+      "institution.students.read",
+      "institution.academic.courses.read",
+      "institution.academic.subjects.read",
+      "institution.report-cards.read",
+      "institution.academic.manage",
+    ];
+    const withoutReportCards = [
+      moduleOf("students", "Enabled"),
+      moduleOf("academic", "Enabled"),
+      moduleOf("enrollments", "Enabled"),
+      moduleOf("grading", "Enabled"),
+      moduleOf("reportcards", "Disabled"),
+      moduleOf("moodle", "Disabled"),
+    ];
+
+    it("oculta del menú las pestañas de un módulo no contratado", () => {
+      const paths = getSchoolNavigationItems(everything, [], withoutReportCards).map((i) => i.href);
+      expect(paths).not.toContain("/report-cards");
+      expect(paths).toContain("/academic/courses");
+      expect(paths).toContain("/settings/policies");
+    });
+
+    it("mantiene visible un módulo en solo lectura", () => {
+      const readOnly = withoutReportCards.map((m) =>
+        m.code === "reportcards" ? moduleOf("reportcards", "ReadOnly") : m,
+      );
+      const paths = getSchoolNavigationItems(everything, [], readOnly).map((i) => i.href);
+      expect(paths).toContain("/report-cards");
+    });
+
+    it("no oculta nada si no se conocen los módulos", () => {
+      const paths = getSchoolNavigationItems(everything, [], null).map((i) => i.href);
+      expect(paths).toContain("/report-cards");
+    });
+
+    it("reinscripciones y exámenes pendientes dependen de matrículas", () => {
+      const noEnrollments = withoutReportCards.map((m) =>
+        m.code === "enrollments" ? moduleOf("enrollments", "Disabled") : m,
+      );
+      expect(getHiddenModuleNavItem("/students/reinscriptions", noEnrollments)?.label).toBe(
+        "Reinscripciones",
+      );
+      expect(getHiddenModuleNavItem("/academic/pending-exams", noEnrollments)?.label).toBe(
+        "Exámenes pendientes",
+      );
+      expect(getHiddenModuleNavItem("/students", noEnrollments)).toBeNull();
+    });
+
+    it("la URL directa de un módulo no contratado se trata como inexistente", () => {
+      expect(getHiddenModuleNavItem("/report-cards/abc", withoutReportCards)?.label).toBe(
+        "Boletas",
+      );
+      expect(getHiddenModuleNavItem("/school/report-cards", withoutReportCards)?.label).toBe(
+        "Boletas",
+      );
+      expect(getHiddenModuleNavItem("/academic/courses", withoutReportCards)).toBeNull();
+      expect(getHiddenModuleNavItem("/report-cards", null)).toBeNull();
+    });
   });
 });

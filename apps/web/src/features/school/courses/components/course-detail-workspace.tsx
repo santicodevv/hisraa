@@ -37,6 +37,8 @@ export interface CourseDetailWorkspaceProps {
   csrfToken: string;
   attendance: CourseAttendanceAccess;
   grading: CourseGradingAccess;
+  /** El módulo de matrículas está contratado (Promoción depende de él). */
+  promotionEnabled?: boolean;
 }
 
 export function CourseDetailWorkspace({
@@ -45,12 +47,13 @@ export function CourseDetailWorkspace({
   csrfToken,
   attendance,
   grading,
+  promotionEnabled = true,
 }: CourseDetailWorkspaceProps) {
   const s = useCourseDetail(
     detail,
     attendance.canRead,
     grading.canRead,
-    !!detail && canSeePromotionTab(detail.course, detail.canManageStudents),
+    promotionEnabled && !!detail && canSeePromotionTab(detail.course, detail.canManageStudents),
     attendance.today,
   );
   const gradingState = useCourseGrading(detail, grading, csrfToken, s.confirmDiscard);

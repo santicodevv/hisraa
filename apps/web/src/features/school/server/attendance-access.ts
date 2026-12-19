@@ -1,4 +1,5 @@
 import "server-only";
+import { canReadModule, canWriteModule } from "../modules/module-access";
 import { getSchoolCapabilities } from "./school-context";
 
 export interface AttendanceAccess {
@@ -13,15 +14,13 @@ export async function getAttendanceAccess(
   if (!permissions.includes("institution.attendance.read"))
     return { canRead: false, canRecord: false };
   const capabilities = await getSchoolCapabilities();
-  const attendanceModule = capabilities.ok
-    ? capabilities.data.modules.find((item) => item.code === "attendance")
-    : null;
-  const canRead = attendanceModule?.canRead === true;
+  const modules = capabilities.ok ? capabilities.data.modules : null;
+  const canRead = canReadModule(modules, "attendance");
   return {
     canRead,
     canRecord:
       canRead &&
       permissions.includes("institution.attendance.record") &&
-      attendanceModule?.canWrite === true,
+      canWriteModule(modules, "attendance"),
   };
 }

@@ -13,6 +13,7 @@ import { SchoolHomeSections } from "./home/school-home-sections";
 import { SchoolQuickSearchDialog } from "../search/components/school-quick-search-dialog";
 import { useSchoolQuickSearch } from "../search/hooks/use-school-quick-search";
 import styles from "./home/school-home.module.css";
+import { canReadModule, type SchoolModuleCode } from "../modules/module-access";
 
 export function SchoolDashboard({
   data,
@@ -33,7 +34,9 @@ export function SchoolDashboard({
   const canReadGrades =
     state.hasPermission("institution.academic.grades.read") && state.canRead("academic");
   const readableModules =
-    data.capabilities?.modules.filter((item) => item.canRead).map((item) => item.code) ?? [];
+    data.capabilities?.modules
+      .filter((item) => canReadModule(data.capabilities?.modules, item.code as SchoolModuleCode))
+      .map((item) => item.code) ?? [];
   const {
     listboxId,
     dialogRef,

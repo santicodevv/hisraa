@@ -13,6 +13,20 @@ Al vencer, suspender o cancelar la suscripción, se conservan datos y consulta h
 
 Deshabilitar un módulo no borra sus registros. Las excepciones por colegio pueden habilitar o deshabilitar módulos sin editar el plan; el motivo queda auditado. Si una dependencia se deshabilita, los módulos dependientes quedan bloqueados aunque estén seleccionados.
 
+### Estados de un módulo (Fase 0, 2026-12-19)
+
+| Estado | Cuándo | Qué ve el colegio |
+|---|---|---|
+| `Enabled` | Contratado, con sus dependencias contratadas y suscripción vigente | El módulo completo, con edición |
+| `ReadOnly` | Contratado, pero la suscripción venció, se suspendió o se canceló | Consulta histórica, sin edición, con el aviso "Solo consulta" |
+| `Disabled` | No contratado, sin una dependencia o no disponible | Nada: ni menú, ni pestañas, ni accesos, ni búsquedas. La ruta del portal y su API responden 404 |
+
+Hasta esta fase, un módulo no contratado se veía igual en "solo consulta", como si fuera histórico. Ahora no existe para el colegio.
+
+Sus datos **no se borran**: si se vuelve a habilitar, reaparecen.
+
+El portal decide con un solo helper, `features/school/modules/module-access.ts`, y el menú declara el módulo de cada pestaña.
+
 Dependencias: matrículas requiere estudiantes y organización académica; asistencia y evaluación requieren matrículas; boletas requiere evaluación. Moodle requiere matrículas y evaluación, pero permanece no disponible hasta la etapa 4. No existe todavía sincronización Moodle ni pasarela de cobro.
 
 ## Límites
