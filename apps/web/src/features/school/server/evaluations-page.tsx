@@ -1,3 +1,4 @@
+import { canReadModule, canWriteModule, type SchoolModuleCode } from "../modules/module-access";
 import { getWorkingYear } from "./working-year";
 import { schoolViewKey, getSchoolCapabilities } from "./school-context";
 import { headers } from "next/headers";
@@ -89,23 +90,25 @@ export async function SchoolEvaluationsPage({ path = [] }: { path?: string[] } =
     : null;
 
   const capabilities = session && contextResult?.ok ? await getSchoolCapabilities() : null;
-  const writable = (code: string) =>
-    Boolean(
-      capabilities?.ok && capabilities.data.modules.some((m) => m.code === code && m.canWrite),
-    );
+  const modules = capabilities?.ok ? capabilities.data.modules : null;
+  // Sin la consulta de módulos no se oculta nada; con ella, lo no contratado desaparece.
+  const visible = (code: SchoolModuleCode) => !modules || canReadModule(modules, code);
+  const writable = (code: SchoolModuleCode) => Boolean(modules && canWriteModule(modules, code));
   const permissions = contextResult?.ok ? contextResult.data.permissions : [];
 
   const canReadAcademic = permissions.includes("institution.academic.read");
-  const canReadAttendance = permissions.includes("institution.attendance.read");
+  const canReadAttendance =
+    permissions.includes("institution.attendance.read") && visible("attendance");
   const canRecordAttendance =
     permissions.includes("institution.attendance.record") && writable("attendance");
-  const canReadGrades = permissions.includes("institution.grading.read");
+  const canReadGrades = permissions.includes("institution.grading.read") && visible("grading");
   const canManagePolicies =
     permissions.includes("institution.academic.manage") && writable("grading");
   const canRecordGrades = permissions.includes("institution.grading.record") && writable("grading");
   const canApproveGrades =
     permissions.includes("institution.grading.approve") && writable("grading");
-  const canReadReportCards = permissions.includes("institution.report-cards.read");
+  const canReadReportCards =
+    permissions.includes("institution.report-cards.read") && visible("reportcards");
   const canPublishReportCards =
     permissions.includes("institution.report-cards.publish") && writable("reportcards");
 

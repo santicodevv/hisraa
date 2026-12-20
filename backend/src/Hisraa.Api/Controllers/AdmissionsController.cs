@@ -1,6 +1,7 @@
 using FluentValidation;
 using Hisraa.Api.Common;
 using Hisraa.Api.Contracts;
+using Hisraa.Api.Security;
 using Hisraa.Modules.Modules.Students.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Microsoft.AspNetCore.Authorization;
@@ -12,6 +13,7 @@ namespace Hisraa.Api.Controllers;
 /// Inscripción de estudiantes nuevos (RD): solicitudes en revisión, aceptación (crea el expediente) y rechazo con motivo.
 /// </summary>
 [ApiController]
+[RequiresModule("students")]
 [Route("api/tenant/admissions")]
 public sealed class AdmissionsController(IAdmissionService admissionService) : ControllerBase
 {

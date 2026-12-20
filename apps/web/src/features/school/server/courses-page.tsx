@@ -20,7 +20,8 @@ import { getDominicanToday } from "../attendance/schemas/attendance-view";
 import type { TeacherGradingWorkspaceDto } from "../grading/schemas/grading-types";
 import { getAttendanceAccess } from "./attendance-access";
 import { getGradingAccess } from "./grading-access";
-import { getSchoolContext, schoolViewKey } from "./school-context";
+import { isModuleHidden } from "../modules/module-access";
+import { getSchoolCapabilities, getSchoolContext, schoolViewKey } from "./school-context";
 
 export interface SchoolCoursesPageProps {
   sectionId?: string | null;
@@ -49,6 +50,10 @@ export async function SchoolCoursesPage({
     fetchable && sectionId && contextResult?.ok
       ? await getGradingAccess(contextResult.data.permissions)
       : false;
+  // Promoción y recuperaciones pertenecen al módulo de matrículas.
+  const capabilities = fetchable && sectionId ? await getSchoolCapabilities() : null;
+  const promotionEnabled =
+    !!capabilities?.ok && !isModuleHidden(capabilities.data.modules, "enrollments");
   const detailResult =
     fetchable && sectionId
       ? await serverApiFetch<CourseDetailDto>(courseDetailPath(sectionId))
@@ -99,6 +104,7 @@ export async function SchoolCoursesPage({
             csrfToken={session.csrfToken}
             attendance={attendance}
             grading={grading}
+            promotionEnabled={promotionEnabled}
           />
         ) : (
           <CourseListWorkspace

@@ -42,7 +42,11 @@ export const administratorLabels: Record<string, string> = {
   Expired: "Invitación vencida",
   Failed: "Envío fallido",
 };
-export const moduleDescriptions: Record<string, string> = {
+/** Total de módulos habilitados, sin fijar el tamaño del catálogo (puede crecer). */
+export function modulesLabel(count: number): string {
+  return count === 1 ? "1 módulo" : `${count} módulos`;
+}
+export const moduleDescriptions: Partial<Record<string, string>> = {
   students: "Expedientes de estudiantes y vínculos con sus responsables.",
   academic: "Años escolares, grados, secciones, materias y docentes.",
   enrollments: "Inscripción y seguimiento de matrículas por año escolar.",

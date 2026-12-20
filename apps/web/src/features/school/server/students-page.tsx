@@ -1,4 +1,5 @@
 import "server-only";
+import { canReadModule, canWriteModule, type SchoolModuleCode } from "../modules/module-access";
 import { schoolViewKey, getSchoolCapabilities, getSchoolContext } from "./school-context";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
 import { StudentsWorkspace } from "@/features/school/students/components/students-workspace";
@@ -18,14 +19,9 @@ const EMPTY_ENROLLMENTS: EnrollmentsOverviewDto = {
 export async function SchoolStudentsPage({ path = [] }: { path?: string[] } = {}) {
   const { session, contextResult, rawHost, slug } = await getSchoolContext();
   const capabilities = session && contextResult?.ok ? await getSchoolCapabilities() : null;
-  const readable = (code: string) =>
-    Boolean(
-      capabilities?.ok && capabilities.data.modules.some((m) => m.code === code && m.canRead),
-    );
-  const writable = (code: string) =>
-    Boolean(
-      capabilities?.ok && capabilities.data.modules.some((m) => m.code === code && m.canWrite),
-    );
+  const modules = capabilities?.ok ? capabilities.data.modules : null;
+  const readable = (code: SchoolModuleCode) => Boolean(modules && canReadModule(modules, code));
+  const writable = (code: SchoolModuleCode) => Boolean(modules && canWriteModule(modules, code));
   const canReadStudents = Boolean(
     contextResult?.ok &&
     contextResult.data.permissions.includes("institution.students.read") &&

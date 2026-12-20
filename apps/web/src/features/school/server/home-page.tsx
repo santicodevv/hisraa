@@ -1,4 +1,5 @@
 import "server-only";
+import { canReadModule, type SchoolModuleCode } from "../modules/module-access";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
 import { SchoolDashboard } from "../components/school-dashboard";
 import { SchoolCommercialStatus } from "@/features/subscriptions/components/school-commercial-status";
@@ -18,9 +19,10 @@ export async function SchoolHomeContent() {
   const permissions = context?.permissions ?? [];
   const capabilitiesResult = context ? await getSchoolCapabilities() : null;
   const capabilities = capabilitiesResult?.ok ? capabilitiesResult.data : null;
-  const readable = (permission: string, module: string) =>
+  const readable = (permission: string, module: SchoolModuleCode) =>
     permissions.includes(permission) &&
-    capabilities?.modules.some((item) => item.code === module && item.canRead) === true;
+    !!capabilities &&
+    canReadModule(capabilities.modules, module);
   const [academic, directory, enrollments] = context
     ? await Promise.all([
         // El resumen académico del inicio enlaza a la pestaña Años escolares.

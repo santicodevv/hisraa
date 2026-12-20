@@ -23,8 +23,8 @@ export async function SchoolSettingsPage({
     !moodle && context?.permissions.includes("institution.settings.manage"),
   );
 
-  const capabilities =
-    context && !moodle && section === "tools" ? await getSchoolCapabilities() : null;
+  // Siempre se consultan: el acceso a Reglas de calificación depende del módulo de evaluación.
+  const capabilities = context && !moodle ? await getSchoolCapabilities() : null;
 
   const profileResult =
     context && !moodle && section === "school"

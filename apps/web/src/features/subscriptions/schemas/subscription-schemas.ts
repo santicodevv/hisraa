@@ -5,12 +5,20 @@ export type ProductModule = {
   dependencies: string[];
   available: boolean;
 };
+/**
+ * Estado efectivo de un módulo para el colegio:
+ * - `Enabled`: contratado y vigente.
+ * - `ReadOnly`: contratado, pero la suscripción no está vigente (solo consulta histórica).
+ * - `Disabled`: no contratado. No se muestra en ningún lugar del portal.
+ */
+export type ModuleState = "Enabled" | "ReadOnly" | "Disabled";
 export type ModuleAccess = {
   code: string;
   name: string;
   canRead: boolean;
   canWrite: boolean;
   reason: string | null;
+  state?: ModuleState;
 };
 export type EffectiveAccess = {
   status: string;

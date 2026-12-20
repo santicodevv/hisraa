@@ -24,8 +24,8 @@
 
 | Fase | Nombre                               | Rama                                  | PR   | Estado         | Depende de |
 | ---- | ------------------------------------ | ------------------------------------- | ---- | -------------- | ---------- |
-| P    | Rediseño de Carga docente (previa)   | `feat/KNO-60-teacher-load-redesign`   | #109 | 👀 En revisión | —          |
-| 0    | Módulos que se apagan de verdad      | `feat/KNO-60-module-gating`           | —    | ⬜ Pendiente   | P          |
+| P    | Rediseño de Carga docente (previa)   | `feat/KNO-60-teacher-load-redesign`   | #109 | ✅ Terminada   | —          |
+| 0    | Módulos que se apagan de verdad      | `feat/KNO-60-module-gating`           | #110 | 👀 En revisión | P          |
 | 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-catalog`       | —    | ⬜ Pendiente   | 0          |
 | 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | —    | ⬜ Pendiente   | 1          |
 | 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | —    | ⬜ Pendiente   | 2          |
@@ -118,11 +118,11 @@ Rutas relativas a `apps/web/src`, salvo que se indique otra cosa.
 
 ### 4.4 Solución: tres estados por módulo
 
-| Estado     | Cuándo                                                                | Qué ve el colegio                                                                         |
-| ---------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `Enabled`  | Contratado, con sus dependencias activas y la suscripción vigente     | Todo, con edición                                                                         |
-| `ReadOnly` | Contratado, pero la suscripción venció o una dependencia está apagada | Todo, sin edición, con el aviso de "solo consulta"                                        |
-| `Disabled` | **No contratado**                                                     | Nada: no aparece en el menú, la ruta responde 404 y no hay pestañas, accesos ni búsquedas |
+| Estado     | Cuándo                                                            | Qué ve el colegio                                                                         |
+| ---------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `Enabled`  | Contratado, con sus dependencias activas y la suscripción vigente | Todo, con edición                                                                         |
+| `ReadOnly` | Contratado, pero la suscripción venció, se suspendió o se canceló | Todo, sin edición, con el aviso de "solo consulta"                                        |
+| `Disabled` | **No contratado**, sin una dependencia o no disponible            | Nada: no aparece en el menú, la ruta responde 404 y no hay pestañas, accesos ni búsquedas |
 
 ---
 
@@ -252,7 +252,7 @@ new("technical", "Técnicas (politécnico)", ["academic", "enrollments"], true)
 
 - [x] Correr las verificaciones completas del portal (`format:check`, `lint`, `typecheck`, `test`, `build`)
 - [x] Commit y PR hacia `develop` con KNO-60 en el título (#109)
-- [ ] CI en verde y merge
+- [x] CI en verde y merge
 
 **Listo cuando:** el PR está mergeado.
 
@@ -264,28 +264,30 @@ new("technical", "Técnicas (politécnico)", ["academic", "enrollments"], true)
 
 **Backend**
 
-- [ ] `ModuleAccessDto` con un campo `State` (`Enabled`, `ReadOnly` o `Disabled`)
-- [ ] `ProductModuleCatalog.Resolve`: `CanRead` solo en `Enabled` o `ReadOnly`
-- [ ] Filtro reutilizable `[RequiresModule("...")]` que responde 404 cuando el estado es `Disabled`
-- [ ] Aplicar el filtro a los controladores de asistencia, evaluación, boletas, inscripciones, reinscripciones, recuperaciones, pendientes y promoción
-- [ ] Pruebas de integración con `colegio-a` (con el módulo) y `colegio-b` (sin el módulo) para cada módulo
+- [x] `ModuleAccessDto` con un campo `State` (`Enabled`, `ReadOnly` o `Disabled`)
+- [x] `ProductModuleCatalog.Resolve`: `CanRead` solo en `Enabled` o `ReadOnly`
+- [x] Filtro reutilizable `[RequiresModule("...")]` que responde 404 cuando el estado es `Disabled`
+- [x] Aplicar el filtro a los controladores de asistencia, evaluación, boletas, inscripciones, reinscripciones, recuperaciones, pendientes y promoción
+- [x] Pruebas de integración con `colegio-a` (con el módulo) y `colegio-b` (sin el módulo) para cada módulo
 
 **Portal**
 
-- [ ] Helper único `moduleState(capabilities, code)`. Ninguna pantalla vuelve a leer `canRead` por su cuenta
-- [ ] Campo `module` en `SCHOOL_NAV_ITEMS`, revisado en `getSchoolNavigationItems` y `getDeniedSchoolNavItem`
-- [ ] Las rutas de un módulo en `Disabled` llaman a `notFound()`
-- [ ] Pestañas del detalle de curso (Asistencia, Calificaciones, Promoción) según su módulo
-- [ ] Accesos rápidos, búsqueda rápida y métricas de Inicio según el estado del módulo
-- [ ] Reinscripciones, Recuperaciones, Exámenes pendientes y Promoción → `enrollments`
-- [ ] `school-commercial-status.tsx`: solo lista los módulos en `ReadOnly`
-- [ ] `settings-overview.tsx`: "No habilitada" para los módulos en `Disabled`
-- [ ] Consola: total real de módulos en lugar de "de 6", e ícono y descripción por defecto
+- [x] Helper único `moduleState(capabilities, code)`. Ninguna pantalla vuelve a leer `canRead` por su cuenta
+- [x] Campo `module` en `SCHOOL_NAV_ITEMS`, revisado en `getSchoolNavigationItems` y `getDeniedSchoolNavItem`
+- [x] Las rutas de un módulo en `Disabled` llaman a `notFound()`
+- [x] Pestañas del detalle de curso (Asistencia, Calificaciones, Promoción) según su módulo
+- [x] Accesos rápidos, búsqueda rápida y métricas de Inicio según el estado del módulo
+- [x] Reinscripciones, Recuperaciones, Exámenes pendientes y Promoción → `enrollments`
+- [x] `school-commercial-status.tsx`: solo lista los módulos en `ReadOnly`
+- [x] `settings-overview.tsx`: "No habilitada" para los módulos en `Disabled`
+- [x] Consola: total real de módulos en lugar de "de 6", e ícono y descripción por defecto
 
 **Documentación**
 
-- [ ] Actualizar `docs/architecture/subscriptions-and-entitlements.md` con los tres estados
-- [ ] Actualizar `api-contract.md` (campo `state` en capabilities)
+- [x] Actualizar `docs/architecture/subscriptions-and-entitlements.md` con los tres estados
+- [x] Actualizar `api-contract.md` (campo `state` en capabilities)
+
+**Resultado (PR #110):** backend con `State`, filtro `[RequiresModule]` en 13 controladores y `[SkipModuleCheck]` para el selector de año. Portal con helper único `features/school/modules/module-access.ts`. Pruebas: `ModuleGatingIntegrationTests`, más pruebas del helper y del menú. Pendiente: verificarlo en el navegador con la API actualizada.
 
 **Listo cuando:** un colegio sin Asistencia no ve Asistencia en ningún lugar (menú, pestañas, Inicio, búsqueda, URL directa) y su API responde 404. Lo mismo para cada módulo. Un colegio con todos los módulos ve exactamente lo mismo que antes.
 
@@ -432,10 +434,12 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 
 ## 10. Bitácora
 
-| Fecha      | Cambio                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------- |
-| 2026-12-19 | Análisis inicial y reglas acordadas con el usuario.                                     |
-| 2026-12-19 | Revisión del sistema de módulos: se confirma que hoy no se apagan. Se agrega la Fase 0. |
-| 2026-12-19 | Aclarado: el módulo de Técnicas solo agrega piezas y nunca quita pantallas.             |
-| 2026-12-19 | El documento pasa a ser el plan de control, con tablero, fases y tareas.                |
-| 2026-12-19 | Fase P: verificaciones completas en verde y PR #109 abierto hacia `develop`.            |
+| Fecha      | Cambio                                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-19 | Análisis inicial y reglas acordadas con el usuario.                                                                        |
+| 2026-12-19 | Revisión del sistema de módulos: se confirma que hoy no se apagan. Se agrega la Fase 0.                                    |
+| 2026-12-19 | Aclarado: el módulo de Técnicas solo agrega piezas y nunca quita pantallas.                                                |
+| 2026-12-19 | El documento pasa a ser el plan de control, con tablero, fases y tareas.                                                   |
+| 2026-12-19 | Fase P: verificaciones completas en verde y PR #109 abierto hacia `develop`.                                               |
+| 2026-12-19 | Fase P mergeada (#109).                                                                                                    |
+| 2026-12-19 | Fase 0: PR #110 abierto. Decisión: un módulo sin una dependencia contratada queda `Disabled` (oculto), no en solo lectura. |

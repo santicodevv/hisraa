@@ -1,6 +1,7 @@
 using FluentValidation;
 using Hisraa.Api.Common;
 using Hisraa.Api.Contracts;
+using Hisraa.Api.Security;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Microsoft.AspNetCore.Authorization;
@@ -13,6 +14,7 @@ namespace Hisraa.Api.Controllers;
 /// sin acceso de matrícula u organización académica solo se ven los cursos propios.
 /// </summary>
 [ApiController]
+[RequiresModule("academic")]
 [Route("api/tenant/courses")]
 public sealed class CoursesController(ICourseService courseService, IReinscriptionService reinscriptionService) : ControllerBase
 {
@@ -34,6 +36,7 @@ public sealed class CoursesController(ICourseService courseService, IReinscripti
 
     /// <summary>Sugerencia de promoción por estudiante y decisión del encargado del curso.</summary>
     [HttpGet("{sectionId:guid}/promotion")]
+    [RequiresModule("enrollments")]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicCoursesRead)]
     public async Task<ActionResult<CoursePromotionDto>> GetPromotion(Guid sectionId, CancellationToken cancellationToken)
     {
@@ -42,6 +45,7 @@ public sealed class CoursesController(ICourseService courseService, IReinscripti
     }
 
     [HttpPut("{sectionId:guid}/promotion/{enrollmentId:guid}")]
+    [RequiresModule("enrollments")]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicCoursesRead)]
     public async Task<IActionResult> SetPromotionDecision(
         Guid sectionId,
@@ -62,6 +66,7 @@ public sealed class CoursesController(ICourseService courseService, IReinscripti
     }
 
     [HttpDelete("{sectionId:guid}/promotion/{enrollmentId:guid}")]
+    [RequiresModule("enrollments")]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicCoursesRead)]
     public async Task<IActionResult> ClearPromotionDecision(Guid sectionId, Guid enrollmentId, CancellationToken cancellationToken)
     {
@@ -71,6 +76,7 @@ public sealed class CoursesController(ICourseService courseService, IReinscripti
 
     /// <summary>Estudiantes reprobados en una materia del curso para registrar completiva y extraordinaria.</summary>
     [HttpGet("{sectionId:guid}/subjects/{subjectId:guid}/recoveries")]
+    [RequiresModule("enrollments")]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicCoursesRead)]
     public async Task<ActionResult<CourseSubjectRecoveryDto>> GetSubjectRecoveries(
         Guid sectionId,
@@ -83,6 +89,7 @@ public sealed class CoursesController(ICourseService courseService, IReinscripti
 
     /// <summary>Registra completiva y extraordinaria de un estudiante en la materia del curso (docente asignado o administración).</summary>
     [HttpPut("{sectionId:guid}/subjects/{subjectId:guid}/recoveries/{enrollmentId:guid}")]
+    [RequiresModule("enrollments")]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicCoursesRead)]
     public async Task<ActionResult<CourseRecoveryRowDto>> RecordSubjectRecovery(
         Guid sectionId,

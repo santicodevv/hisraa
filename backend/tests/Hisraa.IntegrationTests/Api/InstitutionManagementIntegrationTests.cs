@@ -40,7 +40,11 @@ public sealed class InstitutionManagementIntegrationTests(PostgresIntegrationDat
         Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, "/api/tenant/students", new CreateStudentRequest("DIRECT-01", "Estudiante", "Prueba", new(2012, 1, 1)), $"{a.Slug}.localhost:3000")).StatusCode);
         var changed = await Send(HttpMethod.Put, $"/api/platform/institution-management/{a.Id}/modules", new UpdateInstitutionModulesCommand([], modules.Version)); Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Put, $"/api/platform/institution-management/{a.Id}/modules", new UpdateInstitutionModulesCommand(["students"], modules.Version))).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, "/api/tenant/students", new CreateStudentRequest("DIRECT-02", "Estudiante", "Prueba", new(2012, 1, 1)), $"{a.Slug}.localhost:3000")).StatusCode);
+        // Sin el módulo contratado su API no existe para el colegio, pero sus datos se conservan.
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, "/api/tenant/students", new CreateStudentRequest("DIRECT-02", "Estudiante", "Prueba", new(2012, 1, 1)), $"{a.Slug}.localhost:3000")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, "/api/tenant/students", null, $"{a.Slug}.localhost:3000")).StatusCode);
+        var withoutModules = (await changed.Content.ReadFromJsonAsync<InstitutionModulesDto>())!;
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"/api/platform/institution-management/{a.Id}/modules", new UpdateInstitutionModulesCommand(["students"], withoutModules.Version))).StatusCode);
         var students = await Send(HttpMethod.Get, "/api/tenant/students", null, $"{a.Slug}.localhost:3000"); Assert.Equal(HttpStatusCode.OK, students.StatusCode); Assert.Contains("DIRECT-01", await students.Content.ReadAsStringAsync());
         var recipient = $"director-{suffix}@example.test"; var invitationPath = $"/api/platform/institutions/{b.Id}/invitations";
         var first = await Send(HttpMethod.Post, invitationPath, new InviteAdministratorRequest(recipient)); Assert.Equal(HttpStatusCode.Created, first.StatusCode); var invitation = (await first.Content.ReadFromJsonAsync<AdministratorInvitationDto>())!;

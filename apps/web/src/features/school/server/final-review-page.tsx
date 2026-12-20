@@ -1,4 +1,5 @@
 import "server-only";
+import { canReadModule } from "../modules/module-access";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
 import { serverApiFetch } from "@/lib/api/server-api";
 import { getSchoolCapabilities, getSchoolContext, schoolViewKey } from "./school-context";
@@ -19,7 +20,7 @@ export async function SchoolFinalReviewPage({
     context.contextResult?.ok &&
     context.contextResult.data.permissions.includes("institution.report-cards.read") &&
     capabilities?.ok &&
-    capabilities.data.modules.some((module) => module.code === "reportcards" && module.canRead),
+    canReadModule(capabilities.data.modules, "reportcards"),
   );
   const [sections, workspace] = await Promise.all([
     canRead

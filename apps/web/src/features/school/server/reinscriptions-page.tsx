@@ -1,4 +1,5 @@
 import "server-only";
+import { canReadModule, canWriteModule, type SchoolModuleCode } from "../modules/module-access";
 import { getWorkingYear } from "./working-year";
 import { getSchoolCapabilities, getSchoolContext, schoolViewKey } from "./school-context";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
@@ -15,8 +16,10 @@ export async function SchoolReinscriptionsPage() {
   const { session, contextResult, rawHost, slug } = await getSchoolContext();
   const capabilities = session && contextResult?.ok ? await getSchoolCapabilities() : null;
   const permissions = contextResult?.ok ? contextResult.data.permissions : [];
-  const moduleAllows = (flag: "canRead" | "canWrite", code = "students") =>
-    Boolean(capabilities?.ok && capabilities.data.modules.some((m) => m.code === code && m[flag]));
+  const modules = capabilities?.ok ? capabilities.data.modules : null;
+  // Reinscripciones, promoción y recuperaciones pertenecen al módulo de matrículas.
+  const moduleAllows = (flag: "canRead" | "canWrite", code: SchoolModuleCode = "enrollments") =>
+    Boolean(modules && (flag === "canRead" ? canReadModule : canWriteModule)(modules, code));
   const canRead = Boolean(
     contextResult?.ok &&
     permissions.includes("institution.students.read") &&

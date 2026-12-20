@@ -1,4 +1,6 @@
 import type { AppSidebarIconName, AppSidebarNavItem } from "@/components/shell/app-sidebar";
+import type { ModuleAccess } from "@/features/subscriptions/schemas/subscription-schemas";
+import { isModuleHidden, type SchoolModuleCode } from "@/features/school/modules/module-access";
 
 export type SchoolNavigationTab =
   | "overview"
@@ -22,6 +24,8 @@ export interface SchoolNavItem {
   group?: string;
   permission?: string;
   requiredRole?: string;
+  /** Módulo comercial del que depende: si el colegio no lo contrató, la pestaña no existe. */
+  module?: SchoolModuleCode;
   description?: string;
 }
 export const SCHOOL_NAV_SECTIONS = {
@@ -40,6 +44,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "students",
     href: "/students",
+    module: "students",
     label: "Estudiantes",
     icon: "userRound",
     group: "Estudiantes",
@@ -48,6 +53,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "admissions",
     href: "/students/admissions",
+    module: "students",
     label: "Inscripciones",
     icon: "clipboardCheck",
     group: "Estudiantes",
@@ -56,6 +62,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "reinscriptions",
     href: "/students/reinscriptions",
+    module: "enrollments",
     label: "Reinscripciones",
     icon: "clipboardCheck",
     group: "Estudiantes",
@@ -64,6 +71,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "guardians",
     href: "/guardians",
+    module: "students",
     label: "Responsables",
     icon: "heart",
     group: "Estudiantes",
@@ -72,6 +80,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "academic",
     href: "/academic/years",
+    module: "academic",
     label: "Años escolares",
     icon: "calendarDays",
     group: "Académico",
@@ -80,6 +89,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "academic",
     href: "/academic/grades",
+    module: "academic",
     label: "Grados y secciones",
     icon: "graduationCap",
     group: "Académico",
@@ -88,6 +98,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "academic",
     href: "/academic/courses",
+    module: "academic",
     label: "Cursos",
     icon: "users",
     group: "Académico",
@@ -96,6 +107,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "academic",
     href: "/academic/pending-exams",
+    module: "enrollments",
     label: "Exámenes pendientes",
     icon: "clipboardCheck",
     group: "Académico",
@@ -104,6 +116,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "academic",
     href: "/academic/subjects",
+    module: "academic",
     label: "Materias",
     icon: "book",
     group: "Académico",
@@ -112,6 +125,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "academic",
     href: "/academic/assignments",
+    module: "academic",
     label: "Carga docente",
     icon: "users",
     group: "Académico",
@@ -120,6 +134,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "report-cards",
     href: "/report-cards",
+    module: "reportcards",
     label: "Boletas",
     icon: "file",
     group: "Actividad",
@@ -153,6 +168,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "settings",
     href: "/settings/policies",
+    module: "grading",
     label: "Reglas de calificación",
     icon: "clipboardCheck",
     group: "Ajustes",
@@ -161,6 +177,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   {
     tab: "moodle",
     href: "/moodle",
+    module: "moodle",
     label: "Moodle",
     icon: "layers",
     group: "Ajustes",
@@ -170,11 +187,13 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
 export function getSchoolNavigationItems(
   permissions: readonly string[],
   roles: readonly { code: string }[] = [],
+  modules?: readonly ModuleAccess[] | null,
 ): AppSidebarNavItem[] {
   return SCHOOL_NAV_ITEMS.filter(
     (item) =>
       (!item.permission || permissions.includes(item.permission)) &&
-      (!item.requiredRole || roles.some((role) => role.code === item.requiredRole)),
+      (!item.requiredRole || roles.some((role) => role.code === item.requiredRole)) &&
+      (!item.module || !isModuleHidden(modules, item.module)),
   ).map((item) => ({
     key: item.href,
     href: item.href,
@@ -209,16 +228,32 @@ export function getActiveSchoolNavigationItem(
  * Pestaña a la que corresponde la ruta y que el usuario NO puede abrir, o null si tiene acceso.
  * Se usa para bloquear la entrada directa por URL, no solo para ocultar el menú.
  */
+function matchSchoolNavItem(pathname: string): SchoolNavItem | undefined {
+  const path = normalizeSchoolPath(pathname.split(/[?#]/)[0] ?? "/");
+  return [...SCHOOL_NAV_ITEMS]
+    .filter((item) => item.href !== "/")
+    .sort((a, b) => b.href.length - a.href.length)
+    .find((item) => path === item.href || path.startsWith(item.href + "/"));
+}
+
+/**
+ * Pestaña de la ruta cuyo módulo el colegio no contrató, o null. Esa ruta no existe para el
+ * colegio (404), a diferencia de una pestaña que el rol no incluye.
+ */
+export function getHiddenModuleNavItem(
+  pathname: string,
+  modules: readonly ModuleAccess[] | null | undefined,
+): SchoolNavItem | null {
+  const match = matchSchoolNavItem(pathname);
+  return match?.module && isModuleHidden(modules, match.module) ? match : null;
+}
+
 export function getDeniedSchoolNavItem(
   pathname: string,
   permissions: readonly string[],
   roles: readonly { code: string }[] = [],
 ): SchoolNavItem | null {
-  const path = normalizeSchoolPath(pathname.split(/[?#]/)[0] ?? "/");
-  const match = [...SCHOOL_NAV_ITEMS]
-    .filter((item) => item.href !== "/")
-    .sort((a, b) => b.href.length - a.href.length)
-    .find((item) => path === item.href || path.startsWith(item.href + "/"));
+  const match = matchSchoolNavItem(pathname);
   if (!match) return null;
   const allowed =
     (!match.permission || permissions.includes(match.permission)) &&

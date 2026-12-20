@@ -26,7 +26,7 @@ public sealed class SubscriptionsIntegrationTests(PostgresIntegrationDatabaseFix
         await Send(HttpMethod.Get, "/api/me", null, "localhost:3000", false);
         foreach (var institution in new[] { a, b })
             Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, $"/api/platform/institutions/{institution.Id}/administrators", new AssignInstitutionAdministratorRequest($"director-{suffix}@example.test"))).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Student(a, "NO-PLAN")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Student(a, "NO-PLAN")).StatusCode); // Sin plan el módulo no está contratado: su API no existe para el colegio.
         var command = new CreatePlanCommand($"PILOT-{suffix}", "Piloto", "Condiciones de prueba", 1, 100, "DOP", "Monthly", 1, 1,
             ["students", "academic", "enrollments", "attendance", "grading", "reportcards"]);
         var created = await Send(HttpMethod.Post, "/api/platform/plans", command);
@@ -37,7 +37,7 @@ public sealed class SubscriptionsIntegrationTests(PostgresIntegrationDatabaseFix
         var assignment = new AssignSubscriptionCommand(plan.Id, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1), "Active", "Alta de prueba", [], null);
         var current = await Assign(assignment);
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Put, $"/api/platform/institutions/{a.Id}/subscription", assignment)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Student(b, "NO-PLAN-B")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Student(b, "NO-PLAN-B")).StatusCode);
         var parallel = await Task.WhenAll(Student(a, "ST-01"), Student(a, "ST-02"));
         Assert.Single(parallel, x => x.StatusCode == HttpStatusCode.Created);
         Assert.Single(parallel, x => x.StatusCode == HttpStatusCode.Forbidden);

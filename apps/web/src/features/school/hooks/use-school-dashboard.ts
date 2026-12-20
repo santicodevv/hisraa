@@ -7,6 +7,7 @@ import type {
   SchoolDashboardMonth,
   SchoolDashboardSection,
 } from "../schemas/school-dashboard-types";
+import { canReadModule, canWriteModule, type SchoolModuleCode } from "../modules/module-access";
 export type {
   SchoolDashboardData,
   SchoolDashboardProblem,
@@ -132,10 +133,10 @@ export function deriveSchoolDashboard(data: SchoolDashboardData, year: string) {
           return buckets;
         })()
       : [];
-  const canRead = (module: string) =>
-    data.capabilities?.modules.some((item) => item.code === module && item.canRead) === true;
-  const canWrite = (module: string) =>
-    data.capabilities?.modules.some((item) => item.code === module && item.canWrite) === true;
+  const canRead = (module: SchoolModuleCode) =>
+    !!data.capabilities && canReadModule(data.capabilities.modules, module);
+  const canWrite = (module: SchoolModuleCode) =>
+    !!data.capabilities && canWriteModule(data.capabilities.modules, module);
   const hasPermission = (permission: string) => data.permissions.includes(permission);
   const enrollmentSummaryAvailable = data.enrollments !== null && yearData !== undefined;
   return {

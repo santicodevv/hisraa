@@ -1,4 +1,5 @@
 import "server-only";
+import { canReadModule, canWriteModule, type SchoolModuleCode } from "../modules/module-access";
 import { getWorkingYear } from "./working-year";
 import { schoolViewKey, getSchoolCapabilities, getSchoolContext } from "./school-context";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
@@ -22,12 +23,9 @@ export async function SchoolAcademicPage({ path = [] }: { path?: string[] } = {}
   const capabilities = session && contextResult?.ok ? await getSchoolCapabilities() : null;
   const permission = (value: string) =>
     contextResult?.ok === true && contextResult.data.permissions.includes(value);
-  const readable = (code: string) =>
-    capabilities?.ok === true &&
-    capabilities.data.modules.some((item) => item.code === code && item.canRead);
-  const writable = (code: string) =>
-    capabilities?.ok === true &&
-    capabilities.data.modules.some((item) => item.code === code && item.canWrite);
+  const modules = capabilities?.ok ? capabilities.data.modules : null;
+  const readable = (code: SchoolModuleCode) => !!modules && canReadModule(modules, code);
+  const writable = (code: SchoolModuleCode) => !!modules && canWriteModule(modules, code);
   const canReadAcademic = permission("institution.academic.read") && readable("academic");
   const canManageAcademic = permission("institution.academic.manage") && writable("academic");
   const canReadMembers = permission("institution.members.read");

@@ -1,6 +1,7 @@
 using FluentValidation;
 using Hisraa.Api.Common;
 using Hisraa.Api.Contracts;
+using Hisraa.Api.Security;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Microsoft.AspNetCore.Authorization;
@@ -12,6 +13,7 @@ namespace Hisraa.Api.Controllers;
 /// Ubicación en cursos: asigna sección a reinscritos e inscritos aceptados del año, respetando grado y cupos.
 /// </summary>
 [ApiController]
+[RequiresModule("enrollments")]
 [Route("api/tenant/placements")]
 public sealed class PlacementsController(IPlacementService placementService) : ControllerBase
 {

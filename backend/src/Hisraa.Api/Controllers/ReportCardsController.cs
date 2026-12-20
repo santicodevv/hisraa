@@ -1,6 +1,7 @@
 using FluentValidation;
 using Hisraa.Api.Common;
 using Hisraa.Api.Contracts;
+using Hisraa.Api.Security;
 using Hisraa.Modules.Modules.ReportCards.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Microsoft.AspNetCore.Authorization;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hisraa.Api.Controllers;
 
 [ApiController]
+[RequiresModule("reportcards")]
 [Route("api/tenant/report-cards")]
 [Authorize]
 public sealed class ReportCardsController(IReportCardsService reportCardsService) : ControllerBase

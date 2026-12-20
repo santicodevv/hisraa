@@ -60,7 +60,7 @@ export function ModuleSelector({
               </div>
               <span className="text-xs font-bold">{mod.name}</span>
               <span className="text-muted mt-1.5 text-[11px] leading-5">
-                {moduleDescriptions[mod.code]}
+                {moduleDescriptions[mod.code] ?? mod.name}
               </span>
               {!mod.available ? (
                 <span className="mt-3 self-start rounded bg-slate-200 px-2 py-1 text-[11px] text-slate-600">

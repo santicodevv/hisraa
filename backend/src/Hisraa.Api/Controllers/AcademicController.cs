@@ -1,6 +1,7 @@
 using FluentValidation;
 using Hisraa.Api.Common;
 using Hisraa.Api.Contracts;
+using Hisraa.Api.Security;
 using Hisraa.Modules.Modules.Academic.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Microsoft.AspNetCore.Authorization;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hisraa.Api.Controllers;
 
 [ApiController]
+[RequiresModule("academic")]
 [Route("api/tenant/academic")]
 public sealed class AcademicController(
     IAcademicStructureService academicStructureService,
@@ -33,6 +35,7 @@ public sealed class AcademicController(
     /// Solo expone código y fechas; cualquier miembro del colegio lo necesita para trabajar por año.
     /// </summary>
     [HttpGet("years/options")]
+    [SkipModuleCheck]
     [Authorize(Policy = PermissionCatalog.InstitutionContextRead)]
     public async Task<ActionResult<SchoolYearOptionsDto>> ListYearOptions(CancellationToken cancellationToken)
     {

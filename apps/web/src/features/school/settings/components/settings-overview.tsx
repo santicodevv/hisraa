@@ -4,6 +4,11 @@ import { Badge } from "@/components/ui/badge";
 import type { InstitutionProfileDto, TenantContextDto } from "@/lib/api/types";
 import { institutionLogoUrl } from "@/features/school/api/school-api";
 import type { ModuleAccess } from "@/features/subscriptions/schemas/subscription-schemas";
+import {
+  isModuleHidden,
+  moduleState,
+  type SchoolModuleCode,
+} from "@/features/school/modules/module-access";
 import { SchoolProfileForm } from "./school-profile-form";
 import styles from "./settings-overview.module.css";
 
@@ -32,7 +37,10 @@ export function SettingsOverview({
   canEditProfile?: boolean;
   csrfToken?: string;
 }) {
-  const canManagePolicies = context.permissions.includes("institution.academic.manage");
+  // Las reglas de calificación pertenecen al módulo de evaluación.
+  const canManagePolicies =
+    context.permissions.includes("institution.academic.manage") &&
+    !isModuleHidden(modules, "grading");
   const name = userName || "Usuario autenticado";
   const initials = name
     .trim()
@@ -221,28 +229,36 @@ export function SettingsOverview({
               </p>
             </header>
             <p className={styles.legend}>
-              Disponible permite consultar y guardar. Solo consulta permite ver la información. Tus
-              roles determinan qué tareas puedes realizar en cada herramienta.
+              Disponible permite consultar y guardar. Solo consulta permite ver la información. No
+              habilitada significa que tu colegio no la tiene contratada y no aparece en el portal.
+              Tus roles determinan qué tareas puedes realizar en cada herramienta.
             </p>
             {modules ? (
               modules.length > 0 ? (
                 <ul className={styles.tools}>
-                  {modules.map((module) => (
-                    <li key={module.code}>
-                      <span>{module.name}</span>
-                      <Badge
-                        variant={
-                          module.canWrite ? "success" : module.canRead ? "warning" : "secondary"
-                        }
-                      >
-                        {module.canWrite
-                          ? "Disponible"
-                          : module.canRead
-                            ? "Solo consulta"
-                            : "No habilitada"}
-                      </Badge>
-                    </li>
-                  ))}
+                  {modules.map((module) => {
+                    const state = moduleState(modules, module.code as SchoolModuleCode);
+                    return (
+                      <li key={module.code}>
+                        <span>{module.name}</span>
+                        <Badge
+                          variant={
+                            state === "Enabled"
+                              ? "success"
+                              : state === "ReadOnly"
+                                ? "warning"
+                                : "secondary"
+                          }
+                        >
+                          {state === "Enabled"
+                            ? "Disponible"
+                            : state === "ReadOnly"
+                              ? "Solo consulta"
+                              : "No habilitada"}
+                        </Badge>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className={styles.empty}>No hay herramientas disponibles para mostrar.</p>

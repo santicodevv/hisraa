@@ -1,6 +1,7 @@
 using FluentValidation;
 using Hisraa.Api.Common;
 using Hisraa.Api.Contracts;
+using Hisraa.Api.Security;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Microsoft.AspNetCore.Authorization;
@@ -13,6 +14,7 @@ namespace Hisraa.Api.Controllers;
 /// el docente solo las asignaturas que imparte en la sección actual de cada estudiante.
 /// </summary>
 [ApiController]
+[RequiresModule("enrollments")]
 [Route("api/tenant/pending-exams")]
 public sealed class PendingExamsController(IReinscriptionService reinscriptionService) : ControllerBase
 {

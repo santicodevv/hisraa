@@ -76,7 +76,26 @@ describe("configuración del colegio", () => {
     expect(result).not.toContain('href="/members"');
     expect(result).not.toContain("Permisos");
     expect(mocks.api).toHaveBeenCalledWith("/api/tenant/settings/profile");
-    expect(mocks.capabilities).not.toHaveBeenCalled();
+  });
+
+  it("oculta Reglas de calificación si el colegio no tiene el módulo de evaluación", async () => {
+    mocks.capabilities.mockResolvedValue({
+      ok: true,
+      data: {
+        modules: [
+          {
+            code: "grading",
+            name: "Evaluación",
+            canRead: false,
+            canWrite: false,
+            state: "Disabled",
+          },
+        ],
+      },
+    });
+    const result = await html();
+    expect(result).not.toContain("Reglas de calificación");
+    expect(result).not.toContain('href="/settings/policies"');
   });
 
   it("muestra solo lectura sin institution.settings.manage y oculta enlaces no autorizados", async () => {
@@ -99,15 +118,14 @@ describe("configuración del colegio", () => {
     expect(mocks.api).not.toHaveBeenCalled();
   });
 
-  it("muestra el acceso personal sin consultar perfil ni herramientas", async () => {
+  it("muestra el acceso personal sin consultar el perfil", async () => {
     const result = await html(false, "access");
     expect(result).toContain("Persona de prueba");
     expect(result).toContain("Administrador");
     expect(mocks.api).not.toHaveBeenCalled();
-    expect(mocks.capabilities).not.toHaveBeenCalled();
   });
 
-  it("consulta herramientas únicamente en su categoría", async () => {
+  it("en herramientas no consulta el perfil", async () => {
     expect(await html(false, "tools")).toContain("Calificaciones");
     expect(mocks.capabilities).toHaveBeenCalledTimes(1);
     expect(mocks.api).not.toHaveBeenCalled();
@@ -116,7 +134,6 @@ describe("configuración del colegio", () => {
   it("una categoría desconocida o permissions vuelve al colegio", async () => {
     expect(await html(false, "permissions")).toContain("Colegio de prueba");
     expect(await html(false, "unknown")).toContain("Colegio de prueba");
-    expect(mocks.capabilities).not.toHaveBeenCalled();
   });
 
   it("no carga datos ni muestra configuración sin contexto institucional", async () => {

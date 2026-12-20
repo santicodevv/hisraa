@@ -25,6 +25,30 @@ public sealed class CommercialRulesTests
         Assert.All(access, x => Assert.False(x.CanWrite));
         Assert.All(access.Where(x => x.Code != "moodle"), x => Assert.True(x.CanRead));
     }
+    [Theory]
+    [InlineData("Expired")]
+    [InlineData("Suspended")]
+    public void InactiveSubscription_MarksContractedModulesReadOnly(string status)
+    {
+        var access = ProductModuleCatalog.Resolve(["students", "academic", "enrollments", "attendance"], status);
+        Assert.Equal(ModuleStates.ReadOnly, access.Single(x => x.Code == "attendance").State);
+        Assert.Equal(ModuleStates.Disabled, access.Single(x => x.Code == "grading").State);
+    }
+    [Fact]
+    public void NotContractedModule_IsDisabled_AndNotReadable()
+    {
+        var access = ProductModuleCatalog.Resolve(["students", "academic", "enrollments", "grading"], "Active");
+        var attendance = access.Single(x => x.Code == "attendance");
+        Assert.Equal(ModuleStates.Disabled, attendance.State);
+        Assert.False(attendance.CanRead);
+        Assert.False(attendance.CanWrite);
+        Assert.Equal("Módulo no habilitado para este colegio.", attendance.Reason);
+        var grading = access.Single(x => x.Code == "grading");
+        Assert.Equal(ModuleStates.Enabled, grading.State);
+        Assert.True(grading.CanRead);
+        Assert.True(grading.CanWrite);
+        Assert.Null(grading.Reason);
+    }
     [Fact]
     public void DisabledDependency_BlocksDownstream_AndMoodleRemainsUnavailable()
     {

@@ -1,6 +1,7 @@
 using FluentValidation;
 using Hisraa.Api.Common;
 using Hisraa.Api.Contracts;
+using Hisraa.Api.Security;
 using Hisraa.Modules.Modules.Files.Contracts;
 using Hisraa.Modules.Modules.Students.Contracts;
 using Hisraa.SharedKernel.Authorization;
@@ -13,6 +14,7 @@ namespace Hisraa.Api.Controllers;
 /// Gestión de requisitos documentales de inscripción (MINERD/RD) y entregas verificables del expediente estudiantil.
 /// </summary>
 [ApiController]
+[RequiresModule("students")]
 [Route("api/tenant/students")]
 public sealed class StudentDocumentsController(
     IStudentDocumentService documentService) : ControllerBase
