@@ -4,7 +4,11 @@ import { Badge } from "@/components/ui/badge";
 import type { InstitutionProfileDto, TenantContextDto } from "@/lib/api/types";
 import { institutionLogoUrl } from "@/features/school/api/school-api";
 import type { ModuleAccess } from "@/features/subscriptions/schemas/subscription-schemas";
-import { moduleState, type SchoolModuleCode } from "@/features/school/modules/module-access";
+import {
+  isModuleHidden,
+  moduleState,
+  type SchoolModuleCode,
+} from "@/features/school/modules/module-access";
 import { SchoolProfileForm } from "./school-profile-form";
 import styles from "./settings-overview.module.css";
 
@@ -33,7 +37,10 @@ export function SettingsOverview({
   canEditProfile?: boolean;
   csrfToken?: string;
 }) {
-  const canManagePolicies = context.permissions.includes("institution.academic.manage");
+  // Las reglas de calificación pertenecen al módulo de evaluación.
+  const canManagePolicies =
+    context.permissions.includes("institution.academic.manage") &&
+    !isModuleHidden(modules, "grading");
   const name = userName || "Usuario autenticado";
   const initials = name
     .trim()
