@@ -26,7 +26,7 @@
 | ---- | ------------------------------------ | ------------------------------------- | ---- | -------------- | ---------- |
 | P    | Rediseño de Carga docente (previa)   | `feat/KNO-60-teacher-load-redesign`   | #109 | ✅ Terminada   | —          |
 | 0    | Módulos que se apagan de verdad      | `feat/KNO-60-module-gating`           | #110 | ✅ Terminada   | P          |
-| 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-tracks-catalog` | #PR  | 👀 En revisión | 0          |
+| 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-tracks-catalog` | #111 | 👀 En revisión | 0          |
 | 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | —    | ⬜ Pendiente   | 1          |
 | 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | —    | ⬜ Pendiente   | 2          |
 | 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | —    | ⬜ Pendiente   | 3          |
@@ -444,4 +444,4 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | 2026-12-19 | Fase P mergeada (#109).                                                                                                    |
 | 2026-12-19 | Fase 0: PR #110 abierto. Decisión: un módulo sin una dependencia contratada queda `Disabled` (oculto), no en solo lectura. |
 | 2026-12-20 | Fase 0 mergeada (#110).                                                                                                    |
-| 2026-12-20 | Fase 1: PR #PR abierto. Probada en el navegador con tbccaminando (datos de prueba retirados). Decisiones: la vista Técnicas se lee con `institution.academic.grades.read` (el docente no la ve); las migraciones locales se aplican con `hisraa_migrator`, como indica el README. |
+| 2026-12-20 | Fase 1: PR #111 abierto. Probada en el navegador con tbccaminando (datos de prueba retirados). Decisiones: la vista Técnicas se lee con `institution.academic.grades.read` (el docente no la ve); las migraciones locales se aplican con `hisraa_migrator`, como indica el README. |
