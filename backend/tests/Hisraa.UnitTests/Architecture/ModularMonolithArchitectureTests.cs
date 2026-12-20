@@ -19,6 +19,7 @@ public sealed class ModularMonolithArchitectureTests
         "Attendance",
         "Grading",
         "ReportCards",
+        "TechnicalTracks",
         "Authorization",
         "SupportAccess",
         "Audit",

@@ -29,6 +29,7 @@ public static class ProductModuleCatalog
         new("attendance", "Asistencia", ["enrollments"], true),
         new("grading", "Evaluación", ["enrollments"], true),
         new("reportcards", "Boletas", ["grading"], true),
+        new("technical", "Técnicas (politécnico)", ["academic", "enrollments"], true),
         new("moodle", "Integración Moodle", ["enrollments", "grading"], false)
     ];
     public static bool IsValidSelection(IEnumerable<string> modules)

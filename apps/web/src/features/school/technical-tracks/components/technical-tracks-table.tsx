@@ -1,0 +1,93 @@
+"use client";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { TechnicalTrackDto } from "../schemas/technical-track-schemas";
+import { formatCapacity, formatTrackStatus, summarizePlans } from "../schemas/technical-track-view";
+
+export function TechnicalTracksTable({
+  rows,
+  canManage,
+  onEdit,
+  onPlan,
+}: {
+  rows: readonly TechnicalTrackDto[];
+  canManage: boolean;
+  onEdit: (track: TechnicalTrackDto) => void;
+  onPlan: (track: TechnicalTrackDto) => void;
+}) {
+  return (
+    <div className="animate-fade-in-up overflow-x-auto">
+      <Table>
+        <TableHeader className="school:bg-school-surface school:border-t-0">
+          <TableRow>
+            <TableHead>Código</TableHead>
+            <TableHead>Nombre</TableHead>
+            <TableHead>Cupo</TableHead>
+            <TableHead>Estado</TableHead>
+            <TableHead>Plan por grado</TableHead>
+            <TableHead>
+              <span className="sr-only">Acciones de la técnica</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((track) => (
+            <TableRow key={track.id}>
+              <TableCell className="font-semibold">{track.code}</TableCell>
+              <TableCell>{track.name}</TableCell>
+              <TableCell>{formatCapacity(track.capacity)}</TableCell>
+              <TableCell>
+                <Badge variant={track.isActive ? "success" : "secondary"}>
+                  {formatTrackStatus(track.isActive)}
+                </Badge>
+              </TableCell>
+              <TableCell>
+                {track.plans.length === 0 ? (
+                  <span className="text-[#94a3b8]">Sin grados</span>
+                ) : (
+                  <ul className="m-0 grid list-none gap-0.5 p-0 text-sm">
+                    {summarizePlans(track.plans).map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+              </TableCell>
+              <TableCell>
+                <div className="flex items-center justify-end gap-2">
+                  {canManage && (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Plan de ${track.name}`}
+                        onClick={() => onPlan(track)}
+                      >
+                        Plan
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Editar técnica ${track.name}`}
+                        onClick={() => onEdit(track)}
+                      >
+                        Editar
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}

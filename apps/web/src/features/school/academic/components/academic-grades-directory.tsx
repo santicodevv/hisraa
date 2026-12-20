@@ -11,6 +11,7 @@ import { AcademicYearFilter } from "./academic-filters";
 import type { AcademicState } from "../hooks/use-academic-workspace";
 import type { SectionTutorEntry } from "../hooks/use-section-tutor";
 import { SectionTutorSummary } from "./section-tutor-summary";
+import { useTechnicalHidden } from "../../modules/technical-module-context";
 import styles from "./academic.module.css";
 
 type StageFilterValue = "all" | EducationalStage;
@@ -33,6 +34,7 @@ export function AcademicGradesDirectory({
   onManageTutor?: (sectionId: string) => void;
   tutors?: Record<string, SectionTutorEntry>;
 }) {
+  const technicalHidden = useTechnicalHidden();
   const stageFilter = (s.stageFilter ?? "all") as StageFilterValue;
   const allGrades = s.overview.gradeLevels;
   const stageCounts: Record<StageFilterValue, number> = {
@@ -129,7 +131,7 @@ export function AcademicGradesDirectory({
                     <span className={styles.gradeItemMeta}>
                       {item.code} · {getEducationalStageMeta(item.stage).label}
                       {item.cycle ? ` · ${getGradeCycleMeta(item.cycle).label}` : ""}
-                      {item.modality && item.modality !== "General"
+                      {!technicalHidden && item.modality && item.modality !== "General"
                         ? ` · ${getGradeModalityMeta(item.modality).label}`
                         : ""}
                     </span>

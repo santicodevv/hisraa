@@ -2,8 +2,8 @@
 
 **Ticket:** KNO-60
 **Creado:** 19 de diciembre de 2026
-**Última actualización:** 19 de diciembre de 2026
-**Estado general:** 🟡 Análisis terminado. Falta aprobar el plan y responder las preguntas abiertas (sección 9) antes de iniciar la Fase 1.
+**Última actualización:** 20 de diciembre de 2026
+**Estado general:** 🟢 En marcha. Fases P y 0 terminadas; Fase 1 en revisión.
 
 ---
 
@@ -25,8 +25,8 @@
 | Fase | Nombre                               | Rama                                  | PR   | Estado         | Depende de |
 | ---- | ------------------------------------ | ------------------------------------- | ---- | -------------- | ---------- |
 | P    | Rediseño de Carga docente (previa)   | `feat/KNO-60-teacher-load-redesign`   | #109 | ✅ Terminada   | —          |
-| 0    | Módulos que se apagan de verdad      | `feat/KNO-60-module-gating`           | #110 | 👀 En revisión | P          |
-| 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-catalog`       | —    | ⬜ Pendiente   | 0          |
+| 0    | Módulos que se apagan de verdad      | `feat/KNO-60-module-gating`           | #110 | ✅ Terminada   | P          |
+| 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-tracks-catalog` | #PR  | 👀 En revisión | 0          |
 | 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | —    | ⬜ Pendiente   | 1          |
 | 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | —    | ⬜ Pendiente   | 2          |
 | 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | —    | ⬜ Pendiente   | 3          |
@@ -299,19 +299,19 @@ new("technical", "Técnicas (politécnico)", ["academic", "enrollments"], true)
 
 **Backend**
 
-- [ ] Módulo `technical` en `ProductModuleCatalog`, asociado en `CommercialWriteGuard`
-- [ ] Entidades `TechnicalTrack` y `TechnicalTrackSubject`, con migración, RLS (ENABLE + FORCE) y registro en `PostgresRlsPolicySql`
-- [ ] Servicio y endpoints: listar, crear y editar técnica; consultar y guardar el plan por grado
-- [ ] Validaciones: solo materias técnicas, solo grados `TechnicalProfessional`, código único y cupo ≥ 1 o vacío
-- [ ] El plan por grado (`grade_level_subjects`) solo ofrece materias generales cuando el módulo está activo
-- [ ] **Revisión del Multi-tenancy Guardian aprobada**
-- [ ] Pruebas de integración y de aislamiento (`colegio-a` / `colegio-b`)
+- [x] Módulo `technical` en `ProductModuleCatalog`, asociado en `CommercialWriteGuard`
+- [x] Entidades `TechnicalTrack` y `TechnicalTrackSubject`, con migración, RLS (ENABLE + FORCE) y registro en `PostgresRlsPolicySql`
+- [x] Servicio y endpoints: listar, crear y editar técnica; consultar y guardar el plan por grado
+- [x] Validaciones: solo materias técnicas, solo grados `TechnicalProfessional`, código único y cupo ≥ 1 o vacío
+- [x] El plan por grado (`grade_level_subjects`) solo ofrece materias generales cuando el módulo está activo
+- [x] **Revisión del Multi-tenancy Guardian aprobada**
+- [x] Pruebas de integración y de aislamiento (`colegio-a` / `colegio-b`)
 
 **Portal**
 
-- [ ] Ícono y descripción del módulo en la consola de plataforma
-- [ ] Vista **Académico → Técnicas**: lista con cupo, crear y editar, y diálogo "Plan de <técnica>" por grado
-- [ ] Sin el módulo: ocultar la casilla "Materia técnica", las etiquetas "Técnica" y la regla de técnica en promoción
+- [x] Ícono y descripción del módulo en la consola de plataforma
+- [x] Vista **Académico → Técnicas**: lista con cupo, crear y editar, y diálogo "Plan de <técnica>" por grado
+- [x] Sin el módulo: ocultar la casilla "Materia técnica", las etiquetas "Técnica" y la regla de técnica en promoción
 
 **Listo cuando:** un colegio con el módulo crea "Informática" con cupo 45 y su plan para 4.º, 5.º y 6.º. Un colegio sin el módulo no ve nada técnico, y todo lo demás funciona igual.
 
@@ -425,7 +425,7 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | #   | Pregunta                                                                                            | Supuesto                              | Respuesta |
 | --- | --------------------------------------------------------------------------------------------------- | ------------------------------------- | --------- |
 | 1   | ¿El cupo (ej. Informática 45) es por grado o para los tres grados juntos?                           | **Por grado** (45 en 4.º, 45 en 5.º…) |           |
-| 2   | Sin el módulo, ¿se oculta "Modalidad" en el formulario de grados?                                   | Sí, se oculta y queda `General`       |           |
+| 2   | Sin el módulo, ¿se oculta "Modalidad" en el formulario de grados?                                   | Sí, se oculta y queda `General`       | Aplicado en Fase 1 (supuesto) |
 | 3   | Estudiante transferido a 5.º o 6.º: ¿se le asigna la técnica al inscribirlo, sin más?               | Sí                                    |           |
 | 4   | Si cambia de sección durante el año (de 4.º A a 4.º C), ¿mantiene su técnica?                       | Sí                                    |           |
 | 5   | Una materia que está en todas las técnicas (ej. Emprendimiento): ¿una clase por técnica o una sola? | **Una por técnica**                   |           |
@@ -443,3 +443,5 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | 2026-12-19 | Fase P: verificaciones completas en verde y PR #109 abierto hacia `develop`.                                               |
 | 2026-12-19 | Fase P mergeada (#109).                                                                                                    |
 | 2026-12-19 | Fase 0: PR #110 abierto. Decisión: un módulo sin una dependencia contratada queda `Disabled` (oculto), no en solo lectura. |
+| 2026-12-20 | Fase 0 mergeada (#110).                                                                                                    |
+| 2026-12-20 | Fase 1: PR #PR abierto. Probada en el navegador con tbccaminando (datos de prueba retirados). Decisiones: la vista Técnicas se lee con `institution.academic.grades.read` (el docente no la ve); las migraciones locales se aplican con `hisraa_migrator`, como indica el README. |

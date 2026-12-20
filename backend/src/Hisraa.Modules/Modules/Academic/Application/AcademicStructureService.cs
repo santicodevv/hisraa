@@ -3,6 +3,7 @@ using Hisraa.Modules.Modules.Academic.Contracts;
 using Hisraa.Modules.Modules.Academic.Domain;
 using Hisraa.Modules.Modules.Audit.Domain;
 using Hisraa.Modules.Modules.Authorization.Domain;
+using Hisraa.Modules.Modules.Entitlements.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Hisraa.SharedKernel.Results;
 using Hisraa.SharedKernel.Tenancy;
@@ -12,7 +13,8 @@ namespace Hisraa.Modules.Modules.Academic.Application;
 
 internal sealed partial class AcademicStructureService(
     ApplicationDbContext dbContext,
-    ITenantContextAccessor tenantContextAccessor) : IAcademicStructureService
+    ITenantContextAccessor tenantContextAccessor,
+    IEntitlementService entitlementService) : IAcademicStructureService
 {
     public async Task<AcademicStructureOverviewDto> GetOverviewAsync(
         CancellationToken cancellationToken = default)

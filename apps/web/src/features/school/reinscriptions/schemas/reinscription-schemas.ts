@@ -663,6 +663,8 @@ export function describePromotionSettings(
     | "useSpecialEvaluation"
     | "technicalFailureRepeats"
   >,
+  /** Sin el módulo de técnicas no se menciona la regla de materias técnicas. */
+  options: { technicalHidden?: boolean } = {},
 ): string[] {
   const lines = [
     rule.allowPendingSubjects
@@ -671,7 +673,7 @@ export function describePromotionSettings(
   ];
   if (rule.useSpecialEvaluation)
     lines.push("Con 1 o 2 materias reprobadas se aplica la evaluación especial (MINERD).");
-  if (rule.technicalFailureRepeats)
+  if (rule.technicalFailureRepeats && !options.technicalHidden)
     lines.push("Reprobar una materia técnica hace repetir el grado.");
   return lines;
 }

@@ -1,5 +1,12 @@
 import "server-only";
-import { canReadModule, canWriteModule, type SchoolModuleCode } from "../modules/module-access";
+import {
+  canReadModule,
+  canWriteModule,
+  isModuleHidden,
+  type SchoolModuleCode,
+} from "../modules/module-access";
+import { TechnicalModuleProvider } from "../modules/technical-module-context";
+import { TechnicalTracksWorkspace } from "../technical-tracks/components/technical-tracks-workspace";
 import { getWorkingYear } from "./working-year";
 import { schoolViewKey, getSchoolCapabilities, getSchoolContext } from "./school-context";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
@@ -29,6 +36,20 @@ export async function SchoolAcademicPage({ path = [] }: { path?: string[] } = {}
   const canReadAcademic = permission("institution.academic.read") && readable("academic");
   const canManageAcademic = permission("institution.academic.manage") && writable("academic");
   const canReadMembers = permission("institution.members.read");
+  const technicalHidden = isModuleHidden(modules, "technical");
+  if (path[1] === "technical-tracks") {
+    return (
+      <SchoolPageAccess {...context} returnTo="/academic/technical-tracks" activeTab="academic">
+        {session && contextResult?.ok ? (
+          <TechnicalTracksWorkspace
+            csrfToken={session.csrfToken}
+            canRead={permission("institution.academic.grades.read") && readable("technical")}
+            canManage={permission("institution.academic.manage") && writable("technical")}
+          />
+        ) : null}
+      </SchoolPageAccess>
+    );
+  }
   const canReadEnrollments = permission("institution.enrollments.read") && readable("enrollments");
   const [overviewResult, membersResult, capacitiesResult] = await Promise.all([
     canReadAcademic
@@ -51,48 +72,50 @@ export async function SchoolAcademicPage({ path = [] }: { path?: string[] } = {}
   return (
     <SchoolPageAccess {...context} returnTo={"/" + path.join("/")} activeTab="academic">
       {session && contextResult?.ok ? (
-        <AcademicWorkspace
-          key={schoolViewKey(
-            path,
-            overviewResult,
-            membersResult,
-            capacitiesResult,
-            capabilities,
-            contextResult.data.permissions,
-          )}
-          path={path}
-          initialOverview={overviewResult?.ok ? overviewResult.data : EMPTY_OVERVIEW}
-          workingYearId={working.selectedYearId}
-          initialProblem={initialProblem}
-          members={
-            membersResult?.ok
-              ? membersResult.data.map(({ membershipId, displayName, status, roles }) => ({
-                  membershipId,
-                  displayName,
-                  status,
-                  roles,
-                }))
-              : []
-          }
-          csrfToken={session.csrfToken}
-          canReadAcademic={canReadAcademic}
-          canManageAcademic={canManageAcademic}
-          canReadMembers={canReadMembers}
-          membersAvailable={membersResult?.ok === true}
-          overviewAvailable={overviewResult?.ok === true}
-          canReadEnrollments={canReadEnrollments}
-          initialSectionCapacities={
-            capacitiesResult?.ok
-              ? capacitiesResult.data.sectionCapacities.map(
-                  ({ sectionId, capacity, activeEnrollmentsCount }) => ({
-                    sectionId,
-                    capacity,
-                    activeEnrollmentsCount,
-                  }),
-                )
-              : null
-          }
-        />
+        <TechnicalModuleProvider hidden={technicalHidden}>
+          <AcademicWorkspace
+            key={schoolViewKey(
+              path,
+              overviewResult,
+              membersResult,
+              capacitiesResult,
+              capabilities,
+              contextResult.data.permissions,
+            )}
+            path={path}
+            initialOverview={overviewResult?.ok ? overviewResult.data : EMPTY_OVERVIEW}
+            workingYearId={working.selectedYearId}
+            initialProblem={initialProblem}
+            members={
+              membersResult?.ok
+                ? membersResult.data.map(({ membershipId, displayName, status, roles }) => ({
+                    membershipId,
+                    displayName,
+                    status,
+                    roles,
+                  }))
+                : []
+            }
+            csrfToken={session.csrfToken}
+            canReadAcademic={canReadAcademic}
+            canManageAcademic={canManageAcademic}
+            canReadMembers={canReadMembers}
+            membersAvailable={membersResult?.ok === true}
+            overviewAvailable={overviewResult?.ok === true}
+            canReadEnrollments={canReadEnrollments}
+            initialSectionCapacities={
+              capacitiesResult?.ok
+                ? capacitiesResult.data.sectionCapacities.map(
+                    ({ sectionId, capacity, activeEnrollmentsCount }) => ({
+                      sectionId,
+                      capacity,
+                      activeEnrollmentsCount,
+                    }),
+                  )
+                : null
+            }
+          />
+        </TechnicalModuleProvider>
       ) : null}
     </SchoolPageAccess>
   );

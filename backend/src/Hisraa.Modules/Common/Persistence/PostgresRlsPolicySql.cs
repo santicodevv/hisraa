@@ -321,6 +321,23 @@ public static partial class PostgresRlsPolicySql
         );
         """;
 
+    /// <summary>Catálogo de técnicas y su plan por grado: aislamiento estricto por colegio.</summary>
+    public static string BuildTechnicalTracksUpSql() => string.Join("\n", new[] { "technical_tracks", "technical_track_subjects" }.Select(table => $$"""
+        ALTER TABLE public.{{table}} ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE public.{{table}} FORCE ROW LEVEL SECURITY;
+        CREATE POLICY rls_{{table}}_tenant_isolation
+        ON public.{{table}}
+        FOR ALL USING (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        ) WITH CHECK (
+            public.app_execution_mode() = 'tenant'
+            AND public.app_current_tenant_id() IS NOT NULL
+            AND tenant_id = public.app_current_tenant_id()
+        );
+        """));
+
     public static string BuildGradeLevelSubjectsUpSql() => """
         ALTER TABLE public.grade_level_subjects ENABLE ROW LEVEL SECURITY;
         ALTER TABLE public.grade_level_subjects FORCE ROW LEVEL SECURITY;

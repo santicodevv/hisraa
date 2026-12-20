@@ -7,6 +7,7 @@ import {
   BookOpen,
   FileText,
   Puzzle,
+  Wrench,
   CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ const icons: Record<string, typeof Users> = {
   grading: BookOpen,
   reportcards: FileText,
   moodle: Puzzle,
+  technical: Wrench,
 };
 export function ModuleSelector({
   catalog,

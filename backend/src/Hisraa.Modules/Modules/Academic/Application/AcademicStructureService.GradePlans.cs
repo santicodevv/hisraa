@@ -77,14 +77,28 @@ internal sealed partial class AcademicStructureService
             return Result.Failure<GradePlanDto>(Error.NotFound("GradeLevel.NotFound", "El grado no existe en este colegio."));
         }
 
-        var known = await dbContext.Subjects.AsNoTracking()
+        var chosen = await dbContext.Subjects.AsNoTracking()
             .Where(s => s.TenantId == tenantId && subjectIds.Contains(s.Id))
-            .CountAsync(cancellationToken);
-        if (known != subjectIds.Count)
+            .Select(s => new { s.Id, s.IsTechnical })
+            .ToListAsync(cancellationToken);
+        if (chosen.Count != subjectIds.Count)
         {
             return Result.Failure<GradePlanDto>(Error.Validation(
                 "GradePlan.UnknownSubject",
                 "Una de las materias elegidas no existe en este colegio."));
+        }
+
+        // Con el módulo de técnicas, las materias técnicas se planifican en su técnica y no en el grado.
+        // Las que ya estaban en el plan se conservan para no romper la carga docente existente.
+        var currentIds = await dbContext.GradeLevelSubjects.AsNoTracking()
+            .Where(p => p.TenantId == tenantId && p.GradeLevelId == gradeLevelId)
+            .Select(p => p.SubjectId)
+            .ToListAsync(cancellationToken);
+        if (chosen.Any(s => s.IsTechnical && !currentIds.Contains(s.Id)) && await HasTechnicalModuleAsync(cancellationToken))
+        {
+            return Result.Failure<GradePlanDto>(Error.Validation(
+                "GradePlan.TechnicalSubject",
+                "Las materias técnicas se planifican en Académico → Técnicas, dentro del plan de cada técnica."));
         }
 
         var current = await dbContext.GradeLevelSubjects
@@ -267,5 +281,11 @@ internal sealed partial class AcademicStructureService
             rows.Sum(row => row.PlannedCount - row.CoveredCount),
             gradeIds.Count(id => !plans[id].Any()),
             items));
+    }
+
+    private async Task<bool> HasTechnicalModuleAsync(CancellationToken cancellationToken)
+    {
+        var access = await entitlementService.GetCurrentAsync(cancellationToken);
+        return access.Modules.Any(m => m.Code == "technical" && m.CanRead);
     }
 }

@@ -233,3 +233,18 @@ export function teacherCourses<
   }
   return courses;
 }
+
+/**
+ * Materias que ofrece el plan del grado. Con el módulo de técnicas las técnicas se planifican en
+ * Académico → Técnicas, así que solo se ofrecen las generales (más las técnicas que el plan ya
+ * tenga, para poder quitarlas).
+ */
+export function planSelectableSubjects<T extends { id: string; isTechnical?: boolean }>(
+  subjects: readonly T[],
+  technicalHidden: boolean,
+  draft: readonly string[],
+): T[] {
+  return technicalHidden
+    ? [...subjects]
+    : subjects.filter((subject) => !subject.isTechnical || draft.includes(subject.id));
+}

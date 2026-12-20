@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SchoolAcademicPage } from "./academic-page";
+import { TechnicalModuleProvider } from "../modules/technical-module-context";
 
 const mocks = vi.hoisted(() => ({ context: vi.fn(), capabilities: vi.fn(), api: vi.fn() }));
 vi.mock("server-only", () => ({}));
@@ -59,7 +60,16 @@ function capabilities(canRead = true, canWrite = true) {
 }
 function workspace(page: ReactElement<{ children: ReactElement<Record<string, unknown>> | null }>) {
   if (!page.props.children) throw new Error("Se esperaba una vista escolar autenticada.");
-  return page.props.children.props;
+  const child = page.props.children;
+  // La vista va envuelta en el proveedor que indica si el módulo de técnicas está oculto.
+  return child.type === TechnicalModuleProvider
+    ? (child.props.children as ReactElement<Record<string, unknown>>).props
+    : child.props;
+}
+function providerHidden(
+  page: ReactElement<{ children: ReactElement<{ hidden?: boolean }> | null }>,
+) {
+  return page.props.children?.props.hidden;
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -101,6 +111,51 @@ describe("autorización y disponibilidad de la carga académica", () => {
     const props = workspace(await SchoolAcademicPage());
     expect(mocks.api).not.toHaveBeenCalled();
     expect(props.canReadAcademic).toBe(false);
+  });
+  it("oculta lo técnico cuando el colegio no contrató el módulo y no lo oculta si no se sabe", async () => {
+    expect(providerHidden(await SchoolAcademicPage())).toBe(true);
+    mocks.capabilities.mockResolvedValue({
+      ok: true,
+      data: {
+        modules: [
+          { code: "academic", canRead: true, canWrite: true },
+          { code: "technical", canRead: true, canWrite: true },
+        ],
+      },
+    });
+    expect(providerHidden(await SchoolAcademicPage())).toBe(false);
+    mocks.capabilities.mockResolvedValue({ ok: false, problem: { title: "x", status: 500 } });
+    expect(providerHidden(await SchoolAcademicPage())).toBe(false);
+  });
+  it("la pantalla de técnicas exige permiso de lectura y módulo, y la gestión exige ambos de escritura", async () => {
+    const technical = (canWrite: boolean) => ({
+      ok: true,
+      data: {
+        modules: [
+          { code: "academic", canRead: true, canWrite: true },
+          { code: "technical", canRead: true, canWrite },
+        ],
+      },
+    });
+    mocks.context.mockResolvedValue(context([...permissions, "institution.academic.grades.read"]));
+    mocks.capabilities.mockResolvedValue(technical(true));
+    const page = await SchoolAcademicPage({ path: ["academic", "technical-tracks"] });
+    expect(workspace(page)).toMatchObject({ canRead: true, canManage: true });
+    expect(mocks.api).not.toHaveBeenCalled();
+    mocks.capabilities.mockResolvedValue(technical(false));
+    expect(
+      workspace(await SchoolAcademicPage({ path: ["academic", "technical-tracks"] })),
+    ).toMatchObject({ canRead: true, canManage: false });
+    mocks.capabilities.mockResolvedValue(capabilities());
+    expect(
+      workspace(await SchoolAcademicPage({ path: ["academic", "technical-tracks"] })),
+    ).toMatchObject({ canRead: false, canManage: false });
+    // El docente (solo lectura académica general) no consulta el catálogo de técnicas.
+    mocks.context.mockResolvedValue(context(["institution.academic.read"]));
+    mocks.capabilities.mockResolvedValue(technical(true));
+    expect(
+      workspace(await SchoolAcademicPage({ path: ["academic", "technical-tracks"] })),
+    ).toMatchObject({ canRead: false });
   });
   it("conserva lectura histórica sin ofrecer gestión cuando canWrite es falso", async () => {
     mocks.capabilities.mockResolvedValue(capabilities(true, false));

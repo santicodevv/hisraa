@@ -21,6 +21,7 @@ import type { TeacherGradingWorkspaceDto } from "../grading/schemas/grading-type
 import { getAttendanceAccess } from "./attendance-access";
 import { getGradingAccess } from "./grading-access";
 import { isModuleHidden } from "../modules/module-access";
+import { TechnicalModuleProvider } from "../modules/technical-module-context";
 import { getSchoolCapabilities, getSchoolContext, schoolViewKey } from "./school-context";
 
 export interface SchoolCoursesPageProps {
@@ -54,6 +55,9 @@ export async function SchoolCoursesPage({
   const capabilities = fetchable && sectionId ? await getSchoolCapabilities() : null;
   const promotionEnabled =
     !!capabilities?.ok && !isModuleHidden(capabilities.data.modules, "enrollments");
+  const technicalHidden = capabilities?.ok
+    ? isModuleHidden(capabilities.data.modules, "technical")
+    : false;
   const detailResult =
     fetchable && sectionId
       ? await serverApiFetch<CourseDetailDto>(courseDetailPath(sectionId))
@@ -97,15 +101,17 @@ export async function SchoolCoursesPage({
     >
       {session && contextResult?.ok ? (
         sectionId ? (
-          <CourseDetailWorkspace
-            key={schoolViewKey(["courses", sectionId], result, grading)}
-            detail={detailResult?.ok ? detailResult.data : null}
-            problem={problem}
-            csrfToken={session.csrfToken}
-            attendance={attendance}
-            grading={grading}
-            promotionEnabled={promotionEnabled}
-          />
+          <TechnicalModuleProvider hidden={technicalHidden}>
+            <CourseDetailWorkspace
+              key={schoolViewKey(["courses", sectionId], result, grading)}
+              detail={detailResult?.ok ? detailResult.data : null}
+              problem={problem}
+              csrfToken={session.csrfToken}
+              attendance={attendance}
+              grading={grading}
+              promotionEnabled={promotionEnabled}
+            />
+          </TechnicalModuleProvider>
         ) : (
           <CourseListWorkspace
             key={schoolViewKey(["courses"], result)}

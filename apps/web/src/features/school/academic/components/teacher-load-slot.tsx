@@ -1,5 +1,6 @@
 import { ArrowLeftRight, Plus, UserMinus, X } from "lucide-react";
 import { Select } from "@/components/ui/select";
+import { useTechnicalHidden } from "../../modules/technical-module-context";
 import { getInitials } from "../schemas/academic-schemas";
 import {
   sectionTitle,
@@ -29,6 +30,7 @@ export function TeacherLoadSlot({
   teachers: ReadonlyArray<{ value: string; label: string }>;
   canManage: boolean;
 }) {
+  const technicalHidden = useTechnicalHidden();
   const key = slotKey(section.sectionId, slot.subjectId);
   const busy = board.busyKey === key;
   const picking = board.picking === key;
@@ -43,7 +45,7 @@ export function TeacherLoadSlot({
     >
       <span className={styles.slotSubject}>
         {slot.subjectName}
-        {slot.isTechnical && <span className={styles.tag}>Técnica</span>}
+        {slot.isTechnical && !technicalHidden && <span className={styles.tag}>Técnica</span>}
         {!slot.inPlan && (
           <span className={styles.tag} data-tone="warning">
             Fuera del plan

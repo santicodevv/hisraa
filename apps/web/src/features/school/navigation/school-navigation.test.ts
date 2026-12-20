@@ -76,6 +76,33 @@ describe("navegación escolar", () => {
     expect(paths.some((path) => path.startsWith("/academic"))).toBe(false);
   });
 
+  it("Técnicas solo existe si el colegio contrató el módulo", () => {
+    const permissions = ["institution.academic.grades.read"];
+    const state = (code: string, enabled: boolean): ModuleAccess =>
+      ({
+        code,
+        state: enabled ? "Enabled" : "Disabled",
+        canRead: enabled,
+        canWrite: enabled,
+      }) as ModuleAccess;
+    const hrefs = (modules?: ModuleAccess[] | null) =>
+      getSchoolNavigationItems(permissions, [], modules).map((item) => item.href);
+    expect(hrefs([state("academic", true), state("technical", true)])).toContain(
+      "/academic/technical-tracks",
+    );
+    expect(hrefs([state("academic", true), state("technical", false)])).not.toContain(
+      "/academic/technical-tracks",
+    );
+    expect(hrefs([state("academic", true)])).not.toContain("/academic/technical-tracks");
+    expect(hrefs(null)).toContain("/academic/technical-tracks");
+    expect(
+      getHiddenModuleNavItem("/academic/technical-tracks", [state("academic", true)])?.label,
+    ).toBe("Técnicas");
+    expect(
+      getHiddenModuleNavItem("/academic/technical-tracks", [state("technical", true)]),
+    ).toBeNull();
+  });
+
   it("muestra cada pestaña académica por separado", () => {
     const paths = getSchoolNavigationItems(["institution.academic.subjects.read"]).map(
       (item) => item.href,
