@@ -564,3 +564,34 @@ public sealed class RefreshTokenRequestValidator : AbstractValidator<RefreshToke
 }
 
 
+
+public sealed record SaveTechnicalTrackRequest(string Code, string Name, int? Capacity, bool? IsActive);
+
+public sealed class SaveTechnicalTrackRequestValidator : AbstractValidator<SaveTechnicalTrackRequest>
+{
+    public SaveTechnicalTrackRequestValidator()
+    {
+        RuleFor(x => x.Code)
+            .Must(code => !string.IsNullOrWhiteSpace(code)).WithMessage("Escribe el código de la técnica.")
+            .MaximumLength(20).WithMessage("El código admite hasta 20 caracteres.");
+        RuleFor(x => x.Name)
+            .Must(name => !string.IsNullOrWhiteSpace(name)).WithMessage("Escribe el nombre de la técnica.")
+            .MaximumLength(120).WithMessage("El nombre admite hasta 120 caracteres.");
+        RuleFor(x => x.Capacity)
+            .InclusiveBetween(1, 1000).When(x => x.Capacity is not null)
+            .WithMessage("El cupo debe estar entre 1 y 1000, o quedar vacío para no tener límite.");
+    }
+}
+
+public sealed record UpdateTechnicalPlanRequest(IReadOnlyList<Guid>? SubjectIds);
+
+public sealed class UpdateTechnicalPlanRequestValidator : AbstractValidator<UpdateTechnicalPlanRequest>
+{
+    public UpdateTechnicalPlanRequestValidator()
+    {
+        RuleFor(x => x.SubjectIds)
+            .NotNull().WithMessage("Envía la lista de módulos técnicos del grado.")
+            .Must(ids => ids is null || ids.Count <= 30).WithMessage("Elige hasta 30 módulos técnicos para el grado.")
+            .Must(ids => ids is null || ids.All(id => id != Guid.Empty)).WithMessage("Uno de los módulos no es válido.");
+    }
+}

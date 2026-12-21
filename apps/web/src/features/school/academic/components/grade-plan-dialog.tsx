@@ -1,9 +1,11 @@
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { ActionDialog } from "@/components/shared/action-dialog";
+import { useTechnicalHidden } from "../../modules/technical-module-context";
 import {
   GRADE_PLAN_MAX_SUBJECTS,
   normalizePlanSearch,
+  planSelectableSubjects,
   removedWithTeacher,
 } from "../schemas/teacher-load";
 import type { TeacherLoadBoardState } from "../hooks/use-teacher-load-board";
@@ -19,10 +21,11 @@ export function GradePlanDialog({
   subjects: readonly SubjectDto[];
 }) {
   const [query, setQuery] = useState("");
+  const technicalHidden = useTechnicalHidden();
   const plan = board.plan;
   if (!plan) return null;
   const term = normalizePlanSearch(query);
-  const visible = subjects.filter(
+  const visible = planSelectableSubjects(subjects, technicalHidden, plan.draft).filter(
     (subject) =>
       !term ||
       normalizePlanSearch(subject.name).includes(term) ||
@@ -41,6 +44,11 @@ export function GradePlanDialog({
         Marca las materias que lleva este grado. Se aplica a todos sus cursos y se mantiene de un
         año al siguiente.
       </p>
+      {!technicalHidden && (
+        <p className={styles.planIntro}>
+          Las materias técnicas se planifican en Académico → Técnicas.
+        </p>
+      )}
       <label className={styles.search}>
         <Search size={15} aria-hidden="true" />
         <input

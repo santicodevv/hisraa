@@ -49,7 +49,7 @@ async function SchoolRouteContent({ params, searchParams }: RouteProps) {
   }
   if (
     area === "academic" &&
-    ["years", "grades", "sections", "subjects", "assignments"].includes(view) &&
+    ["years", "grades", "sections", "subjects", "assignments", "technical-tracks"].includes(view) &&
     (path.length === 2 || (action === "new" && path.length === 3))
   )
     return <SchoolAcademicPage path={path} />;

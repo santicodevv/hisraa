@@ -12,6 +12,7 @@ using Hisraa.Modules.Modules.ReportCards.Domain;
 using Hisraa.Modules.Modules.Students.Domain;
 using Hisraa.Modules.Modules.Subscriptions.Domain;
 using Hisraa.Modules.Modules.SupportAccess.Domain;
+using Hisraa.Modules.Modules.TechnicalTracks.Domain;
 using Hisraa.Modules.Modules.Tenants.Domain;
 using Hisraa.SharedKernel.Domain;
 using Hisraa.SharedKernel.Tenancy;
@@ -92,6 +93,10 @@ public sealed partial class ApplicationDbContext(
     public DbSet<TeacherAssignment> TeacherAssignments => Set<TeacherAssignment>();
     public DbSet<SectionTutorAssignment> SectionTutorAssignments => Set<SectionTutorAssignment>();
     public DbSet<GradeLevelSubject> GradeLevelSubjects => Set<GradeLevelSubject>();
+
+    // 8b. Técnicas (politécnico)
+    public DbSet<TechnicalTrack> TechnicalTracks => Set<TechnicalTrack>();
+    public DbSet<TechnicalTrackSubject> TechnicalTrackSubjects => Set<TechnicalTrackSubject>();
 
     // 9. Enrollments
     public DbSet<StudentEnrollment> StudentEnrollments => Set<StudentEnrollment>();
@@ -202,6 +207,10 @@ public sealed partial class ApplicationDbContext(
         modelBuilder.Entity<SectionTutorAssignment>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
         modelBuilder.Entity<GradeLevelSubject>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+        modelBuilder.Entity<TechnicalTrack>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+        modelBuilder.Entity<TechnicalTrackSubject>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<StudentEnrollment>()

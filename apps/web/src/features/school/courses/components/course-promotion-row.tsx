@@ -1,6 +1,7 @@
 import { Check, CircleCheck, CircleX, Lock, Star } from "lucide-react";
 import type { ReactNode } from "react";
 import { ProblemAlert } from "@/components/api/problem-alert";
+import { useTechnicalHidden } from "../../modules/technical-module-context";
 import { RECOVERY_STATUS_META } from "../../reinscriptions/schemas/reinscription-schemas";
 import {
   PROMOTION_RESULT_VARIANT,
@@ -34,6 +35,7 @@ export function CoursePromotionRow({
   index: number;
   state: CoursePromotionState;
 }) {
+  const technicalHidden = useTechnicalHidden();
   const id = row.enrollmentId;
   const blocked = isAwaitingGrades(row);
   const resolved = s.resolve(row);
@@ -85,7 +87,9 @@ export function CoursePromotionRow({
                 data-tone={current === "PromotedWithPending" ? "warning" : "neutral"}
               >
                 <span>{subject.name}</span>
-                {subject.isTechnical && <span className={styles.pTechTag}>Técnica</span>}
+                {subject.isTechnical && !technicalHidden && (
+                  <span className={styles.pTechTag}>Técnica</span>
+                )}
                 {subject.recoveryStatus && (
                   <span className="sr-only">
                     {RECOVERY_STATUS_META[subject.recoveryStatus].label}

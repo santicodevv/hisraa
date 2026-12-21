@@ -32,6 +32,8 @@ using Hisraa.Modules.Modules.Subscriptions.Application;
 using Hisraa.Modules.Modules.Subscriptions.Contracts;
 using Hisraa.Modules.Modules.SupportAccess.Application;
 using Hisraa.Modules.Modules.SupportAccess.Contracts;
+using Hisraa.Modules.Modules.TechnicalTracks.Application;
+using Hisraa.Modules.Modules.TechnicalTracks.Contracts;
 using Hisraa.Modules.Modules.Tenants.Application;
 using Hisraa.Modules.Modules.Tenants.Contracts;
 using Hisraa.SharedKernel.Tenancy;
@@ -123,6 +125,7 @@ public static class ModulesDependencyInjection
         services.AddScoped<IAuditWriter, AuditWriter>();
         services.AddScoped<IAuditQueryService, AuditQueryService>();
         services.AddScoped<IAcademicStructureService, AcademicStructureService>();
+        services.AddScoped<ITechnicalTrackService, TechnicalTrackService>();
         services.AddScoped<IStudentDirectoryService, StudentDirectoryService>();
         services.AddScoped<IGuardianIdentityDocumentService, GuardianIdentityDocumentService>();
         services.AddScoped<IStudentDocumentService, StudentDocumentService>();

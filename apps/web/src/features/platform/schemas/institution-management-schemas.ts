@@ -54,6 +54,7 @@ export const moduleDescriptions: Partial<Record<string, string>> = {
   grading: "Registro y revisión de calificaciones.",
   reportcards: "Consulta y emisión de resultados académicos.",
   moodle: "Conexión con el aula virtual del colegio.",
+  technical: "Técnicas de politécnico: cupo y plan de módulos por grado.",
 };
 export const provisionSchema = z.object({
   name: z.string().trim().min(3, "Indique al menos 3 caracteres.").max(160),

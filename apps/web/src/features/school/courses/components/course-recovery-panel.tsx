@@ -4,6 +4,7 @@ import { Info, RefreshCw } from "lucide-react";
 import { ProblemAlert } from "@/components/api/problem-alert";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTechnicalHidden } from "../../modules/technical-module-context";
 import { useCourseRecovery } from "../hooks/use-course-recovery";
 import {
   RECOVERY_STATUS_META,
@@ -150,6 +151,7 @@ export function CourseRecoveryPanel({
   csrfToken,
   leading,
 }: CourseRecoveryPanelProps) {
+  const technicalHidden = useTechnicalHidden();
   const s = useCourseRecovery(sectionId, subjectId, csrfToken);
   const data = s.data;
   const canEdit = Boolean(data?.canManage && data?.yearClosed);
@@ -166,7 +168,7 @@ export function CourseRecoveryPanel({
           <span className={styles.recSubtitle}>
             {!leading && `${subjectName} · `}
             {data ? `Año ${data.academicYearCode}` : "Recuperación de materia"}
-            {data?.isTechnical ? " · Técnica" : ""}
+            {data?.isTechnical && !technicalHidden ? " · Técnica" : ""}
           </span>
         </div>
         <button

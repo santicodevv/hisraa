@@ -27,7 +27,7 @@ Sus datos **no se borran**: si se vuelve a habilitar, reaparecen.
 
 El portal decide con un solo helper, `features/school/modules/module-access.ts`, y el menú declara el módulo de cada pestaña.
 
-Dependencias: matrículas requiere estudiantes y organización académica; asistencia y evaluación requieren matrículas; boletas requiere evaluación. Moodle requiere matrículas y evaluación, pero permanece no disponible hasta la etapa 4. No existe todavía sincronización Moodle ni pasarela de cobro.
+Dependencias: matrículas requiere estudiantes y organización académica; asistencia y evaluación requieren matrículas; boletas requiere evaluación; técnicas (`technical`, politécnico) requiere organización académica y matrículas. Moodle requiere matrículas y evaluación, pero permanece no disponible hasta la etapa 4. No existe todavía sincronización Moodle ni pasarela de cobro.
 
 ## Límites
 - Estudiantes activos: contar expedientes con IsActive; las reactivaciones también consumen cupo. Desactivar libera cupo.

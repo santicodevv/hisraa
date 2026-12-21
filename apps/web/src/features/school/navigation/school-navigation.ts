@@ -124,6 +124,15 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
   },
   {
     tab: "academic",
+    href: "/academic/technical-tracks",
+    module: "technical",
+    label: "Técnicas",
+    icon: "graduationCap",
+    group: "Académico",
+    permission: "institution.academic.grades.read",
+  },
+  {
+    tab: "academic",
     href: "/academic/assignments",
     module: "academic",
     label: "Carga docente",

@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Controller } from "react-hook-form";
+import { useTechnicalHidden } from "../../modules/technical-module-context";
 import { SchoolFormField } from "../../components/school-form-field";
 import {
   EDUCATIONAL_STAGE_OPTIONS,
@@ -11,6 +12,7 @@ import {
 import type { AcademicState } from "../hooks/use-academic-workspace";
 import styles from "./academic.module.css";
 export function GradeLevelFields({ state: s }: { state: AcademicState }) {
+  const technicalHidden = useTechnicalHidden();
   const f = s.gradeForm,
     e = f.formState.errors;
   return (
@@ -115,7 +117,7 @@ export function GradeLevelFields({ state: s }: { state: AcademicState }) {
             )}
           />
         </SchoolFormField>
-        {s.gradeStage === "Secondary" && s.gradeCycle === "SecondCycle" && (
+        {!technicalHidden && s.gradeStage === "Secondary" && s.gradeCycle === "SecondCycle" && (
           <SchoolFormField
             id="academic-grade-modality"
             label="Modalidad"

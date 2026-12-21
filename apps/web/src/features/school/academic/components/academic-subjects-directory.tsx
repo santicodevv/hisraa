@@ -12,6 +12,7 @@ import {
   TableBody,
   TableCell,
 } from "@/components/ui/table";
+import { useTechnicalHidden } from "../../modules/technical-module-context";
 import { SchoolPagination } from "../../components/school-pagination";
 import { useStudentDirectory } from "../../students/hooks/use-student-directory";
 import { AcademicIcon } from "./academic-icon";
@@ -24,6 +25,7 @@ export function AcademicSubjectsDirectory({
   state: AcademicState;
   canManage: boolean;
 }) {
+  const technicalHidden = useTechnicalHidden();
   const list = useStudentDirectory(s.filteredSubjects);
   return (
     <section className={styles.surface}>
@@ -87,7 +89,9 @@ export function AcademicSubjectsDirectory({
                     <TableCell>
                       <span className="inline-flex flex-wrap items-center gap-2">
                         {item.name}
-                        {item.isTechnical && <Badge variant="secondary">Técnica</Badge>}
+                        {item.isTechnical && !technicalHidden && (
+                          <Badge variant="secondary">Técnica</Badge>
+                        )}
                       </span>
                     </TableCell>
                     <TableCell>
@@ -136,7 +140,9 @@ export function AcademicSubjectsDirectory({
                 <div className="min-w-0 space-y-1">
                   <p className="text-school-body flex flex-wrap items-center gap-2 font-semibold">
                     {item.name}
-                    {item.isTechnical && <Badge variant="secondary">Técnica</Badge>}
+                    {item.isTechnical && !technicalHidden && (
+                      <Badge variant="secondary">Técnica</Badge>
+                    )}
                   </p>
                   <p className="text-school-small text-school-secondary">
                     {item.code} · {item.assignedSectionsCount} secciones asignadas

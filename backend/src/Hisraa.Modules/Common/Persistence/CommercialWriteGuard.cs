@@ -14,7 +14,7 @@ public sealed partial class ApplicationDbContext
     private string[] ChangedCommercialModules() => ChangeTracker.Entries()
         .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
         .Select(e => e.Entity.GetType().Namespace?.Split('.').ElementAtOrDefault(3))
-        .Select(m => m switch { "Students" => "students", "Academic" => "academic", "Enrollments" => "enrollments", "Attendance" => "attendance", "Grading" => "grading", "ReportCards" => "reportcards", _ => null })
+        .Select(m => m switch { "Students" => "students", "Academic" => "academic", "Enrollments" => "enrollments", "Attendance" => "attendance", "Grading" => "grading", "ReportCards" => "reportcards", "TechnicalTracks" => "technical", _ => null })
         .Where(m => m is not null).Cast<string>().Distinct().ToArray();
 
     private async Task ValidateCommercialWritesAsync(string[] modules, CancellationToken cancellationToken)

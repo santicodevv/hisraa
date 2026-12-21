@@ -5,7 +5,14 @@ import type {
 
 /** Códigos de módulo comercial que usa el portal escolar. */
 export type SchoolModuleCode =
-  "students" | "academic" | "enrollments" | "attendance" | "grading" | "reportcards" | "moodle";
+  | "students"
+  | "academic"
+  | "enrollments"
+  | "attendance"
+  | "grading"
+  | "reportcards"
+  | "moodle"
+  | "technical";
 
 type Modules = readonly ModuleAccess[] | null | undefined;
 
