@@ -1,7 +1,7 @@
 using Hisraa.Modules.Common.Persistence;
+using Hisraa.Modules.Modules.Academic.Domain;
 using Hisraa.Modules.Modules.Audit.Domain;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
-using Hisraa.Modules.Modules.Academic.Domain;
 using Hisraa.Modules.Modules.Enrollments.Domain;
 using Hisraa.Modules.Modules.Entitlements.Contracts;
 using Hisraa.Modules.Modules.TechnicalTracks.Contracts;
