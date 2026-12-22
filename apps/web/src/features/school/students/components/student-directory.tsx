@@ -7,6 +7,7 @@ import { StudentIcon } from "./student-icon";
 import { StudentDirectoryPagination } from "./student-directory-pagination";
 import { StudentDirectoryRow } from "./student-directory-row";
 import type { ReturnTypeOfStudents, StudentStatusFilter } from "../hooks/use-students-workspace";
+import { useTechnicalHidden } from "../../modules/technical-module-context";
 import styles from "./students.module.css";
 
 export function StudentDirectory({
@@ -16,6 +17,7 @@ export function StudentDirectory({
   state: ReturnTypeOfStudents;
   canCreate?: boolean;
 }) {
+  const technicalHidden = useTechnicalHidden();
   const list = useStudentDirectory(s.filteredStudents);
   const counts = summarizeStudentDirectory(s.directory.students);
   const href = (id: string) =>
@@ -26,6 +28,9 @@ export function StudentDirectory({
     { value: "active", label: `Activos (${counts.active})` },
     { value: "unassigned", label: `Sin matrícula (${counts.unassigned})` },
     { value: "inactive", label: `Inactivos (${counts.inactive})` },
+    ...(technicalHidden
+      ? []
+      : [{ value: "no-track" as const, label: `Sin técnica (${counts.withoutTrack})` }]),
   ];
 
   function handleStatusChange(nextStatus: StudentStatusFilter) {

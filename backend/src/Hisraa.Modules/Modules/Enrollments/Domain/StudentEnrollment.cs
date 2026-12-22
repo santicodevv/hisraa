@@ -60,6 +60,12 @@ public sealed class StudentEnrollment : TenantScopedEntity
 
     public DateTimeOffset EnrolledAtUtc { get; private set; }
 
+    /// <summary>
+    /// Técnica que cursa el estudiante este año (módulo "technical", grados Técnico-Profesional).
+    /// Vive en la matrícula para conservar el historial de cada año.
+    /// </summary>
+    public Guid? TechnicalTrackId { get; private set; }
+
     private StudentEnrollment()
     {
     }
@@ -75,7 +81,8 @@ public sealed class StudentEnrollment : TenantScopedEntity
         string? scholarshipNotes = null,
         string? previousSchoolName = null,
         string? previousSchoolMinerdCode = null,
-        EnrollmentStatus initialStatus = EnrollmentStatus.Active)
+        EnrollmentStatus initialStatus = EnrollmentStatus.Active,
+        Guid? technicalTrackId = null)
     {
         if (tenantId == Guid.Empty || studentId == Guid.Empty || academicYearId == Guid.Empty || sectionId == Guid.Empty)
         {
@@ -105,8 +112,25 @@ public sealed class StudentEnrollment : TenantScopedEntity
             ScholarshipNotes = NormalizeOptional(scholarshipNotes, 200),
             PreviousSchoolName = NormalizeOptional(previousSchoolName, 160),
             PreviousSchoolMinerdCode = NormalizeOptional(previousSchoolMinerdCode, 32),
-            EnrolledAtUtc = DateTimeOffset.UtcNow
+            EnrolledAtUtc = DateTimeOffset.UtcNow,
+            TechnicalTrackId = technicalTrackId == Guid.Empty ? null : technicalTrackId
         });
+    }
+
+    /// <summary>Registra, cambia o quita la técnica. Las reglas de grado y cupo las valida el módulo de técnicas.</summary>
+    public Result SetTechnicalTrack(Guid? technicalTrackId)
+    {
+        var normalized = technicalTrackId == Guid.Empty ? null : technicalTrackId;
+        if (TechnicalTrackId == normalized)
+        {
+            return Result.Failure(Error.Conflict(
+                "Enrollment.SameTechnicalTrack",
+                "La matrícula ya tiene registrada esa técnica."));
+        }
+
+        TechnicalTrackId = normalized;
+        MarkUpdated();
+        return Result.Success();
     }
 
     public Result TransferToSection(Guid targetSectionId)

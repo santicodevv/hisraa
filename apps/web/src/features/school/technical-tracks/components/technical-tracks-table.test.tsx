@@ -45,3 +45,40 @@ describe("tabla de técnicas", () => {
     expect(readOnly).not.toContain("Plan de Informática");
   });
 });
+
+describe("ocupación por grado en la tabla", () => {
+  const withOccupancy = [
+    {
+      ...rows[0]!,
+      capacity: 45,
+      plans: [
+        { ...rows[0]!.plans[0]!, enrolledCount: 38 },
+        { ...rows[0]!.plans[1]!, enrolledCount: 0 },
+      ],
+    },
+    {
+      ...rows[0]!,
+      id: "t2",
+      plans: [{ ...rows[0]!.plans[0]!, enrolledCount: 12 }],
+    },
+  ];
+  const html = renderToStaticMarkup(
+    createElement(TechnicalTracksTable, {
+      rows: withOccupancy,
+      canManage: false,
+      onEdit: vi.fn(),
+      onPlan: vi.fn(),
+    }),
+  );
+
+  it("muestra ocupados sobre cupo, o inscritos si no hay límite", () => {
+    expect(html).toContain("4.º: 38/45");
+    expect(html).toContain("5.º: 0/45");
+    expect(html).toContain("4.º: 12 inscritos");
+  });
+
+  it("sin año de trabajo no inventa ocupación", () => {
+    expect(render(true)).not.toContain("inscritos");
+    expect(render(true)).not.toMatch(/\d+\/\d+/);
+  });
+});

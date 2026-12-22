@@ -1,6 +1,7 @@
 using Hisraa.Modules.Modules.Academic.Domain;
 using Hisraa.Modules.Modules.Enrollments.Domain;
 using Hisraa.Modules.Modules.Students.Domain;
+using Hisraa.Modules.Modules.TechnicalTracks.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -29,6 +30,7 @@ internal sealed class StudentEnrollmentConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.StatusReason).HasColumnName("status_reason").HasMaxLength(300);
         builder.Property(x => x.StatusChangedAtUtc).HasColumnName("status_changed_at_utc");
         builder.Property(x => x.EnrolledAtUtc).HasColumnName("enrolled_at_utc").IsRequired();
+        builder.Property(x => x.TechnicalTrackId).HasColumnName("technical_track_id");
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
 
@@ -52,6 +54,16 @@ internal sealed class StudentEnrollmentConfiguration : IEntityTypeConfiguration<
         builder.HasOne<SchoolSection>()
             .WithMany()
             .HasForeignKey(x => new { x.TenantId, x.SectionId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Cupo por técnica, grado y año: se cuenta por año y técnica.
+        builder.HasIndex(x => new { x.TenantId, x.AcademicYearId, x.TechnicalTrackId })
+            .HasDatabaseName("ix_student_enrollments_tenant_year_technical_track");
+
+        builder.HasOne<TechnicalTrack>()
+            .WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.TechnicalTrackId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id })
             .OnDelete(DeleteBehavior.Restrict);
 

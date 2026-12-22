@@ -2,6 +2,8 @@ import Link from "next/link";
 import { CircleCheck, CircleMinus, Phone, Plus, UserRound } from "lucide-react";
 import type { StudentDto } from "@/lib/api/types";
 import { summarizeStudentGuardians } from "../schemas/student-directory";
+import { useTechnicalHidden } from "../../modules/technical-module-context";
+import { lacksTechnicalTrack } from "../../technical-tracks/schemas/technical-enrollment-schemas";
 import styles from "./students.module.css";
 
 function withProfileTab(baseHref: string, tab: "guardians"): string {
@@ -22,6 +24,8 @@ export function StudentDirectoryRow({
   canEdit?: boolean;
   onEdit?: () => void;
 }) {
+  const technicalHidden = useTechnicalHidden();
+  const missingTrack = !technicalHidden && lacksTechnicalTrack(student.latestEnrollment);
   const activeEnrollment =
     student.latestEnrollment?.status === "Active" ? student.latestEnrollment : null;
   const guardianSummary = summarizeStudentGuardians(student.guardians);
@@ -80,6 +84,11 @@ export function StudentDirectoryRow({
             <li className={styles.infoChip} data-tone="muted">
               <Phone size={11} aria-hidden="true" />
               {primaryGuardian.phoneNumber}
+            </li>
+          )}
+          {missingTrack && (
+            <li className={`${styles.infoChip} animate-fade-in-up`} data-tone="warning">
+              Sin técnica registrada
             </li>
           )}
           {student.sigerdExternalId && (

@@ -7,11 +7,13 @@ import { useTechnicalTrackList } from "./use-technical-track-list";
 export function useTechnicalTracks({
   csrfToken,
   canRead,
+  academicYearId = null,
 }: {
   csrfToken: string;
   canRead: boolean;
+  academicYearId?: string | null;
 }) {
-  const list = useTechnicalTrackList(canRead);
+  const list = useTechnicalTrackList(canRead, academicYearId);
   const form = useTechnicalTrackForm(csrfToken, list.reload);
   const plan = useTechnicalPlan(csrfToken, list.reload);
   useUnsavedChanges(Boolean(form.target && form.form.formState.isDirty));

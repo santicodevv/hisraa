@@ -13,17 +13,21 @@ namespace Hisraa.Api.Controllers;
 [ApiController]
 [RequiresModule("technical")]
 [Route("api/tenant/technical-tracks")]
-public sealed class TechnicalTracksController(ITechnicalTrackService technicalTrackService) : ControllerBase
+public sealed class TechnicalTracksController(
+    ITechnicalTrackService technicalTrackService,
+    ITechnicalEnrollmentService technicalEnrollmentService) : ControllerBase
 {
+    /// <summary>Lista las técnicas; con <c>academicYearId</c> incluye la ocupación de ese año por grado.</summary>
     [HttpGet]
     [Authorize(Policy = PermissionCatalog.InstitutionAcademicGradesRead)]
     public async Task<ActionResult<TechnicalTrackPageDto>> List(
         [FromQuery] string? search,
+        [FromQuery] Guid? academicYearId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
-        var result = await technicalTrackService.ListAsync(new TechnicalTrackQuery(search, page, pageSize), cancellationToken);
+        var result = await technicalTrackService.ListAsync(new TechnicalTrackQuery(search, page, pageSize, academicYearId), cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 
@@ -94,6 +98,54 @@ public sealed class TechnicalTracksController(ITechnicalTrackService technicalTr
             id,
             gradeLevelId,
             new UpdateTechnicalPlanCommand(request.SubjectIds ?? []),
+            cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    /// <summary>Técnicas activas que se pueden elegir en un grado y año, con el cupo que les queda.</summary>
+    [HttpGet("availability")]
+    [Authorize(Policy = PermissionCatalog.InstitutionEnrollmentsRead)]
+    public async Task<ActionResult<IReadOnlyList<TechnicalTrackAvailabilityDto>>> GetAvailability(
+        [FromQuery] Guid academicYearId,
+        [FromQuery] Guid gradeLevelId,
+        CancellationToken cancellationToken)
+    {
+        var result = await technicalEnrollmentService.GetAvailabilityAsync(academicYearId, gradeLevelId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    /// <summary>Estudiantes de grados Técnico-Profesional sin técnica registrada en el año.</summary>
+    [HttpGet("students-without-track")]
+    [Authorize(Policy = PermissionCatalog.InstitutionEnrollmentsRead)]
+    public async Task<ActionResult<StudentsWithoutTechnicalTrackPageDto>> ListStudentsWithoutTrack(
+        [FromQuery] Guid academicYearId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await technicalEnrollmentService.ListStudentsWithoutTrackAsync(academicYearId, page, pageSize, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    /// <summary>Registra, cambia o quita la técnica de una matrícula, respetando el cupo.</summary>
+    [HttpPut("enrollments/{enrollmentId:guid}")]
+    [Authorize(Policy = PermissionCatalog.InstitutionEnrollmentsManage)]
+    public async Task<ActionResult<EnrollmentTechnicalTrackDto>> AssignEnrollmentTrack(
+        Guid enrollmentId,
+        [FromBody] AssignEnrollmentTechnicalTrackRequest request,
+        [FromServices] IValidator<AssignEnrollmentTechnicalTrackRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var result = await technicalEnrollmentService.AssignAsync(
+            HttpContext.GetAuthenticatedUserId(),
+            enrollmentId,
+            request.TechnicalTrackId,
             cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }

@@ -15,12 +15,15 @@ export function TechnicalTracksWorkspace({
   csrfToken,
   canRead,
   canManage,
+  academicYearId = null,
 }: {
   csrfToken: string;
   canRead: boolean;
   canManage: boolean;
+  /** Año de trabajo del portal: con él la tabla muestra la ocupación por grado. */
+  academicYearId?: string | null;
 }) {
-  const { list, form, plan } = useTechnicalTracks({ csrfToken, canRead });
+  const { list, form, plan } = useTechnicalTracks({ csrfToken, canRead, academicYearId });
   const searching = list.search.length > 0;
   return (
     <div className={academic.workspace}>

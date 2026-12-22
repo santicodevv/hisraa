@@ -1,6 +1,7 @@
+import { lacksTechnicalTrack } from "../../technical-tracks/schemas/technical-enrollment-schemas";
 import type { GuardianDto, StudentDto, StudentGuardianSummaryDto } from "@/lib/api/types";
 
-export type StudentStatusFilter = "all" | "active" | "inactive" | "unassigned";
+export type StudentStatusFilter = "all" | "active" | "inactive" | "unassigned" | "no-track";
 
 export interface StudentDirectoryCounts {
   all: number;
@@ -8,6 +9,8 @@ export interface StudentDirectoryCounts {
   enrolled: number;
   unassigned: number;
   inactive: number;
+  /** Matrícula vigente de un grado técnico sin técnica registrada. */
+  withoutTrack: number;
 }
 
 export function summarizeStudentDirectory(students: readonly StudentDto[]): StudentDirectoryCounts {
@@ -15,13 +18,15 @@ export function summarizeStudentDirectory(students: readonly StudentDto[]): Stud
   let enrolled = 0;
   let unassigned = 0;
   let inactive = 0;
+  let withoutTrack = 0;
   for (const student of students) {
     if (student.isActive) active += 1;
     else inactive += 1;
     if (student.latestEnrollment?.status === "Active") enrolled += 1;
     else unassigned += 1;
+    if (lacksTechnicalTrack(student.latestEnrollment)) withoutTrack += 1;
   }
-  return { all: students.length, active, enrolled, unassigned, inactive };
+  return { all: students.length, active, enrolled, unassigned, inactive, withoutTrack };
 }
 const normalize = (value: string) =>
   value
@@ -39,6 +44,7 @@ export function filterStudents(
     if (status === "active" && !student.isActive) return false;
     if (status === "inactive" && student.isActive) return false;
     if (status === "unassigned" && student.latestEnrollment?.status === "Active") return false;
+    if (status === "no-track" && !lacksTechnicalTrack(student.latestEnrollment)) return false;
     return (
       !search ||
       [student.fullName, student.studentCode, student.sigerdExternalId ?? ""].some((value) =>

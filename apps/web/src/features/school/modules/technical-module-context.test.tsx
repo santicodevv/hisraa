@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { describePromotionSettings } from "../reinscriptions/schemas/reinscription-schemas";
 import { planSelectableSubjects } from "../academic/schemas/teacher-load";
 import { isModuleHidden } from "./module-access";
-import { TechnicalModuleProvider, useTechnicalHidden } from "./technical-module-context";
+import {
+  TechnicalModuleProvider,
+  useTechnicalHidden,
+  useTechnicalWritable,
+} from "./technical-module-context";
 
 function Probe() {
   return <span>{useTechnicalHidden() ? "oculto" : "visible"}</span>;
@@ -49,5 +53,27 @@ describe("módulo de técnicas oculto", () => {
     };
     expect(describePromotionSettings(rule)).toHaveLength(2);
     expect(describePromotionSettings(rule, { technicalHidden: true })).toHaveLength(1);
+  });
+});
+
+function WritableProbe() {
+  return <span>{useTechnicalWritable() ? "editable" : "solo lectura"}</span>;
+}
+
+describe("módulo de técnicas editable", () => {
+  it("por defecto no permite editar", () => {
+    expect(renderToStaticMarkup(<WritableProbe />)).toContain("solo lectura");
+  });
+
+  it("solo es editable con el módulo vigente", () => {
+    const render = (hidden: boolean, writable: boolean) =>
+      renderToStaticMarkup(
+        <TechnicalModuleProvider hidden={hidden} writable={writable}>
+          <WritableProbe />
+        </TechnicalModuleProvider>,
+      );
+    expect(render(false, true)).toContain("editable");
+    expect(render(false, false)).toContain("solo lectura");
+    expect(render(true, true)).toContain("solo lectura");
   });
 });

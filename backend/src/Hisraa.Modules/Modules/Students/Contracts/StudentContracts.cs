@@ -25,7 +25,10 @@ public sealed record StudentEnrollmentSummaryDto(
     string SectionCode,
     string GradeLevelCode,
     string GradeLevelName,
-    string Status);
+    string Status,
+    Guid? TechnicalTrackId = null,
+    string? TechnicalTrackName = null,
+    bool RequiresTechnicalTrack = false);
 
 public sealed record StudentDto(
     Guid Id,

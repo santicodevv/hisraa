@@ -6,6 +6,8 @@ import {
   getScholarshipStatusLabel,
 } from "../schemas/students-schemas";
 import type { ReturnTypeOfStudents } from "../hooks/use-students-workspace";
+import { useTechnicalWritable } from "../../modules/technical-module-context";
+import { EnrollmentTechnicalTrack } from "./enrollment-technical-track";
 import styles from "./students.module.css";
 
 export function StudentProfileEnrollments({
@@ -15,6 +17,7 @@ export function StudentProfileEnrollments({
   state: ReturnTypeOfStudents;
   canManage: boolean;
 }) {
+  const technicalWritable = useTechnicalWritable();
   const student = s.selectedStudent;
   if (!student) return null;
 
@@ -95,6 +98,18 @@ export function StudentProfileEnrollments({
                       </span>
                     )}
                   </div>
+
+                  <EnrollmentTechnicalTrack
+                    enrollment={item}
+                    gradeLevelId={
+                      s.enrollmentsOverview.sectionCapacities.find(
+                        (section) => section.sectionId === item.sectionId,
+                      )?.gradeLevelId ?? null
+                    }
+                    canEdit={canManage && technicalWritable}
+                    csrfToken={s.csrfToken}
+                    onChanged={s.refreshAll}
+                  />
 
                   {item.scholarshipStatus && item.scholarshipStatus !== "None" && (
                     <ul className={styles.chipRow} aria-label="Detalles de matrícula">

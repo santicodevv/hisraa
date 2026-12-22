@@ -5,6 +5,7 @@ import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { StudentSidePanel } from "./student-side-panel";
 import { StudentFormField } from "./student-form-field";
+import { EnrollTechnicalField } from "./enroll-technical-field";
 import type { ReturnTypeOfStudents } from "../hooks/use-students-workspace";
 import styles from "./students.module.css";
 
@@ -159,68 +160,75 @@ export function StudentActionDialog({ state: s }: { state: ReturnTypeOfStudents 
           </div>
         </>
       ) : (
-        <StudentFormField
-          id="enrollment-section"
-          label={transfer ? "Sección de destino *" : "Sección *"}
-          error={error}
-          hint={
-            transfer
-              ? "Solo aparecen secciones del mismo año con cupos disponibles."
-              : "Solo aparecen secciones abiertas con cupos disponibles."
-          }
-        >
-          {transfer ? (
-            <Controller
-              name="targetSectionId"
-              control={s.transferForm.control}
-              render={({ field }) => (
-                <Select
-                  {...field}
-                  id="enrollment-section"
-                  autoFocus
-                  searchable
-                  searchPlaceholder="Buscar sección, grado o año…"
-                  placeholder="Selecciona una sección con cupos"
-                  aria-label="Sección de destino"
-                  disabled={s.isPending}
-                  aria-invalid={!!error}
-                  aria-describedby={error ? "enrollment-section-error" : "enrollment-section-hint"}
-                  options={sections.map((section) => ({
-                    value: section.sectionId,
-                    label: `${section.gradeLevelName} ${section.sectionCode} · ${section.academicYearCode} · ${section.availableSeats} cupos`,
-                  }))}
-                  onValueChange={field.onChange}
-                  className="w-full"
-                />
-              )}
-            />
-          ) : (
-            <Controller
-              name="sectionId"
-              control={s.enrollForm.control}
-              render={({ field }) => (
-                <Select
-                  {...field}
-                  id="enrollment-section"
-                  autoFocus
-                  searchable
-                  searchPlaceholder="Buscar sección, grado o año…"
-                  placeholder="Selecciona una sección con cupos"
-                  aria-label="Sección"
-                  disabled={s.isPending}
-                  aria-invalid={!!error}
-                  aria-describedby={error ? "enrollment-section-error" : "enrollment-section-hint"}
-                  options={sections.map((section) => ({
-                    value: section.sectionId,
-                    label: `${section.gradeLevelName} ${section.sectionCode} · ${section.academicYearCode} · ${section.availableSeats} cupos`,
-                  }))}
-                  onValueChange={field.onChange}
-                  className="w-full"
-                />
-              )}
-            />
-          )}
-        </StudentFormField>
+        <>
+          <StudentFormField
+            id="enrollment-section"
+            label={transfer ? "Sección de destino *" : "Sección *"}
+            error={error}
+            hint={
+              transfer
+                ? "Solo aparecen secciones del mismo año con cupos disponibles."
+                : "Solo aparecen secciones abiertas con cupos disponibles."
+            }
+          >
+            {transfer ? (
+              <Controller
+                name="targetSectionId"
+                control={s.transferForm.control}
+                render={({ field }) => (
+                  <Select
+                    {...field}
+                    id="enrollment-section"
+                    autoFocus
+                    searchable
+                    searchPlaceholder="Buscar sección, grado o año…"
+                    placeholder="Selecciona una sección con cupos"
+                    aria-label="Sección de destino"
+                    disabled={s.isPending}
+                    aria-invalid={!!error}
+                    aria-describedby={
+                      error ? "enrollment-section-error" : "enrollment-section-hint"
+                    }
+                    options={sections.map((section) => ({
+                      value: section.sectionId,
+                      label: `${section.gradeLevelName} ${section.sectionCode} · ${section.academicYearCode} · ${section.availableSeats} cupos`,
+                    }))}
+                    onValueChange={field.onChange}
+                    className="w-full"
+                  />
+                )}
+              />
+            ) : (
+              <Controller
+                name="sectionId"
+                control={s.enrollForm.control}
+                render={({ field }) => (
+                  <Select
+                    {...field}
+                    id="enrollment-section"
+                    autoFocus
+                    searchable
+                    searchPlaceholder="Buscar sección, grado o año…"
+                    placeholder="Selecciona una sección con cupos"
+                    aria-label="Sección"
+                    disabled={s.isPending}
+                    aria-invalid={!!error}
+                    aria-describedby={
+                      error ? "enrollment-section-error" : "enrollment-section-hint"
+                    }
+                    options={sections.map((section) => ({
+                      value: section.sectionId,
+                      label: `${section.gradeLevelName} ${section.sectionCode} · ${section.academicYearCode} · ${section.availableSeats} cupos`,
+                    }))}
+                    onValueChange={field.onChange}
+                    className="w-full"
+                  />
+                )}
+              />
+            )}
+          </StudentFormField>
+          {!transfer && <EnrollTechnicalField state={s} />}
+        </>
       )}
     </StudentSidePanel>
   );

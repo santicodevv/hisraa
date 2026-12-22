@@ -1123,6 +1123,10 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("student_id");
 
+                    b.Property<Guid?>("TechnicalTrackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("technical_track_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1136,9 +1140,12 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                     b.HasAlternateKey("TenantId", "Id")
                         .HasName("ak_student_enrollments_tenant_id");
 
-                    b.HasIndex("TenantId", "AcademicYearId");
-
                     b.HasIndex("TenantId", "SectionId");
+
+                    b.HasIndex("TenantId", "TechnicalTrackId");
+
+                    b.HasIndex("TenantId", "AcademicYearId", "TechnicalTrackId")
+                        .HasDatabaseName("ix_student_enrollments_tenant_year_technical_track");
 
                     b.HasIndex("TenantId", "StudentId", "AcademicYearId")
                         .IsUnique()
@@ -3913,6 +3920,12 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Hisraa.Modules.Modules.TechnicalTracks.Domain.TechnicalTrack", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TechnicalTrackId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Hisraa.Modules.Modules.Enrollments.Domain.StudentReinscription", b =>

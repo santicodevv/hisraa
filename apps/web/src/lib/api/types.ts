@@ -395,6 +395,10 @@ export interface StudentEnrollmentSummaryDto {
   gradeLevelCode: string;
   gradeLevelName: string;
   status: EnrollmentStatus;
+  /** Solo con el módulo de técnicas: la técnica de la matrícula y si el grado la exige. */
+  technicalTrackId?: string | null;
+  technicalTrackName?: string | null;
+  requiresTechnicalTrack?: boolean;
 }
 
 export interface StudentDto {
@@ -511,6 +515,8 @@ export interface SectionCapacitySnapshotDto {
   gradeLevelId: string;
   gradeLevelCode: string;
   gradeLevelName: string;
+  /** Modalidad del grado; si el backend no la informa se deduce de las técnicas con plan. */
+  gradeModality?: GradeModality;
   sectionCode: string;
   shift: SchoolShift;
   capacity: number;
@@ -541,6 +547,10 @@ export interface StudentEnrollmentDto {
   previousSchoolMinerdCode?: string | null;
   statusReason?: string | null;
   statusChangedAtUtc?: string | null;
+  /** Solo con el módulo de técnicas: la técnica de la matrícula y si el grado la exige. */
+  technicalTrackId?: string | null;
+  technicalTrackName?: string | null;
+  requiresTechnicalTrack?: boolean;
 }
 
 export interface EnrollmentsOverviewDto {
@@ -650,6 +660,7 @@ export interface EnrollStudentRequest {
   previousSchoolName?: string | null;
   previousSchoolMinerdCode?: string | null;
   initialStatus?: "Active" | "PreEnrolled" | "Admitted";
+  technicalTrackId?: string | null;
 }
 
 export interface ChangeEnrollmentStatusRequest {
