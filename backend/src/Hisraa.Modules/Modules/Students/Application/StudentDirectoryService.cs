@@ -1,4 +1,5 @@
 using Hisraa.Modules.Common.Persistence;
+using Hisraa.Modules.Modules.Academic.Domain;
 using Hisraa.Modules.Modules.Audit.Domain;
 using Hisraa.Modules.Modules.Students.Contracts;
 using Hisraa.Modules.Modules.Students.Domain;
@@ -79,6 +80,9 @@ internal sealed partial class StudentDirectoryService(
                 on new { enrollment.TenantId, Id = enrollment.SectionId } equals new { section.TenantId, section.Id }
             join grade in dbContext.GradeLevels.AsNoTracking()
                 on new { section.TenantId, Id = section.GradeLevelId } equals new { grade.TenantId, grade.Id }
+            from track in dbContext.TechnicalTracks.AsNoTracking()
+                .Where(t => t.TenantId == enrollment.TenantId && t.Id == enrollment.TechnicalTrackId)
+                .DefaultIfEmpty()
             where enrollment.TenantId == tenantId.Value
             orderby year.StartDate descending, enrollment.EnrolledAtUtc descending
             select new
@@ -92,7 +96,10 @@ internal sealed partial class StudentDirectoryService(
                     section.Code,
                     grade.Code,
                     grade.DisplayName,
-                    enrollment.Status.ToString())
+                    enrollment.Status.ToString(),
+                    enrollment.TechnicalTrackId,
+                    track == null ? null : track.Name,
+                    grade.Modality == SecondaryModality.TechnicalProfessional)
             }).ToListAsync(cancellationToken);
 
         var latestEnrollmentByStudent = enrollments

@@ -281,7 +281,8 @@ public sealed record EnrollStudentRequest(
     string? ScholarshipNotes = null,
     string? PreviousSchoolName = null,
     string? PreviousSchoolMinerdCode = null,
-    string? InitialStatus = null);
+    string? InitialStatus = null,
+    Guid? TechnicalTrackId = null);
 
 public sealed record TransferStudentSectionRequest(
     Guid TargetSectionId);
@@ -593,5 +594,17 @@ public sealed class UpdateTechnicalPlanRequestValidator : AbstractValidator<Upda
             .NotNull().WithMessage("Envía la lista de módulos técnicos del grado.")
             .Must(ids => ids is null || ids.Count <= 30).WithMessage("Elige hasta 30 módulos técnicos para el grado.")
             .Must(ids => ids is null || ids.All(id => id != Guid.Empty)).WithMessage("Uno de los módulos no es válido.");
+    }
+}
+
+/// <summary>Técnica de una matrícula; <c>null</c> la quita.</summary>
+public sealed record AssignEnrollmentTechnicalTrackRequest(Guid? TechnicalTrackId);
+
+public sealed class AssignEnrollmentTechnicalTrackRequestValidator : AbstractValidator<AssignEnrollmentTechnicalTrackRequest>
+{
+    public AssignEnrollmentTechnicalTrackRequestValidator()
+    {
+        RuleFor(x => x.TechnicalTrackId)
+            .Must(id => id != Guid.Empty).WithMessage("La técnica elegida no es válida.");
     }
 }

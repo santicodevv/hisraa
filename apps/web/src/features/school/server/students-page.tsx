@@ -1,5 +1,11 @@
 import "server-only";
-import { canReadModule, canWriteModule, type SchoolModuleCode } from "../modules/module-access";
+import {
+  canReadModule,
+  canWriteModule,
+  isModuleHidden,
+  type SchoolModuleCode,
+} from "../modules/module-access";
+import { TechnicalModuleProvider } from "../modules/technical-module-context";
 import { schoolViewKey, getSchoolCapabilities, getSchoolContext } from "./school-context";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
 import { StudentsWorkspace } from "@/features/school/students/components/students-workspace";
@@ -81,28 +87,33 @@ export async function SchoolStudentsPage({ path = [] }: { path?: string[] } = {}
       contextResult={contextResult}
     >
       {session && contextResult?.ok ? (
-        <StudentsWorkspace
-          key={schoolViewKey(
-            path,
-            directoryResult?.ok ? directoryResult.data : null,
-            enrollmentsResult?.ok ? enrollmentsResult.data : null,
-            capabilities,
-            contextResult.data.permissions,
-          )}
-          path={path}
-          initialDirectory={directoryResult?.ok ? directoryResult.data : EMPTY_DIRECTORY}
-          initialEnrollments={enrollmentsResult?.ok ? enrollmentsResult.data : EMPTY_ENROLLMENTS}
-          initialProblem={initialProblem}
-          csrfToken={session.csrfToken}
-          canManageStudents={canManageStudents}
-          canReadDocuments={canReadDocuments}
-          canManageDocuments={canManageDocuments}
-          canManageEnrollments={canManageEnrollments}
-          canReadStudents={canReadStudents}
-          canReadEnrollments={canReadEnrollments}
-          directoryAvailable={directoryResult?.ok === true}
-          enrollmentsAvailable={enrollmentsResult?.ok === true}
-        />
+        <TechnicalModuleProvider
+          hidden={isModuleHidden(modules, "technical")}
+          writable={writable("technical")}
+        >
+          <StudentsWorkspace
+            key={schoolViewKey(
+              path,
+              directoryResult?.ok ? directoryResult.data : null,
+              enrollmentsResult?.ok ? enrollmentsResult.data : null,
+              capabilities,
+              contextResult.data.permissions,
+            )}
+            path={path}
+            initialDirectory={directoryResult?.ok ? directoryResult.data : EMPTY_DIRECTORY}
+            initialEnrollments={enrollmentsResult?.ok ? enrollmentsResult.data : EMPTY_ENROLLMENTS}
+            initialProblem={initialProblem}
+            csrfToken={session.csrfToken}
+            canManageStudents={canManageStudents}
+            canReadDocuments={canReadDocuments}
+            canManageDocuments={canManageDocuments}
+            canManageEnrollments={canManageEnrollments}
+            canReadStudents={canReadStudents}
+            canReadEnrollments={canReadEnrollments}
+            directoryAvailable={directoryResult?.ok === true}
+            enrollmentsAvailable={enrollmentsResult?.ok === true}
+          />
+        </TechnicalModuleProvider>
       ) : null}
     </SchoolPageAccess>
   );

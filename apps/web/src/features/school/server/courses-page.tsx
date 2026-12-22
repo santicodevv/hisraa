@@ -20,7 +20,7 @@ import { getDominicanToday } from "../attendance/schemas/attendance-view";
 import type { TeacherGradingWorkspaceDto } from "../grading/schemas/grading-types";
 import { getAttendanceAccess } from "./attendance-access";
 import { getGradingAccess } from "./grading-access";
-import { isModuleHidden } from "../modules/module-access";
+import { canWriteModule, isModuleHidden } from "../modules/module-access";
 import { TechnicalModuleProvider } from "../modules/technical-module-context";
 import { getSchoolCapabilities, getSchoolContext, schoolViewKey } from "./school-context";
 
@@ -57,6 +57,9 @@ export async function SchoolCoursesPage({
     !!capabilities?.ok && !isModuleHidden(capabilities.data.modules, "enrollments");
   const technicalHidden = capabilities?.ok
     ? isModuleHidden(capabilities.data.modules, "technical")
+    : false;
+  const technicalWritable = capabilities?.ok
+    ? canWriteModule(capabilities.data.modules, "technical")
     : false;
   const detailResult =
     fetchable && sectionId
@@ -101,7 +104,7 @@ export async function SchoolCoursesPage({
     >
       {session && contextResult?.ok ? (
         sectionId ? (
-          <TechnicalModuleProvider hidden={technicalHidden}>
+          <TechnicalModuleProvider hidden={technicalHidden} writable={technicalWritable}>
             <CourseDetailWorkspace
               key={schoolViewKey(["courses", sectionId], result, grading)}
               detail={detailResult?.ok ? detailResult.data : null}

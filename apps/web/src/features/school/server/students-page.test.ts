@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TechnicalModuleProvider } from "../modules/technical-module-context";
 import { SchoolStudentsPage } from "./students-page";
 
 const mocks = vi.hoisted(() => ({ context: vi.fn(), capabilities: vi.fn(), api: vi.fn() }));
@@ -40,7 +41,16 @@ function capabilities(canRead = true, canWrite = true) {
 }
 function workspace(page: ReactElement<{ children: ReactElement<Record<string, unknown>> | null }>) {
   if (!page.props.children) throw new Error("La prueba esperaba el workspace autorizado.");
-  return page.props.children.props;
+  const child = page.props.children;
+  // La vista va envuelta en el proveedor que indica el estado del módulo de técnicas.
+  return child.type === TechnicalModuleProvider
+    ? (child.props.children as ReactElement<Record<string, unknown>>).props
+    : child.props;
+}
+function provider(
+  page: ReactElement<{ children: ReactElement<{ hidden?: boolean; writable?: boolean }> | null }>,
+) {
+  return page.props.children?.props;
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -163,5 +173,33 @@ describe("carga del servidor de Estudiantes y Responsables", () => {
       initialDirectory: directory,
       initialProblem: null,
     });
+  });
+});
+
+describe("estado del módulo de técnicas en Estudiantes", () => {
+  const modules = (state: "Enabled" | "ReadOnly" | "Disabled") => ({
+    ok: true,
+    data: {
+      modules: [
+        { code: "students", canRead: true, canWrite: true },
+        { code: "enrollments", canRead: true, canWrite: true },
+        { code: "technical", canRead: state !== "Disabled", canWrite: state === "Enabled", state },
+      ],
+    },
+  });
+
+  it.each([
+    ["Disabled", { hidden: true, writable: false }],
+    ["ReadOnly", { hidden: false, writable: false }],
+    ["Enabled", { hidden: false, writable: true }],
+  ] as const)("con el módulo %s propaga el estado a la vista", async (state, expected) => {
+    mocks.capabilities.mockResolvedValue(modules(state));
+    const page = await SchoolStudentsPage({ path: ["students"] });
+    expect(provider(page as never)).toMatchObject(expected);
+  });
+
+  it("sin el módulo contratado no se muestra nada técnico", async () => {
+    const page = await SchoolStudentsPage({ path: ["students"] });
+    expect(provider(page as never)).toMatchObject({ hidden: true, writable: false });
   });
 });

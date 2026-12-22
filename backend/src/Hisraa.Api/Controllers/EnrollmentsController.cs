@@ -68,7 +68,8 @@ public sealed class EnrollmentsController(
                 request.ScholarshipNotes,
                 request.PreviousSchoolName,
                 request.PreviousSchoolMinerdCode,
-                request.InitialStatus),
+                request.InitialStatus,
+                request.TechnicalTrackId),
             cancellationToken);
 
         return result.IsSuccess

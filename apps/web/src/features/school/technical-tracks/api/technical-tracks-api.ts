@@ -9,18 +9,25 @@ import type {
 
 const BASE = "tenant/technical-tracks";
 
-export function technicalTracksQuery(query: { search: string; page: number; pageSize: number }) {
+export function technicalTracksQuery(query: {
+  search: string;
+  page: number;
+  pageSize: number;
+  /** Con año, cada plan trae su ocupación (`enrolledCount`). */
+  academicYearId?: string | null;
+}) {
   const params = new URLSearchParams({
     page: String(query.page),
     pageSize: String(query.pageSize),
   });
   const search = query.search.trim();
   if (search) params.set("search", search);
+  if (query.academicYearId) params.set("academicYearId", query.academicYearId);
   return params.toString();
 }
 
 export const fetchTechnicalTracks = (
-  query: { search: string; page: number; pageSize: number },
+  query: { search: string; page: number; pageSize: number; academicYearId?: string | null },
   signal?: AbortSignal,
 ): Promise<ApiResult<TechnicalTrackPageDto>> =>
   bffFetch<TechnicalTrackPageDto>(`${BASE}?${technicalTracksQuery(query)}`, { signal });

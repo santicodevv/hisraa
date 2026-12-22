@@ -1,4 +1,5 @@
 using Hisraa.Modules.Modules.Academic.Domain;
+using Hisraa.Modules.Modules.Enrollments.Domain;
 using Hisraa.Modules.Modules.Entitlements.Contracts;
 using Hisraa.Modules.Modules.Students.Domain;
 using Hisraa.SharedKernel.Tenancy;
@@ -15,7 +16,15 @@ public sealed partial class ApplicationDbContext
         .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
         .Select(e => e.Entity.GetType().Namespace?.Split('.').ElementAtOrDefault(3))
         .Select(m => m switch { "Students" => "students", "Academic" => "academic", "Enrollments" => "enrollments", "Attendance" => "attendance", "Grading" => "grading", "ReportCards" => "reportcards", "TechnicalTracks" => "technical", _ => null })
-        .Where(m => m is not null).Cast<string>().Distinct().ToArray();
+        .Where(m => m is not null).Cast<string>()
+        .Concat(TechnicalEnrollmentChanged() ? ["technical"] : [])
+        .Distinct().ToArray();
+
+    // La técnica vive en la matrícula (módulo "enrollments"), pero registrarla o cambiarla exige además el módulo "technical".
+    private bool TechnicalEnrollmentChanged() => ChangeTracker.Entries<StudentEnrollment>().Any(e =>
+        e.State == EntityState.Added ? e.Entity.TechnicalTrackId is not null
+        : e.State == EntityState.Modified && e.Property(x => x.TechnicalTrackId).IsModified &&
+          !Equals(e.Property(x => x.TechnicalTrackId).OriginalValue, e.Entity.TechnicalTrackId));
 
     private async Task ValidateCommercialWritesAsync(string[] modules, CancellationToken cancellationToken)
     {

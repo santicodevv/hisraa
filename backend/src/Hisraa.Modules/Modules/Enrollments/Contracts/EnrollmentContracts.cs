@@ -14,7 +14,8 @@ public sealed record SectionCapacitySnapshotDto(
     string Shift,
     int Capacity,
     int ActiveEnrollmentsCount,
-    int AvailableSeats);
+    int AvailableSeats,
+    string GradeModality = "General");
 
 public sealed record StudentEnrollmentDto(
     Guid Id,
@@ -38,7 +39,10 @@ public sealed record StudentEnrollmentDto(
     string? PreviousSchoolName = null,
     string? PreviousSchoolMinerdCode = null,
     string? StatusReason = null,
-    DateTimeOffset? StatusChangedAtUtc = null);
+    DateTimeOffset? StatusChangedAtUtc = null,
+    Guid? TechnicalTrackId = null,
+    string? TechnicalTrackName = null,
+    bool RequiresTechnicalTrack = false);
 
 public sealed record EnrollmentsOverviewDto(
     IReadOnlyList<StudentEnrollmentDto> Enrollments,
@@ -53,7 +57,8 @@ public sealed record EnrollStudentCommand(
     string? ScholarshipNotes = null,
     string? PreviousSchoolName = null,
     string? PreviousSchoolMinerdCode = null,
-    string? InitialStatus = null);
+    string? InitialStatus = null,
+    Guid? TechnicalTrackId = null);
 
 public sealed record TransferStudentSectionCommand(
     Guid EnrollmentId,

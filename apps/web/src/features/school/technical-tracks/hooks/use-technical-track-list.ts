@@ -8,7 +8,7 @@ import {
 } from "../schemas/technical-track-schemas";
 
 /** Lista paginada de técnicas con búsqueda diferida (0% JSX). */
-export function useTechnicalTrackList(enabled: boolean) {
+export function useTechnicalTrackList(enabled: boolean, academicYearId: string | null = null) {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   useEffect(() => {
@@ -19,12 +19,12 @@ export function useTechnicalTrackList(enabled: boolean) {
   const query = usePagedQuery<TechnicalTrackDto>({
     enabled,
     pageSize: TECHNICAL_TRACK_PAGE_SIZE,
-    filter: undefined,
+    filter: academicYearId ?? undefined,
     search,
     refreshKey: null,
     load: async (page, signal) => {
       const result = await fetchTechnicalTracks(
-        { search, page, pageSize: TECHNICAL_TRACK_PAGE_SIZE },
+        { search, page, pageSize: TECHNICAL_TRACK_PAGE_SIZE, academicYearId },
         signal,
       );
       return result.ok

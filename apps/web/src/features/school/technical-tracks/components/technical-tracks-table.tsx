@@ -10,7 +10,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { TechnicalTrackDto } from "../schemas/technical-track-schemas";
-import { formatCapacity, formatTrackStatus, summarizePlans } from "../schemas/technical-track-view";
+import {
+  formatCapacity,
+  formatTrackStatus,
+  summarizeOccupancy,
+  summarizePlans,
+} from "../schemas/technical-track-view";
 
 export function TechnicalTracksTable({
   rows,
@@ -33,6 +38,7 @@ export function TechnicalTracksTable({
             <TableHead>Cupo</TableHead>
             <TableHead>Estado</TableHead>
             <TableHead>Plan por grado</TableHead>
+            <TableHead>Ocupación</TableHead>
             <TableHead>
               <span className="sr-only">Acciones de la técnica</span>
             </TableHead>
@@ -59,6 +65,13 @@ export function TechnicalTracksTable({
                     ))}
                   </ul>
                 )}
+              </TableCell>
+              <TableCell>
+                <ul className="m-0 grid list-none gap-0.5 p-0 text-sm tabular-nums">
+                  {summarizeOccupancy(track.plans, track.capacity).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
               </TableCell>
               <TableCell>
                 <div className="flex items-center justify-end gap-2">

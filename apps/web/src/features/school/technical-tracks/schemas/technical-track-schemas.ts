@@ -10,6 +10,8 @@ export interface TechnicalPlanDto {
   gradeLevelId: string;
   gradeLevelName: string;
   subjectIds: string[];
+  /** Estudiantes inscritos en esa técnica y grado en el año consultado (solo con `academicYearId`). */
+  enrolledCount?: number;
 }
 
 export interface TechnicalTrackDto {

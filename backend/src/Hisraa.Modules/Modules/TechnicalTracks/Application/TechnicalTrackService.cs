@@ -48,7 +48,7 @@ internal sealed class TechnicalTrackService(
             .OrderByDescending(t => t.IsActive).ThenBy(t => t.Name).ThenBy(t => t.Id)
             .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
             .ToListAsync(cancellationToken);
-        var items = await ToDtosAsync(tenantId.Value, page, cancellationToken);
+        var items = await ToDtosAsync(tenantId.Value, page, cancellationToken, query.AcademicYearId);
         return Result.Success(new TechnicalTrackPageDto(total, query.Page, query.PageSize, items));
     }
 
@@ -244,7 +244,11 @@ internal sealed class TechnicalTrackService(
     /// Cada técnica con su plan en todos los grados Técnico-Profesional, más los grados que ya
     /// tengan módulos aunque luego hayan cambiado de modalidad (no se oculta un plan guardado).
     /// </summary>
-    private async Task<List<TechnicalTrackDto>> ToDtosAsync(Guid tenantId, List<TechnicalTrack> tracks, CancellationToken cancellationToken)
+    private async Task<List<TechnicalTrackDto>> ToDtosAsync(
+        Guid tenantId,
+        List<TechnicalTrack> tracks,
+        CancellationToken cancellationToken,
+        Guid? academicYearId = null)
     {
         if (tracks.Count == 0)
         {
@@ -264,6 +268,19 @@ internal sealed class TechnicalTrackService(
             .Select(g => new { g.Id, g.DisplayName })
             .ToListAsync(cancellationToken);
         var byTrackAndGrade = plans.ToLookup(p => (p.TechnicalTrackId, p.GradeLevelId), p => p.SubjectId);
+        var occupancy = academicYearId is Guid yearId
+            ? await (from enrollment in dbContext.StudentEnrollments.AsNoTracking()
+                     join section in dbContext.SchoolSections.AsNoTracking()
+                         on new { enrollment.TenantId, Id = enrollment.SectionId } equals new { section.TenantId, section.Id }
+                     where enrollment.TenantId == tenantId &&
+                           enrollment.AcademicYearId == yearId &&
+                           enrollment.TechnicalTrackId != null &&
+                           ids.Contains(enrollment.TechnicalTrackId.Value) &&
+                           !TechnicalEnrollmentService.FreeSeatStatuses.Contains(enrollment.Status)
+                     group enrollment by new { TrackId = enrollment.TechnicalTrackId!.Value, section.GradeLevelId } into g
+                     select new { g.Key.TrackId, g.Key.GradeLevelId, Count = g.Count() })
+                .ToDictionaryAsync(x => (x.TrackId, x.GradeLevelId), x => x.Count, cancellationToken)
+            : [];
 
         return tracks.Select(t => new TechnicalTrackDto(
                 t.Id,
@@ -271,7 +288,8 @@ internal sealed class TechnicalTrackService(
                 t.Name,
                 t.Capacity,
                 t.IsActive,
-                grades.Select(g => new TechnicalTrackPlanDto(g.Id, g.DisplayName, byTrackAndGrade[(t.Id, g.Id)].ToList())).ToList()))
+                grades.Select(g => new TechnicalTrackPlanDto(g.Id, g.DisplayName, byTrackAndGrade[(t.Id, g.Id)].ToList(),
+                    occupancy.GetValueOrDefault((t.Id, g.Id)))).ToList()))
             .ToList();
     }
 

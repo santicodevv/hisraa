@@ -45,6 +45,7 @@ export async function SchoolAcademicPage({ path = [] }: { path?: string[] } = {}
             csrfToken={session.csrfToken}
             canRead={permission("institution.academic.grades.read") && readable("technical")}
             canManage={permission("institution.academic.manage") && writable("technical")}
+            academicYearId={working.selectedYearId}
           />
         ) : null}
       </SchoolPageAccess>
@@ -72,7 +73,7 @@ export async function SchoolAcademicPage({ path = [] }: { path?: string[] } = {}
   return (
     <SchoolPageAccess {...context} returnTo={"/" + path.join("/")} activeTab="academic">
       {session && contextResult?.ok ? (
-        <TechnicalModuleProvider hidden={technicalHidden}>
+        <TechnicalModuleProvider hidden={technicalHidden} writable={writable("technical")}>
           <AcademicWorkspace
             key={schoolViewKey(
               path,

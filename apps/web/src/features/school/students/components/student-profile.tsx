@@ -12,6 +12,8 @@ import type { ReturnTypeOfStudents } from "../hooks/use-students-workspace";
 import type { GuardianDocumentsState } from "../hooks/use-guardian-documents";
 import type { StudentHealthState } from "../hooks/use-student-health";
 import type { StudentDocumentsState } from "../hooks/use-student-documents";
+import { useTechnicalHidden } from "../../modules/technical-module-context";
+import { lacksTechnicalTrack } from "../../technical-tracks/schemas/technical-enrollment-schemas";
 import styles from "./students.module.css";
 
 const PROFILE_TABS: readonly { value: StudentProfileTab; label: string }[] = [
@@ -37,9 +39,12 @@ export function StudentProfile({
   studentDocuments?: StudentDocumentsState;
 }) {
   const { back, tab, setTab, contentRef, onPointerDown, onKeyDown } = useStudentProfile();
+  const technicalHidden = useTechnicalHidden();
   const student = s.selectedStudent;
   if (!student) return null;
 
+  const missingTrack = !technicalHidden && lacksTechnicalTrack(student.latestEnrollment);
+  const trackName = technicalHidden ? null : (student.latestEnrollment?.technicalTrackName ?? null);
   const activeEnrollment =
     student.latestEnrollment?.status === "Active" ? student.latestEnrollment : null;
   const subtitle = [
@@ -48,6 +53,7 @@ export function StudentProfile({
     activeEnrollment
       ? `${activeEnrollment.gradeLevelName} ${activeEnrollment.sectionCode} · ${activeEnrollment.academicYearCode}`
       : "Sin matrícula vigente",
+    activeEnrollment && trackName ? `Técnica ${trackName}` : null,
     student.sigerdExternalId ? `SIGERD ${student.sigerdExternalId}` : null,
   ]
     .filter(Boolean)
@@ -74,6 +80,11 @@ export function StudentProfile({
               )}
               {student.isActive ? "Activo" : "Inactivo"}
             </span>
+            {missingTrack && (
+              <span className={`${styles.statusChip} animate-fade-in-up`} data-tone="warning">
+                Sin técnica registrada
+              </span>
+            )}
           </div>
           <p className={styles.profileSubtitle}>{subtitle}</p>
         </div>

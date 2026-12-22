@@ -126,6 +126,7 @@ public static class ModulesDependencyInjection
         services.AddScoped<IAuditQueryService, AuditQueryService>();
         services.AddScoped<IAcademicStructureService, AcademicStructureService>();
         services.AddScoped<ITechnicalTrackService, TechnicalTrackService>();
+        services.AddScoped<ITechnicalEnrollmentService, TechnicalEnrollmentService>();
         services.AddScoped<IStudentDirectoryService, StudentDirectoryService>();
         services.AddScoped<IGuardianIdentityDocumentService, GuardianIdentityDocumentService>();
         services.AddScoped<IStudentDocumentService, StudentDocumentService>();

@@ -11,7 +11,10 @@ public sealed record PlacementCandidateDto(
     string GradeLevelName,
     bool IsRepeatingGrade,
     string? PromotionResult,
-    string? PreviousSchoolName);
+    string? PreviousSchoolName,
+    Guid? TechnicalTrackId = null,
+    string? TechnicalTrackName = null,
+    bool TechnicalTrackWithoutPlan = false);
 
 public sealed record PlacementSectionDto(
     Guid SectionId,

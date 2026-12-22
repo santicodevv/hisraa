@@ -15,6 +15,11 @@ export interface PlacementCandidateDto {
   isRepeatingGrade: boolean;
   promotionResult: PlacementResult | null;
   previousSchoolName: string | null;
+  /** Técnica que se copia del año anterior (solo con el módulo de técnicas). */
+  technicalTrackId?: string | null;
+  technicalTrackName?: string | null;
+  /** La técnica copiada no tiene plan en el grado nuevo. */
+  technicalTrackWithoutPlan?: boolean;
 }
 
 export interface PlacementSectionDto {

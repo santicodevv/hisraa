@@ -1,7 +1,10 @@
 using Hisraa.Modules.Common.Persistence;
+using Hisraa.Modules.Modules.Academic.Domain;
 using Hisraa.Modules.Modules.Audit.Domain;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
 using Hisraa.Modules.Modules.Enrollments.Domain;
+using Hisraa.Modules.Modules.Entitlements.Contracts;
+using Hisraa.Modules.Modules.TechnicalTracks.Contracts;
 using Hisraa.SharedKernel.Results;
 using Hisraa.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +13,9 @@ namespace Hisraa.Modules.Modules.Enrollments.Application;
 
 internal sealed class StudentEnrollmentService(
     ApplicationDbContext dbContext,
-    ITenantContextAccessor tenantContextAccessor) : IStudentEnrollmentService
+    ITenantContextAccessor tenantContextAccessor,
+    ITechnicalEnrollmentService technicalEnrollmentService,
+    IEntitlementService entitlementService) : IStudentEnrollmentService
 {
     public async Task<EnrollmentsOverviewDto> GetOverviewAsync(
         Guid? academicYearId = null,
@@ -44,6 +49,9 @@ internal sealed class StudentEnrollmentService(
                 on new { enrollment.TenantId, Id = enrollment.SectionId } equals new { section.TenantId, section.Id }
             join grade in dbContext.GradeLevels.AsNoTracking()
                 on new { section.TenantId, Id = section.GradeLevelId } equals new { grade.TenantId, grade.Id }
+            from track in dbContext.TechnicalTracks.AsNoTracking()
+                .Where(t => t.TenantId == enrollment.TenantId && t.Id == enrollment.TechnicalTrackId)
+                .DefaultIfEmpty()
             where enrollment.TenantId == tenantId.Value
             select new
             {
@@ -51,7 +59,8 @@ internal sealed class StudentEnrollmentService(
                 student,
                 year,
                 section,
-                grade
+                grade,
+                TrackName = track == null ? null : track.Name
             };
 
         if (academicYearId.HasValue && academicYearId.Value != Guid.Empty)
@@ -95,7 +104,10 @@ internal sealed class StudentEnrollmentService(
                 x.enrollment.PreviousSchoolName,
                 x.enrollment.PreviousSchoolMinerdCode,
                 x.enrollment.StatusReason,
-                x.enrollment.StatusChangedAtUtc))
+                x.enrollment.StatusChangedAtUtc,
+                x.enrollment.TechnicalTrackId,
+                x.TrackName,
+                x.grade.Modality == SecondaryModality.TechnicalProfessional))
             .ToList();
     }
 
@@ -196,6 +208,17 @@ internal sealed class StudentEnrollmentService(
             ? parsedStatus
             : EnrollmentStatus.Active;
 
+        var technicalTrackId = command.TechnicalTrackId == Guid.Empty ? null : command.TechnicalTrackId;
+        if (technicalTrackId is Guid trackId)
+        {
+            var trackValid = await technicalEnrollmentService.ValidateAssignmentAsync(
+                tenantId, sectionContext.year.Id, sectionContext.grade.Id, trackId, null, cancellationToken);
+            if (trackValid.IsFailure)
+            {
+                return Result.Failure<StudentEnrollmentDto>(trackValid.Error);
+            }
+        }
+
         var enrollmentResult = StudentEnrollment.Create(
             tenantId,
             student.Id,
@@ -207,7 +230,8 @@ internal sealed class StudentEnrollmentService(
             command.ScholarshipNotes,
             command.PreviousSchoolName,
             command.PreviousSchoolMinerdCode,
-            initialStatus);
+            initialStatus,
+            technicalTrackId);
 
         if (enrollmentResult.IsFailure)
         {
@@ -230,21 +254,9 @@ internal sealed class StudentEnrollmentService(
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return Result.Success(new StudentEnrollmentDto(
-            enrollment.Id,
-            student.Id,
-            student.StudentCode,
-            $"{student.FirstName} {student.LastName}",
-            student.SigerdExternalId,
-            sectionContext.year.Id,
-            sectionContext.year.Code,
-            sectionContext.section.Id,
-            sectionContext.section.Code,
-            sectionContext.grade.Code,
-            sectionContext.grade.DisplayName,
-            sectionContext.section.Shift.ToString(),
-            enrollment.Status.ToString(),
-            enrollment.EnrolledAtUtc));
+        var created = (await ListEnrollmentsAsync(enrollment.AcademicYearId, enrollment.SectionId, cancellationToken))
+            .FirstOrDefault(e => e.Id == enrollment.Id);
+        return Result.Success(created!);
     }
 
     public async Task<Result<StudentEnrollmentDto>> TransferSectionAsync(
@@ -317,6 +329,12 @@ internal sealed class StudentEnrollmentService(
             return Result.Failure<StudentEnrollmentDto>(Error.Conflict(
                 "Enrollment.SectionCapacityExceeded",
                 $"La sección de destino {targetContext.grade.Code}-{targetContext.section.Code} ha alcanzado su capacidad máxima de {targetContext.section.Capacity} cupos."));
+        }
+
+        var technicalCheck = await ReconcileTechnicalTrackOnTransferAsync(tenantId, enrollment, targetContext.grade, cancellationToken);
+        if (technicalCheck.IsFailure)
+        {
+            return Result.Failure<StudentEnrollmentDto>(technicalCheck.Error);
         }
 
         var transferResult = enrollment.TransferToSection(targetContext.section.Id);
@@ -407,6 +425,35 @@ internal sealed class StudentEnrollmentService(
         return Result.Success();
     }
 
+    /// <summary>
+    /// En el mismo grado la técnica se mantiene. Si el estudiante pasa a otro grado: en uno Técnico-Profesional
+    /// se valida el cupo de su técnica allí; en uno general se le quita. Sin el módulo activo no se toca la técnica.
+    /// </summary>
+    private async Task<Result> ReconcileTechnicalTrackOnTransferAsync(
+        Guid tenantId,
+        StudentEnrollment enrollment,
+        GradeLevel targetGrade,
+        CancellationToken cancellationToken)
+    {
+        if (enrollment.TechnicalTrackId is not Guid trackId)
+        {
+            return Result.Success();
+        }
+
+        var currentGradeId = await dbContext.SchoolSections.AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.Id == enrollment.SectionId)
+            .Select(s => s.GradeLevelId)
+            .SingleAsync(cancellationToken);
+        if (currentGradeId == targetGrade.Id || (await entitlementService.EnsureCanWriteAsync("technical", cancellationToken)).IsFailure)
+        {
+            return Result.Success();
+        }
+
+        return targetGrade.Modality == SecondaryModality.TechnicalProfessional
+            ? await technicalEnrollmentService.ValidateAssignmentAsync(
+                tenantId, enrollment.AcademicYearId, targetGrade.Id, trackId, enrollment.Id, cancellationToken)
+            : enrollment.SetTechnicalTrack(null);
+    }
     private async Task<IReadOnlyList<SectionCapacitySnapshotDto>> ListSectionCapacitiesAsync(
         Guid? academicYearId,
         CancellationToken cancellationToken)
@@ -461,7 +508,8 @@ internal sealed class StudentEnrollmentService(
                     x.section.Shift.ToString(),
                     x.section.Capacity,
                     active,
-                    available);
+                    available,
+                    x.grade.Modality.ToString());
             })
             .ToList();
     }

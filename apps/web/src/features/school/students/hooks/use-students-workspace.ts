@@ -6,7 +6,12 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition
 import { usePanelExitRegistration } from "../../hooks/use-school-panel-motion";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { filterStudents } from "../schemas/student-directory";
+import {
+  filterStudents,
+  type StudentStatusFilter as StudentFilter,
+} from "../schemas/student-directory";
+import { useTechnicalHidden } from "../../modules/technical-module-context";
+import { localizeTechnicalEnrollmentProblem } from "../../technical-tracks/schemas/technical-enrollment-schemas";
 import {
   activateStudent,
   createGuardian,
@@ -26,6 +31,7 @@ import {
   createGuardianSchema,
   createStudentSchema,
   enrollStudentSchema,
+  toEnrollRequest,
   linkStudentGuardianSchema,
   transferStudentSectionSchema,
   updateStudentSchema,
@@ -50,7 +56,7 @@ export type StudentsWorkspaceView = "directory" | "enrollments" | "guardians";
 export type StudentsDrawerKind =
   "student" | "edit-student" | "guardian" | "link-guardian" | "enroll" | "transfer" | null;
 
-export type StudentStatusFilter = "all" | "active" | "inactive" | "unassigned";
+export type StudentStatusFilter = StudentFilter;
 
 export interface StudentsFeedbackState {
   tone: "success" | "error";
@@ -93,6 +99,7 @@ export function useStudentsWorkspace({
   const { register: registerConfirmationExit, waitForExit: animateConfirmationExit } =
     usePanelExitRegistration();
   const searchParams = useSearchParams();
+  const technicalHidden = useTechnicalHidden();
   const [directory, setDirectory] = useState<StudentDirectoryOverviewDto>(initialDirectory);
   const [enrollmentsOverview, setEnrollmentsOverview] =
     useState<EnrollmentsOverviewDto>(initialEnrollments);
@@ -106,7 +113,9 @@ export function useStudentsWorkspace({
   );
   const [studentSearchQuery, setStudentSearchQuery] = useState(searchParams.get("q") ?? "");
   const [studentStatusFilter, setStudentStatusFilter] = useState<StudentStatusFilter>(
-    (["active", "inactive", "unassigned"].includes(searchParams.get("status") ?? "")
+    (["active", "inactive", "unassigned", ...(technicalHidden ? [] : ["no-track"])].includes(
+      searchParams.get("status") ?? "",
+    )
       ? searchParams.get("status")
       : "all") as StudentStatusFilter,
   );
@@ -618,7 +627,7 @@ export function useStudentsWorkspace({
   const submitEnrollStudent = enrollForm.handleSubmit((values) => {
     setFeedback(null);
     startTransition(async () => {
-      const result = await enrollStudent(values, csrfToken);
+      const result = await enrollStudent(toEnrollRequest(values), csrfToken);
       if (result.ok) {
         setConfirmation(null);
         setFeedback({
@@ -629,12 +638,13 @@ export function useStudentsWorkspace({
         setOpenDrawer(null);
         await refreshAll();
       } else {
+        const problem = localizeTechnicalEnrollmentProblem(result.problem);
         setFeedback({
           tone: "error",
-          ...result.problem,
-          title: result.problem.title,
+          ...problem,
+          title: problem.title,
           status: result.status,
-          detail: result.problem.detail,
+          detail: problem.detail,
         });
       }
     });
@@ -853,6 +863,8 @@ export function useStudentsWorkspace({
     isPending,
     actionLoadingId,
     handleRefresh,
+    csrfToken,
+    refreshAll,
     handleToggleStudentActive: (id: string, name: string, active: boolean) =>
       setConfirmation({ kind: "student", id, name, active }),
     handleWithdrawEnrollment: (id: string, name: string) =>

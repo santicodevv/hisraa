@@ -3,6 +3,7 @@ import type {
   BiologicalSex,
   DocumentSubmissionStatus,
   EnrollmentAdmissionType,
+  EnrollStudentRequest,
   EnrollmentStatus,
   ScholarshipStatus,
 } from "@/lib/api/types";
@@ -302,6 +303,8 @@ export const enrollStudentSchema = z.object({
   previousSchoolName: z.string().trim().max(160, "Máximo 160 caracteres.").optional(),
   previousSchoolMinerdCode: z.string().trim().max(32, "Máximo 32 caracteres.").optional(),
   initialStatus: z.enum(["Active", "PreEnrolled", "Admitted"]).optional(),
+  /** Vacío significa «sin técnica»; solo se envía si el grado es técnico y el módulo está vigente. */
+  technicalTrackId: z.union([z.string().uuid(), z.literal("")]).optional(),
 });
 
 export type EnrollStudentFormValues = z.infer<typeof enrollStudentSchema>;
@@ -336,3 +339,9 @@ export const transferStudentSectionSchema = z.object({
 });
 
 export type TransferStudentSectionFormValues = z.infer<typeof transferStudentSectionSchema>;
+
+/** Cuerpo del POST de matrícula: el campo de técnica solo viaja si se eligió una. */
+export function toEnrollRequest(values: EnrollStudentFormValues): EnrollStudentRequest {
+  const { technicalTrackId, ...rest } = values;
+  return technicalTrackId ? { ...rest, technicalTrackId } : rest;
+}

@@ -191,7 +191,14 @@ describe("resumen numérico del directorio", () => {
       student({ isActive: true, latestEnrollment: null }),
       student({ isActive: false, latestEnrollment: { ...activeEnrollment, status: "Withdrawn" } }),
     ]);
-    expect(counts).toEqual({ all: 3, active: 2, enrolled: 1, unassigned: 2, inactive: 1 });
+    expect(counts).toEqual({
+      all: 3,
+      active: 2,
+      enrolled: 1,
+      unassigned: 2,
+      inactive: 1,
+      withoutTrack: 0,
+    });
   });
 
   it("resume y filtra responsables con estudiantes y sin vínculos", () => {
@@ -219,5 +226,58 @@ describe("resumen numérico del directorio", () => {
     });
     expect(filterGuardians([linked, unlinked], "", "linked", [child])).toEqual([linked]);
     expect(filterGuardians([linked, unlinked], "", "unlinked", [child])).toEqual([unlinked]);
+  });
+});
+
+describe("estudiantes sin técnica registrada", () => {
+  const enrollment = (overrides: Record<string, unknown> = {}) => ({
+    enrollmentId: randomUUID(),
+    academicYearId: randomUUID(),
+    academicYearCode: "2026-2027",
+    sectionId: randomUUID(),
+    sectionCode: "A",
+    gradeLevelCode: "4",
+    gradeLevelName: "4.º de Secundaria",
+    status: "Active" as const,
+    requiresTechnicalTrack: true,
+    technicalTrackId: null,
+    technicalTrackName: null,
+    ...overrides,
+  });
+
+  it("filtra solo a quienes la necesitan y no la tienen", () => {
+    const missing = student({ latestEnrollment: enrollment() });
+    const withTrack = student({
+      latestEnrollment: enrollment({
+        technicalTrackId: randomUUID(),
+        technicalTrackName: "Informática",
+      }),
+    });
+    const withdrawn = student({ latestEnrollment: enrollment({ status: "Withdrawn" }) });
+    const general = student({ latestEnrollment: enrollment({ requiresTechnicalTrack: false }) });
+    const legacy = student({
+      latestEnrollment: { ...enrollment(), requiresTechnicalTrack: undefined },
+    });
+    const none = student();
+    const all = [missing, withTrack, withdrawn, general, legacy, none];
+    expect(filterStudents(all, "", "no-track")).toEqual([missing]);
+    expect(summarizeStudentDirectory(all).withoutTrack).toBe(1);
+  });
+
+  it("un colegio sin el módulo no tiene estudiantes en ese filtro", () => {
+    const plain = student({
+      latestEnrollment: {
+        enrollmentId: randomUUID(),
+        academicYearId: randomUUID(),
+        academicYearCode: "2026-2027",
+        sectionId: randomUUID(),
+        sectionCode: "A",
+        gradeLevelCode: "4",
+        gradeLevelName: "4.º de Secundaria",
+        status: "Active",
+      },
+    });
+    expect(filterStudents([plain], "", "no-track")).toEqual([]);
+    expect(summarizeStudentDirectory([plain]).withoutTrack).toBe(0);
   });
 });

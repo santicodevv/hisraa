@@ -7,6 +7,7 @@ import {
   createGuardianSchema,
   createStudentSchema,
   enrollStudentSchema,
+  toEnrollRequest,
   getAdmissionTypeLabel,
   getBiologicalSexLabel,
   getEnrollmentStatusMeta,
@@ -245,5 +246,27 @@ describe("validaciones de alta y acciones del expediente", () => {
     expect(validateStudentDocumentFile({ type: "application/pdf", size: 1024 })).toBeNull();
     expect(validateStudentDocumentFile({ type: "text/plain", size: 1024 })).not.toBeNull();
     expect(validateStudentDocumentFile({ type: "image/png", size: 0 })).not.toBeNull();
+  });
+});
+
+describe("técnica en la matrícula", () => {
+  const base = { studentId: randomUUID(), sectionId: randomUUID() };
+
+  it("acepta una técnica o vacío, y rechaza un id inválido", () => {
+    expect(enrollStudentSchema.safeParse({ ...base, technicalTrackId: randomUUID() }).success).toBe(
+      true,
+    );
+    expect(enrollStudentSchema.safeParse({ ...base, technicalTrackId: "" }).success).toBe(true);
+    expect(enrollStudentSchema.safeParse(base).success).toBe(true);
+    expect(enrollStudentSchema.safeParse({ ...base, technicalTrackId: "abc" }).success).toBe(false);
+  });
+
+  it("envía technicalTrackId solo si se eligió una técnica", () => {
+    const track = randomUUID();
+    expect(toEnrollRequest({ ...base, technicalTrackId: track }).technicalTrackId).toBe(track);
+    expect(toEnrollRequest({ ...base, technicalTrackId: "" })).not.toHaveProperty(
+      "technicalTrackId",
+    );
+    expect(toEnrollRequest(base)).not.toHaveProperty("technicalTrackId");
   });
 });

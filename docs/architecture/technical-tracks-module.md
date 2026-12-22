@@ -2,7 +2,7 @@
 
 **Ticket:** KNO-60
 **Creado:** 19 de diciembre de 2026
-**Última actualización:** 20 de diciembre de 2026
+**Última actualización:** 21 de diciembre de 2026
 **Estado general:** 🟢 En marcha. Fases P y 0 terminadas; Fase 1 en revisión.
 
 ---
@@ -26,8 +26,8 @@
 | ---- | ------------------------------------ | ------------------------------------- | ---- | -------------- | ---------- |
 | P    | Rediseño de Carga docente (previa)   | `feat/KNO-60-teacher-load-redesign`   | #109 | ✅ Terminada   | —          |
 | 0    | Módulos que se apagan de verdad      | `feat/KNO-60-module-gating`           | #110 | ✅ Terminada   | P          |
-| 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-tracks-catalog` | #111 | 👀 En revisión | 0          |
-| 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | —    | ⬜ Pendiente   | 1          |
+| 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-tracks-catalog` | #111 | ✅ Terminada   | 0          |
+| 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | #114 | 👀 En revisión | 1          |
 | 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | —    | ⬜ Pendiente   | 2          |
 | 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | —    | ⬜ Pendiente   | 3          |
 | 5    | Boletín, promoción y resultados      | `feat/KNO-60-technical-results`       | —    | ⬜ Pendiente   | 4          |
@@ -323,17 +323,25 @@ new("technical", "Técnicas (politécnico)", ["academic", "enrollments"], true)
 
 **Backend**
 
-- [ ] Campo `TechnicalTrackId` en `StudentEnrollment`, con migración y llave foránea compuesta
-- [ ] Endpoint para asignar o cambiar la técnica de una inscripción, con validación de cupo bajo bloqueo
-- [ ] Solo se permite en grados `TechnicalProfessional` y con el módulo activo
-- [ ] Colocación al año siguiente: copia la técnica del año anterior, y avisa si la técnica no tiene plan en el grado nuevo
-- [ ] Consulta de "estudiantes sin técnica" (servirá más adelante para el sistema de alertas)
+- [x] Campo `TechnicalTrackId` en `StudentEnrollment`, con migración y llave foránea compuesta
+- [x] Endpoint para asignar o cambiar la técnica de una inscripción, con validación de cupo bajo bloqueo
+- [x] Solo se permite en grados `TechnicalProfessional` y con el módulo activo
+- [x] Colocación al año siguiente: copia la técnica del año anterior, y avisa si la técnica no tiene plan en el grado nuevo
+- [x] Consulta de "estudiantes sin técnica" (servirá más adelante para el sistema de alertas)
+- [x] **Revisión del Multi-tenancy Guardian aprobada**
 
 **Portal**
 
-- [ ] Campo "Técnica" en la inscripción y en la ficha, con el cupo disponible ("Informática — quedan 7")
-- [ ] Aviso **"Sin técnica registrada"** en la lista y la ficha, con un filtro para verlos
-- [ ] Ocupación por técnica en Académico → Técnicas
+- [x] Campo "Técnica" en la inscripción y en la ficha, con el cupo disponible ("Informática — quedan 7")
+- [x] Aviso **"Sin técnica registrada"** en la lista y la ficha, con un filtro para verlos
+- [x] Ocupación por técnica en Académico → Técnicas
+
+**Decisiones de la fase**
+
+- El cupo cuenta todas las matrículas del año, menos las retiradas o trasladadas.
+- La colocación copia la técnica **sin frenarse por cupo**: el lugar ya era del estudiante.
+- Cambio de sección: en el mismo grado la técnica se mantiene; a otro grado técnico se valida el cupo allí; a un grado general se le quita. Sin el módulo activo no se toca.
+- Asignar técnica usa el permiso `institution.enrollments.manage`, y consultar el cupo `institution.enrollments.read`.
 
 **Listo cuando:** se asigna la técnica respetando el cupo; al pasar a 5.º la técnica se mantiene sola, y los que no tienen técnica se ven claramente.
 
@@ -426,8 +434,8 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | --- | --------------------------------------------------------------------------------------------------- | ------------------------------------- | --------- |
 | 1   | ¿El cupo (ej. Informática 45) es por grado o para los tres grados juntos?                           | **Por grado** (45 en 4.º, 45 en 5.º…) |           |
 | 2   | Sin el módulo, ¿se oculta "Modalidad" en el formulario de grados?                                   | Sí, se oculta y queda `General`       | Aplicado en Fase 1 (supuesto) |
-| 3   | Estudiante transferido a 5.º o 6.º: ¿se le asigna la técnica al inscribirlo, sin más?               | Sí                                    |           |
-| 4   | Si cambia de sección durante el año (de 4.º A a 4.º C), ¿mantiene su técnica?                       | Sí                                    |           |
+| 3   | Estudiante transferido a 5.º o 6.º: ¿se le asigna la técnica al inscribirlo, sin más?               | Sí                                    | Aplicado en Fase 2 (supuesto) |
+| 4   | Si cambia de sección durante el año (de 4.º A a 4.º C), ¿mantiene su técnica?                       | Sí                                    | Aplicado en Fase 2 (supuesto) |
 | 5   | Una materia que está en todas las técnicas (ej. Emprendimiento): ¿una clase por técnica o una sola? | **Una por técnica**                   |           |
 
 ---
@@ -445,3 +453,5 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | 2026-12-19 | Fase 0: PR #110 abierto. Decisión: un módulo sin una dependencia contratada queda `Disabled` (oculto), no en solo lectura. |
 | 2026-12-20 | Fase 0 mergeada (#110).                                                                                                    |
 | 2026-12-20 | Fase 1: PR #111 abierto. Probada en el navegador con tbccaminando (datos de prueba retirados). Decisiones: la vista Técnicas se lee con `institution.academic.grades.read` (el docente no la ve); las migraciones locales se aplican con `hisraa_migrator`, como indica el README. |
+| 2026-12-21 | Fase 1 mergeada (#111). Fase 2 en curso: técnica en la matrícula, cupo bajo bloqueo, consulta de estudiantes sin técnica y copia en la colocación. Guardian aprobado. |
+| 2026-12-22 | Fase 2: PR #114 abierto. Falta la prueba en el navegador. |

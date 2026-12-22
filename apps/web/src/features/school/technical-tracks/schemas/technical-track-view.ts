@@ -26,6 +26,23 @@ export function summarizePlans(plans: readonly TechnicalPlanDto[]): string[] {
   );
 }
 
+/** «4.º: 38/45» con cupo, «4.º: 38 inscritos» sin límite; `null` si no se consultó un año. */
+export function formatOccupancy(plan: TechnicalPlanDto, capacity: number | null): string | null {
+  if (plan.enrolledCount === undefined) return null;
+  const grade = shortGradeName(plan.gradeLevelName);
+  if (capacity === null) {
+    return `${grade}: ${plan.enrolledCount} ${plan.enrolledCount === 1 ? "inscrito" : "inscritos"}`;
+  }
+  return `${grade}: ${plan.enrolledCount}/${capacity}`;
+}
+
+export function summarizeOccupancy(
+  plans: readonly TechnicalPlanDto[],
+  capacity: number | null,
+): string[] {
+  return plans.flatMap((plan) => formatOccupancy(plan, capacity) ?? []);
+}
+
 export function buildPlanDrafts(track: TechnicalTrackDto): PlanDrafts {
   return Object.fromEntries(track.plans.map((plan) => [plan.gradeLevelId, [...plan.subjectIds]]));
 }
