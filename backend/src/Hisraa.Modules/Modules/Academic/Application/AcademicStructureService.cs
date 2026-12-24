@@ -633,6 +633,7 @@ internal sealed partial class AcademicStructureService(
             subject.IsTechnical));
     }
 
+    /// <summary>Asignaciones por sección. Las clases técnicas se consultan en su propio tablero y en "Por docente".</summary>
     public async Task<IReadOnlyList<TeacherAssignmentDto>> ListTeacherAssignmentsAsync(
         Guid? academicYearId = null,
         Guid? sectionId = null,
@@ -648,7 +649,7 @@ internal sealed partial class AcademicStructureService(
                     join y in dbContext.AcademicYears.AsNoTracking()
                         on new { ta.TenantId, Id = ta.AcademicYearId } equals new { y.TenantId, y.Id }
                     join sec in dbContext.SchoolSections.AsNoTracking()
-                        on new { ta.TenantId, Id = ta.SectionId } equals new { sec.TenantId, sec.Id }
+                        on new { ta.TenantId, Id = ta.SectionId } equals new { sec.TenantId, Id = (Guid?)sec.Id }
                     join g in dbContext.GradeLevels.AsNoTracking()
                         on new { sec.TenantId, Id = sec.GradeLevelId } equals new { g.TenantId, g.Id }
                     join sub in dbContext.Subjects.AsNoTracking()
@@ -697,7 +698,9 @@ internal sealed partial class AcademicStructureService(
                 x.Assignment.TeacherMembershipId,
                 x.TeacherName,
                 x.TeacherEmail,
-                x.Assignment.CreatedAtUtc))
+                x.Assignment.CreatedAtUtc,
+                null,
+                null))
             .ToListAsync(cancellationToken);
     }
 
@@ -755,37 +758,10 @@ internal sealed partial class AcademicStructureService(
                 "La asignatura seleccionada no existe en este colegio."));
         }
 
-        var teacherData = await (
-            from m in dbContext.TenantMemberships.AsNoTracking()
-            join u in dbContext.Users.AsNoTracking() on m.UserId equals u.Id
-            where m.TenantId == scope.TenantId.Value && m.Id == command.TeacherMembershipId
-            select new
-            {
-                Membership = m,
-                User = u
-            }).FirstOrDefaultAsync(cancellationToken);
-
-        if (teacherData is null || teacherData.Membership.Status != MembershipStatus.Active || !teacherData.User.IsActive)
+        var teacher = await FindAssignableTeacherAsync(scope.TenantId.Value, command.TeacherMembershipId, cancellationToken);
+        if (teacher.IsFailure)
         {
-            return Result.Failure<TeacherAssignmentDto>(Error.Validation(
-                "TeacherAssignment.InactiveOrMissingMember",
-                "El docente seleccionado debe tener una cuenta y una membresía activas en esta institución."));
-        }
-
-        var hasTeacherRole = await (
-            from membershipRole in dbContext.TenantMembershipRoles.AsNoTracking()
-            join role in dbContext.InstitutionRoles.AsNoTracking()
-                on new { membershipRole.TenantId, Id = membershipRole.RoleId } equals new { role.TenantId, role.Id }
-            where membershipRole.TenantId == scope.TenantId.Value &&
-                  membershipRole.MembershipId == teacherData.Membership.Id &&
-                  role.Code == SystemRoleCatalog.Teacher
-            select membershipRole.Id).AnyAsync(cancellationToken);
-
-        if (!hasTeacherRole)
-        {
-            return Result.Failure<TeacherAssignmentDto>(Error.Validation(
-                "TeacherAssignment.NotTeacher",
-                "El miembro seleccionado debe tener el rol de docente en esta institución."));
+            return Result.Failure<TeacherAssignmentDto>(teacher.Error);
         }
 
         var duplicate = await dbContext.TeacherAssignments
@@ -825,7 +801,7 @@ internal sealed partial class AcademicStructureService(
             action: "academic.teacher_assigned",
             resourceType: "TeacherAssignment",
             resourceId: assignment.Id.ToString(),
-            summary: $"Docente {teacherData.User.Email} asignado a {subject.Code} en sección {sectionData.Grade.Code}-{sectionData.Section.Code}."));
+            summary: $"Docente {teacher.Value.Email} asignado a {subject.Code} en sección {sectionData.Grade.Code}-{sectionData.Section.Code}."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -840,9 +816,9 @@ internal sealed partial class AcademicStructureService(
             subject.Id,
             subject.Code,
             subject.Name,
-            teacherData.Membership.Id,
-            teacherData.User.DisplayName,
-            teacherData.User.Email,
+            teacher.Value.MembershipId,
+            teacher.Value.DisplayName,
+            teacher.Value.Email,
             assignment.CreatedAtUtc));
     }
     private static string NormalizeGradeName(string value) =>

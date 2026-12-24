@@ -36,8 +36,9 @@ export function AssignmentTeacherChangeDialog({
           className="text-school-button text-school-secondary leading-5.5"
           id="assignment-teacher-description"
         >
-          {c.target.label}. La asistencia y las notas ya registradas se conservan; desde ahora el
-          nuevo docente verá el curso y registrará en esta materia.
+          {c.target.label} (hoy: {c.target.currentTeacherName}). La asistencia y las notas ya
+          registradas se conservan; desde ahora el nuevo docente verá el curso y registrará en esta
+          materia.
         </p>
         <Select
           id="assignment-teacher-member"

@@ -50,12 +50,16 @@ public sealed record SubjectDto(
     DateTimeOffset CreatedAtUtc,
     bool IsTechnical = false);
 
+/// <summary>
+/// Materia asignada a un docente en una clase. La clase es una sección (<c>SectionId</c>) o un grupo
+/// técnico (<c>TechnicalGroupId</c> y <c>TechnicalTrackName</c>); los campos de la otra llegan en <c>null</c>.
+/// </summary>
 public sealed record TeacherAssignmentDto(
     Guid Id,
     Guid AcademicYearId,
     string AcademicYearCode,
-    Guid SectionId,
-    string SectionCode,
+    Guid? SectionId,
+    string? SectionCode,
     string GradeLevelName,
     Guid SubjectId,
     string SubjectCode,
@@ -63,7 +67,9 @@ public sealed record TeacherAssignmentDto(
     Guid TeacherMembershipId,
     string TeacherDisplayName,
     string TeacherEmail,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    Guid? TechnicalGroupId = null,
+    string? TechnicalTrackName = null);
 
 public sealed record TeacherAssignmentGroupDto(
     Guid TeacherMembershipId,
@@ -205,6 +211,39 @@ public sealed record TeacherLoadBoardDto(
     int GradesWithoutPlan,
     IReadOnlyList<TeacherLoadSectionDto> Items);
 
+public sealed record AssignTechnicalTeacherCommand(
+    Guid AcademicYearId,
+    Guid GradeLevelId,
+    Guid TechnicalTrackId,
+    Guid SubjectId,
+    Guid TeacherMembershipId);
+
+/// <summary>Clase de una técnica en un grado: reúne a sus estudiantes de todas las secciones del año.</summary>
+public sealed record TechnicalLoadGroupDto(
+    Guid TechnicalTrackId,
+    string TechnicalTrackCode,
+    string TechnicalTrackName,
+    bool IsTrackActive,
+    Guid GradeLevelId,
+    string GradeLevelName,
+    int StudentsCount,
+    int PlannedCount,
+    int CoveredCount,
+    IReadOnlyList<TeacherLoadSlotDto> Slots);
+
+public sealed record TechnicalLoadBoardDto(
+    Guid? AcademicYearId,
+    string? AcademicYearCode,
+    bool YearClosed,
+    int Total,
+    int Page,
+    int PageSize,
+    int GroupsCount,
+    int CompleteGroups,
+    int MissingAssignments,
+    int GroupsWithoutPlan,
+    IReadOnlyList<TechnicalLoadGroupDto> Items);
+
 public interface IAcademicStructureService
 {
     Task<Result<Guid>> DeleteAcademicYearAsync(Guid actorUserId, Guid academicYearId, CancellationToken cancellationToken = default);
@@ -323,6 +362,17 @@ public interface IAcademicStructureService
 
     Task<Result<TeacherLoadBoardDto>> GetTeacherLoadBoardAsync(
         TeacherLoadQuery query,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Tablero de carga docente de las técnicas: cobertura del plan por técnica y grado.</summary>
+    Task<Result<TechnicalLoadBoardDto>> GetTechnicalLoadBoardAsync(
+        TeacherLoadQuery query,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Asigna el docente de un módulo técnico para todo el grupo; crea el grupo si es el primero.</summary>
+    Task<Result<TeacherAssignmentDto>> AssignTechnicalTeacherAsync(
+        Guid actorUserId,
+        AssignTechnicalTeacherCommand command,
         CancellationToken cancellationToken = default);
 
     Task<Result<TeacherAssignmentGroupPageDto>> ListTeacherAssignmentGroupsAsync(

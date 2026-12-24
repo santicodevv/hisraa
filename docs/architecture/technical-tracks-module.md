@@ -2,8 +2,8 @@
 
 **Ticket:** KNO-60
 **Creado:** 19 de diciembre de 2026
-**Última actualización:** 21 de diciembre de 2026
-**Estado general:** 🟢 En marcha. Fases P y 0 terminadas; Fase 1 en revisión.
+**Última actualización:** 23 de diciembre de 2026
+**Estado general:** 🟢 En marcha. Fases P, 0, 1 y 2 terminadas; Fase 3 en curso.
 
 ---
 
@@ -27,8 +27,8 @@
 | P    | Rediseño de Carga docente (previa)   | `feat/KNO-60-teacher-load-redesign`   | #109 | ✅ Terminada   | —          |
 | 0    | Módulos que se apagan de verdad      | `feat/KNO-60-module-gating`           | #110 | ✅ Terminada   | P          |
 | 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-tracks-catalog` | #111 | ✅ Terminada   | 0          |
-| 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | #114 | 👀 En revisión | 1          |
-| 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | —    | ⬜ Pendiente   | 2          |
+| 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | #114 | ✅ Terminada   | 1          |
+| 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | —    | 🔄 En curso    | 2          |
 | 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | —    | ⬜ Pendiente   | 3          |
 | 5    | Boletín, promoción y resultados      | `feat/KNO-60-technical-results`       | —    | ⬜ Pendiente   | 4          |
 
@@ -353,18 +353,26 @@ new("technical", "Técnicas (politécnico)", ["academic", "enrollments"], true)
 
 **Backend**
 
-- [ ] Entidad `TechnicalGroup` (año + grado + técnica), con migración y RLS
-- [ ] `TeacherAssignment`: `SectionId` opcional y nuevo `TechnicalGroupId`, con la regla "exactamente uno"
-- [ ] Revisar todos los usos de `TeacherAssignment`: cambio de docente, retiro, borrados y listados
-- [ ] Tablero de carga docente técnica: cobertura por grupo
-- [ ] "Por docente" incluye las clases técnicas
-- [ ] Revisión del Multi-tenancy Guardian aprobada
+- [x] Entidad `TechnicalGroup` (año + grado + técnica), con migración y RLS
+- [x] `TeacherAssignment`: `SectionId` opcional y nuevo `TechnicalGroupId`, con la regla "exactamente uno"
+- [x] Revisar todos los usos de `TeacherAssignment`: cambio de docente, retiro, borrados y listados
+- [x] Tablero de carga docente técnica: cobertura por grupo
+- [x] "Por docente" incluye las clases técnicas
+- [x] **Revisión del Multi-tenancy Guardian aprobada**
 
 **Portal**
 
-- [ ] Pestaña **"Técnicas"** en Carga docente, solo con el módulo activo
-- [ ] Reutilizar el panel, el menú "⋯" y "+ Asignar docente" de "Por curso"
-- [ ] "Por docente" muestra "Redes I · Informática 4.º"
+- [x] Pestaña **"Técnicas"** en Carga docente, solo con el módulo activo
+- [x] Reutilizar el panel, el menú "⋯" y "+ Asignar docente" de "Por curso"
+- [x] "Por docente" muestra "Redes I · Informática 4.º"
+
+**Decisiones de la fase**
+
+- El grupo nace con el primer docente asignado y se retira con el último; así no estorba al borrar un año o un grado.
+- Solo se asigna docente a módulos que están en el plan de la técnica. Si un módulo sale del plan, conserva su docente y se muestra "Fuera del plan".
+- Cambiar o retirar al docente usa las mismas rutas que una materia general.
+- Con el módulo apagado la carga técnica no se ve ni se cambia, pero no se borra: al reactivarlo sigue ahí.
+- Hasta la Fase 4, el docente de una técnica todavía no ve su clase en Calificaciones ni en Asistencia; hasta la Fase 5, el cierre y el boletín no cuentan los módulos técnicos. **Un politécnico real no debe cerrar el año antes de la Fase 5.**
 
 **Listo cuando:** en Carga docente → Técnicas se ve "Informática 4.º: 2/2 módulos con docente", y "Por curso" y "Por docente" siguen igual para las materias generales.
 
@@ -436,7 +444,7 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | 2   | Sin el módulo, ¿se oculta "Modalidad" en el formulario de grados?                                   | Sí, se oculta y queda `General`       | Aplicado en Fase 1 (supuesto) |
 | 3   | Estudiante transferido a 5.º o 6.º: ¿se le asigna la técnica al inscribirlo, sin más?               | Sí                                    | Aplicado en Fase 2 (supuesto) |
 | 4   | Si cambia de sección durante el año (de 4.º A a 4.º C), ¿mantiene su técnica?                       | Sí                                    | Aplicado en Fase 2 (supuesto) |
-| 5   | Una materia que está en todas las técnicas (ej. Emprendimiento): ¿una clase por técnica o una sola? | **Una por técnica**                   |           |
+| 5   | Una materia que está en todas las técnicas (ej. Emprendimiento): ¿una clase por técnica o una sola? | **Una por técnica**                   | Aplicado en Fase 3 (supuesto) |
 
 ---
 
@@ -454,4 +462,6 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | 2026-12-20 | Fase 0 mergeada (#110).                                                                                                    |
 | 2026-12-20 | Fase 1: PR #111 abierto. Probada en el navegador con tbccaminando (datos de prueba retirados). Decisiones: la vista Técnicas se lee con `institution.academic.grades.read` (el docente no la ve); las migraciones locales se aplican con `hisraa_migrator`, como indica el README. |
 | 2026-12-21 | Fase 1 mergeada (#111). Fase 2 en curso: técnica en la matrícula, cupo bajo bloqueo, consulta de estudiantes sin técnica y copia en la colocación. Guardian aprobado. |
-| 2026-12-22 | Fase 2: PR #114 abierto. Falta la prueba en el navegador. |
+| 2026-12-22 | Fase 2: PR #114 abierto y mergeado. |
+| 2026-12-23 | Fase 2 probada en el navegador con tbccaminando: todo funciona; tres detalles visuales se corrigen en la Fase 3. |
+| 2026-12-23 | Fase 3 implementada: grupos técnicos, docente por módulo y pestaña "Técnicas" en Carga docente. Guardian aprobado y probada en el navegador con tbccaminando (datos de prueba retirados), con y sin el módulo. |

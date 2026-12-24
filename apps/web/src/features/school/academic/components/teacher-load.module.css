@@ -195,6 +195,7 @@
 }
 
 .fill {
+  display: block;
   height: 100%;
   border-radius: inherit;
   background: #f59e0b;

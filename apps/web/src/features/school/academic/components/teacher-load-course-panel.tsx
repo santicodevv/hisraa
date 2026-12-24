@@ -80,13 +80,14 @@ export function TeacherLoadCoursePanel({
             {section.slots.map((slot, index) => (
               <TeacherLoadSlot
                 key={slot.subjectId}
-                section={section}
+                target={{ id: section.sectionId, title: sectionTitle(section) }}
                 slot={slot}
                 index={index}
                 board={board}
                 state={state}
                 teachers={teachers}
                 canManage={canManage}
+                onAssign={(teacherId) => void board.assignTeacher(section, slot, teacherId)}
               />
             ))}
           </ul>

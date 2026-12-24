@@ -289,8 +289,8 @@ internal sealed partial class ReinscriptionService
         }
 
         var rows = await dbContext.TeacherAssignments.AsNoTracking()
-            .Where(a => a.TenantId == tenantId && a.AcademicYearId == yearId && a.TeacherMembershipId == member)
-            .Select(a => new { a.SectionId, a.SubjectId })
+            .Where(a => a.TenantId == tenantId && a.AcademicYearId == yearId && a.TeacherMembershipId == member && a.SectionId != null)
+            .Select(a => new { SectionId = a.SectionId!.Value, a.SubjectId })
             .ToListAsync(cancellationToken);
         return rows.Select(x => (x.SectionId, x.SubjectId)).ToHashSet();
     }

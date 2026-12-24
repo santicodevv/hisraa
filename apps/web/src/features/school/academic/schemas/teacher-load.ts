@@ -1,3 +1,5 @@
+import { shortGradeName } from "../../technical-tracks/schemas/technical-track-view";
+
 /** Tablero de carga docente: cursos del año con las materias del plan de su grado. */
 
 export type TeacherLoadStatus = "all" | "incomplete" | "complete";
@@ -38,6 +40,42 @@ export interface TeacherLoadBoardDto {
   missingAssignments: number;
   gradesWithoutPlan: number;
   items: TeacherLoadSectionDto[];
+}
+
+/** Clase de una técnica en un grado: reúne a sus estudiantes de todas las secciones. */
+export interface TechnicalLoadGroupDto {
+  technicalTrackId: string;
+  technicalTrackCode: string;
+  technicalTrackName: string;
+  isTrackActive: boolean;
+  gradeLevelId: string;
+  gradeLevelName: string;
+  studentsCount: number;
+  plannedCount: number;
+  coveredCount: number;
+  slots: TeacherLoadSlotDto[];
+}
+
+export interface TechnicalLoadBoardDto {
+  academicYearId: string | null;
+  academicYearCode: string | null;
+  yearClosed: boolean;
+  total: number;
+  page: number;
+  pageSize: number;
+  groupsCount: number;
+  completeGroups: number;
+  missingAssignments: number;
+  groupsWithoutPlan: number;
+  items: TechnicalLoadGroupDto[];
+}
+
+export interface AssignTechnicalTeacherRequest {
+  academicYearId: string;
+  gradeLevelId: string;
+  technicalTrackId: string;
+  subjectId: string;
+  teacherMembershipId: string;
 }
 
 export interface GradePlanDto {
@@ -123,10 +161,50 @@ export function sectionTitle(
   return `${section.gradeLevelName} ${section.sectionCode}`;
 }
 
+/** «Informática 4.º»: así se nombra la clase de una técnica en todo el portal. */
+export function technicalGroupTitle(
+  group: Pick<TechnicalLoadGroupDto, "technicalTrackName" | "gradeLevelName">,
+): string {
+  return `${group.technicalTrackName} ${shortGradeName(group.gradeLevelName)}`;
+}
+
+export function technicalGroupKey(
+  group: Pick<TechnicalLoadGroupDto, "technicalTrackId" | "gradeLevelId">,
+): string {
+  return `${group.technicalTrackId}:${group.gradeLevelId}`;
+}
+
+export function technicalCoverageSentence(
+  group: Pick<TechnicalLoadGroupDto, "plannedCount" | "coveredCount">,
+): string {
+  if (group.plannedCount === 0) return "La técnica todavía no tiene plan en este grado";
+  return `${group.coveredCount}/${group.plannedCount} ${group.plannedCount === 1 ? "módulo" : "módulos"} con docente`;
+}
+
+export function describeTechnicalBoard(
+  board: Pick<TechnicalLoadBoardDto, "missingAssignments" | "groupsWithoutPlan" | "groupsCount">,
+): BoardSummary {
+  if (board.groupsCount === 0) return { tone: "neutral", text: "No hay clases técnicas este año" };
+  const parts: string[] = [];
+  if (board.missingAssignments > 0)
+    parts.push(
+      `${board.missingAssignments} ${board.missingAssignments === 1 ? "módulo" : "módulos"} sin docente`,
+    );
+  if (board.groupsWithoutPlan > 0)
+    parts.push(
+      `${board.groupsWithoutPlan} ${board.groupsWithoutPlan === 1 ? "técnica" : "técnicas"} sin plan`,
+    );
+  return parts.length
+    ? { tone: "warning", text: parts.join(" · ") }
+    : { tone: "success", text: "Todas las técnicas tienen sus docentes" };
+}
+
+export type BoardSummary = { tone: "success" | "warning" | "neutral"; text: string };
+
 /** Resumen del año para el aviso superior. */
 export function describeBoard(
   board: Pick<TeacherLoadBoardDto, "missingAssignments" | "gradesWithoutPlan" | "sectionsCount">,
-): { tone: "success" | "warning" | "neutral"; text: string } {
+): BoardSummary {
   if (board.sectionsCount === 0) return { tone: "neutral", text: "No hay cursos en este año" };
   const parts: string[] = [];
   if (board.missingAssignments > 0)
@@ -142,13 +220,11 @@ export function describeBoard(
     : { tone: "success", text: "Todos los cursos tienen sus docentes" };
 }
 
-/** Agrupa los cursos de la página por grado, conservando el orden del servidor. */
-export function groupSectionsByGrade(items: readonly TeacherLoadSectionDto[]) {
-  const groups: Array<{
-    gradeLevelId: string;
-    gradeLevelName: string;
-    sections: TeacherLoadSectionDto[];
-  }> = [];
+/** Agrupa los cursos (o las clases técnicas) de la página por grado, conservando el orden del servidor. */
+export function groupSectionsByGrade<T extends { gradeLevelId: string; gradeLevelName: string }>(
+  items: readonly T[],
+) {
+  const groups: Array<{ gradeLevelId: string; gradeLevelName: string; sections: T[] }> = [];
   for (const item of items) {
     const last = groups[groups.length - 1];
     if (last && last.gradeLevelId === item.gradeLevelId) last.sections.push(item);
@@ -194,15 +270,41 @@ export function removedWithTeacher(
   );
 }
 
-export function slotKey(sectionId: string, subjectId: string) {
-  return `${sectionId}:${subjectId}`;
+/** `classId`: la sección o, en una clase técnica, la clave de su grupo. */
+export function slotKey(classId: string, subjectId: string) {
+  return `${classId}:${subjectId}`;
+}
+
+/** Clase de una asignación: una sección («4.º de Secundaria A») o un grupo técnico («Informática 4.º»). */
+type AssignmentClass = {
+  sectionId: string | null;
+  technicalGroupId?: string | null;
+};
+
+type NamedAssignmentClass = AssignmentClass & {
+  gradeLevelName: string;
+  sectionCode: string | null;
+  technicalTrackName?: string | null;
+};
+
+function assignmentClassId(item: AssignmentClass): string {
+  return item.sectionId ?? item.technicalGroupId ?? "";
+}
+
+export function assignmentClassTitle(item: NamedAssignmentClass): string {
+  return item.technicalTrackName
+    ? technicalGroupTitle({
+        technicalTrackName: item.technicalTrackName,
+        gradeLevelName: item.gradeLevelName,
+      })
+    : `${item.gradeLevelName} ${item.sectionCode ?? ""}`.trim();
 }
 
 /** Carga de un docente en la vista por docente. */
 export function teacherLoadSummary(
-  assignments: ReadonlyArray<{ sectionId: string; subjectId: string }>,
+  assignments: ReadonlyArray<AssignmentClass & { subjectId: string }>,
 ): string {
-  const sections = new Set(assignments.map((item) => item.sectionId)).size;
+  const sections = new Set(assignments.map(assignmentClassId)).size;
   const subjects = assignments.length;
   return `${subjects} ${subjects === 1 ? "materia" : "materias"} · ${sections} ${sections === 1 ? "curso" : "cursos"}`;
 }
@@ -216,20 +318,14 @@ export function normalizePlanSearch(value: string): string {
     .trim();
 }
 
-/** Asignaciones de un docente agrupadas por curso, en orden de aparición. */
-export function teacherCourses<
-  T extends { sectionId: string; gradeLevelName: string; sectionCode: string },
->(assignments: readonly T[]) {
-  const courses: Array<{ sectionId: string; title: string; assignments: T[] }> = [];
+/** Asignaciones de un docente agrupadas por curso o clase técnica, en orden de aparición. */
+export function teacherCourses<T extends NamedAssignmentClass>(assignments: readonly T[]) {
+  const courses: Array<{ classId: string; title: string; assignments: T[] }> = [];
   for (const item of assignments) {
-    const course = courses.find((entry) => entry.sectionId === item.sectionId);
+    const classId = assignmentClassId(item);
+    const course = courses.find((entry) => entry.classId === classId);
     if (course) course.assignments.push(item);
-    else
-      courses.push({
-        sectionId: item.sectionId,
-        title: `${item.gradeLevelName} ${item.sectionCode}`,
-        assignments: [item],
-      });
+    else courses.push({ classId, title: assignmentClassTitle(item), assignments: [item] });
   }
   return courses;
 }

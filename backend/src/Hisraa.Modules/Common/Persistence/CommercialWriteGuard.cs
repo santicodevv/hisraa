@@ -17,7 +17,7 @@ public sealed partial class ApplicationDbContext
         .Select(e => e.Entity.GetType().Namespace?.Split('.').ElementAtOrDefault(3))
         .Select(m => m switch { "Students" => "students", "Academic" => "academic", "Enrollments" => "enrollments", "Attendance" => "attendance", "Grading" => "grading", "ReportCards" => "reportcards", "TechnicalTracks" => "technical", _ => null })
         .Where(m => m is not null).Cast<string>()
-        .Concat(TechnicalEnrollmentChanged() ? ["technical"] : [])
+        .Concat(TechnicalEnrollmentChanged() || TechnicalAssignmentChanged() ? ["technical"] : [])
         .Distinct().ToArray();
 
     // La técnica vive en la matrícula (módulo "enrollments"), pero registrarla o cambiarla exige además el módulo "technical".
@@ -25,6 +25,10 @@ public sealed partial class ApplicationDbContext
         e.State == EntityState.Added ? e.Entity.TechnicalTrackId is not null
         : e.State == EntityState.Modified && e.Property(x => x.TechnicalTrackId).IsModified &&
           !Equals(e.Property(x => x.TechnicalTrackId).OriginalValue, e.Entity.TechnicalTrackId));
+
+    // El docente de un grupo técnico vive en la carga docente ("academic"), pero también exige el módulo "technical".
+    private bool TechnicalAssignmentChanged() => ChangeTracker.Entries<TeacherAssignment>().Any(e =>
+        e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted && e.Entity.TechnicalGroupId is not null);
 
     private async Task ValidateCommercialWritesAsync(string[] modules, CancellationToken cancellationToken)
     {

@@ -1,5 +1,6 @@
 using Hisraa.Modules.Modules.Academic.Domain;
 using Hisraa.Modules.Modules.Authorization.Domain;
+using Hisraa.Modules.Modules.TechnicalTracks.Domain;
 using Hisraa.Modules.Modules.Tenants.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -140,7 +141,8 @@ internal sealed class TeacherAssignmentConfiguration : IEntityTypeConfiguration<
 {
     public void Configure(EntityTypeBuilder<TeacherAssignment> builder)
     {
-        builder.ToTable("teacher_assignments");
+        builder.ToTable("teacher_assignments", table => table.HasCheckConstraint(
+            "ck_teacher_assignments_single_class", "num_nonnulls(section_id, technical_group_id) = 1"));
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.TenantId, x.Id })
             .HasName("ak_teacher_assignments_tenant_id");
@@ -148,7 +150,8 @@ internal sealed class TeacherAssignmentConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
         builder.Property(x => x.AcademicYearId).HasColumnName("academic_year_id").IsRequired();
-        builder.Property(x => x.SectionId).HasColumnName("section_id").IsRequired();
+        builder.Property(x => x.SectionId).HasColumnName("section_id");
+        builder.Property(x => x.TechnicalGroupId).HasColumnName("technical_group_id");
         builder.Property(x => x.SubjectId).HasColumnName("subject_id").IsRequired();
         builder.Property(x => x.TeacherMembershipId).HasColumnName("teacher_membership_id").IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
@@ -157,6 +160,15 @@ internal sealed class TeacherAssignmentConfiguration : IEntityTypeConfiguration<
         builder.HasIndex(x => new { x.TenantId, x.SectionId, x.SubjectId })
             .IsUnique()
             .HasDatabaseName("ux_teacher_assignments_tenant_section_subject");
+        builder.HasIndex(x => new { x.TenantId, x.TechnicalGroupId, x.SubjectId })
+            .IsUnique()
+            .HasDatabaseName("ux_teacher_assignments_tenant_technical_group_subject");
+
+        builder.HasOne<TechnicalGroup>()
+            .WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.TechnicalGroupId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<AcademicYear>()
             .WithMany()

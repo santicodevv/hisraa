@@ -1,6 +1,11 @@
 import { bffFetch } from "@/lib/api/bff-client";
 import type { SectionTutorDto } from "../schemas/section-tutor";
-import type { GradePlanDto, TeacherLoadBoardDto } from "../schemas/teacher-load";
+import type {
+  AssignTechnicalTeacherRequest,
+  GradePlanDto,
+  TeacherLoadBoardDto,
+  TechnicalLoadBoardDto,
+} from "../schemas/teacher-load";
 import type {
   AcademicPeriodDto,
   AcademicStructureOverviewDto,
@@ -263,6 +268,17 @@ export async function prepareNextAcademicYear(
 
 export const fetchTeacherLoadBoard = (query: string, signal?: AbortSignal) =>
   bffFetch<TeacherLoadBoardDto>(`tenant/academic/teacher-load?${query}`, { signal });
+
+export const fetchTechnicalLoadBoard = (query: string, signal?: AbortSignal) =>
+  bffFetch<TechnicalLoadBoardDto>(`tenant/technical-tracks/teacher-load?${query}`, { signal });
+
+/** Cambiar o retirar al docente de un módulo técnico usa las mismas rutas que una materia general. */
+export const assignTechnicalTeacher = (payload: AssignTechnicalTeacherRequest, csrfToken: string) =>
+  bffFetch<TeacherAssignmentDto>("tenant/technical-tracks/teacher-assignments", {
+    method: "POST",
+    body: payload,
+    csrfToken,
+  });
 
 export const updateGradePlan = (gradeLevelId: string, subjectIds: string[], csrfToken: string) =>
   bffFetch<GradePlanDto>(

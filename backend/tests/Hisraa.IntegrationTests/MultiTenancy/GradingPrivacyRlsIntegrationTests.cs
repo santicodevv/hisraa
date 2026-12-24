@@ -188,7 +188,7 @@ public sealed class GradingPrivacyRlsIntegrationTests(PostgresIntegrationDatabas
                     period_code, version_number, published_by_membership_id, published_at_utc, is_current, roster_fingerprint, enrollment_count, created_at_utc)
                 VALUES (@publication, @tenant, @assignment, @section, @year, @policy, @period, 1, @membership, now(), true,
                     public.app_grading_roster_fingerprint(@tenant, @section), 1, now());
-                """, ("publication", publication), ("tenant", tenant), ("assignment", assignment.Id), ("section", assignment.SectionId),
+                """, ("publication", publication), ("tenant", tenant), ("assignment", assignment.Id), ("section", assignment.SectionId!.Value),
                 ("year", assignment.AcademicYearId), ("policy", policy), ("period", period), ("membership", assignment.TeacherMembershipId));
             if (includeScore)
                 await ExecuteAsync(connection, transaction, """

@@ -47,7 +47,9 @@ describe("cupo de las técnicas", () => {
 
   it("no bloquea la técnica llena que el estudiante ya tiene", () => {
     const full = track({ id: "t2", remainingSeats: 0 });
-    expect(technicalTrackOptions([full], "t2")[0]?.disabled).toBe(false);
+    expect(technicalTrackOptions([full], "t2")).toEqual([
+      { value: "t2", label: "Informática — actual", disabled: false },
+    ]);
   });
 
   it("vacío significa quitar la técnica", () => {

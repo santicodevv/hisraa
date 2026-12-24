@@ -103,6 +103,13 @@ public sealed record AssignTeacherRequest(
     Guid SubjectId,
     Guid TeacherMembershipId);
 
+public sealed record AssignTechnicalTeacherRequest(
+    Guid AcademicYearId,
+    Guid GradeLevelId,
+    Guid TechnicalTrackId,
+    Guid SubjectId,
+    Guid TeacherMembershipId);
+
 public sealed class PrepareNextYearRequestValidator : AbstractValidator<PrepareNextYearRequest>
 {
     public PrepareNextYearRequestValidator()
@@ -221,6 +228,18 @@ public sealed class UpdateGradePlanRequestValidator : AbstractValidator<UpdateGr
             .NotNull().WithMessage("Envía la lista de materias del grado.")
             .Must(ids => ids is null || ids.Count <= 60).WithMessage("Elige hasta 60 materias para el grado.")
             .Must(ids => ids is null || ids.All(id => id != Guid.Empty)).WithMessage("Una de las materias no es válida.");
+    }
+}
+
+public sealed class AssignTechnicalTeacherRequestValidator : AbstractValidator<AssignTechnicalTeacherRequest>
+{
+    public AssignTechnicalTeacherRequestValidator()
+    {
+        RuleFor(x => x.AcademicYearId).NotEmpty().WithMessage("Debe seleccionar un año escolar.");
+        RuleFor(x => x.GradeLevelId).NotEmpty().WithMessage("Debe seleccionar un grado.");
+        RuleFor(x => x.TechnicalTrackId).NotEmpty().WithMessage("Debe seleccionar una técnica.");
+        RuleFor(x => x.SubjectId).NotEmpty().WithMessage("Debe seleccionar un módulo técnico.");
+        RuleFor(x => x.TeacherMembershipId).NotEmpty().WithMessage("Debe seleccionar un docente miembro del colegio.");
     }
 }
 

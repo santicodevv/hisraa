@@ -414,7 +414,7 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
-                    b.Property<Guid>("SectionId")
+                    b.Property<Guid?>("SectionId")
                         .HasColumnType("uuid")
                         .HasColumnName("section_id");
 
@@ -425,6 +425,10 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                     b.Property<Guid>("TeacherMembershipId")
                         .HasColumnType("uuid")
                         .HasColumnName("teacher_membership_id");
+
+                    b.Property<Guid?>("TechnicalGroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("technical_group_id");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -449,7 +453,14 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_teacher_assignments_tenant_section_subject");
 
-                    b.ToTable("teacher_assignments", (string)null);
+                    b.HasIndex("TenantId", "TechnicalGroupId", "SubjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_teacher_assignments_tenant_technical_group_subject");
+
+                    b.ToTable("teacher_assignments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_teacher_assignments_single_class", "num_nonnulls(section_id, technical_group_id) = 1");
+                        });
                 });
 
             modelBuilder.Entity("Hisraa.Modules.Modules.Attendance.Domain.AttendanceRecord", b =>
@@ -3394,6 +3405,52 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                     b.ToTable("support_access_grants", (string)null);
                 });
 
+            modelBuilder.Entity("Hisraa.Modules.Modules.TechnicalTracks.Domain.TechnicalGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("academic_year_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("GradeLevelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grade_level_id");
+
+                    b.Property<Guid>("TechnicalTrackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("technical_track_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_technical_groups_tenant_id");
+
+                    b.HasIndex("TenantId", "GradeLevelId");
+
+                    b.HasIndex("TenantId", "TechnicalTrackId");
+
+                    b.HasIndex("TenantId", "AcademicYearId", "GradeLevelId", "TechnicalTrackId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_technical_groups_tenant_year_grade_track");
+
+                    b.ToTable("technical_groups", (string)null);
+                });
+
             modelBuilder.Entity("Hisraa.Modules.Modules.TechnicalTracks.Domain.TechnicalTrack", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3741,8 +3798,7 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "SectionId")
                         .HasPrincipalKey("TenantId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Hisraa.Modules.Modules.Academic.Domain.Subject", null)
                         .WithMany()
@@ -3757,6 +3813,12 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Hisraa.Modules.Modules.TechnicalTracks.Domain.TechnicalGroup", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TechnicalGroupId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Hisraa.Modules.Modules.Attendance.Domain.AttendanceRecord", b =>
@@ -4437,6 +4499,30 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                     b.HasOne("Hisraa.Modules.Modules.Tenants.Domain.Institution", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hisraa.Modules.Modules.TechnicalTracks.Domain.TechnicalGroup", b =>
+                {
+                    b.HasOne("Hisraa.Modules.Modules.Academic.Domain.AcademicYear", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AcademicYearId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hisraa.Modules.Modules.Academic.Domain.GradeLevel", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "GradeLevelId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hisraa.Modules.Modules.TechnicalTracks.Domain.TechnicalTrack", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TechnicalTrackId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

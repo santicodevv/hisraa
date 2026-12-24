@@ -57,3 +57,30 @@ internal sealed class TechnicalTrackSubjectConfiguration : IEntityTypeConfigurat
         builder.Ignore(x => x.DomainEvents);
     }
 }
+
+internal sealed class TechnicalGroupConfiguration : IEntityTypeConfiguration<TechnicalGroup>
+{
+    public void Configure(EntityTypeBuilder<TechnicalGroup> builder)
+    {
+        builder.ToTable("technical_groups");
+        builder.HasKey(x => x.Id);
+        builder.HasAlternateKey(x => new { x.TenantId, x.Id }).HasName("ak_technical_groups_tenant_id");
+        builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(x => x.AcademicYearId).HasColumnName("academic_year_id").IsRequired();
+        builder.Property(x => x.GradeLevelId).HasColumnName("grade_level_id").IsRequired();
+        builder.Property(x => x.TechnicalTrackId).HasColumnName("technical_track_id").IsRequired();
+        builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
+        builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
+        builder.HasIndex(x => new { x.TenantId, x.AcademicYearId, x.GradeLevelId, x.TechnicalTrackId })
+            .IsUnique()
+            .HasDatabaseName("ux_technical_groups_tenant_year_grade_track");
+        builder.HasOne<AcademicYear>().WithMany().HasForeignKey(x => new { x.TenantId, x.AcademicYearId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<GradeLevel>().WithMany().HasForeignKey(x => new { x.TenantId, x.GradeLevelId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TechnicalTrack>().WithMany().HasForeignKey(x => new { x.TenantId, x.TechnicalTrackId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(x => x.DomainEvents);
+    }
+}
