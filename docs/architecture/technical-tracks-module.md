@@ -3,7 +3,7 @@
 **Ticket:** KNO-60
 **Creado:** 19 de diciembre de 2026
 **Última actualización:** 23 de diciembre de 2026
-**Estado general:** 🟢 En marcha. Fases P, 0, 1, 2 y 3 terminadas; Fase 4 implementada, pendiente de PR.
+**Estado general:** 🟢 En marcha. Fases P, 0, 1, 2 y 3 terminadas; Fase 4 en revisión.
 
 ---
 
@@ -29,7 +29,7 @@
 | 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-tracks-catalog` | #111 | ✅ Terminada   | 0          |
 | 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | #114 | ✅ Terminada   | 1          |
 | 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | #115 | ✅ Terminada   | 2          |
-| 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | —    | 🔄 En curso    | 3          |
+| 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | #116 | 👀 En revisión | 3          |
 | 5    | Boletín, promoción y resultados      | `feat/KNO-60-technical-results`       | —    | ⬜ Pendiente   | 4          |
 
 > La fase **P** es el trabajo ya hecho de Carga docente (plan por grado, pestañas, tabla "Por docente", menú "⋯"). Está terminado en local pero **no se ha subido**. Se sube primero para no mezclarlo con lo nuevo.
@@ -478,4 +478,4 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | 2026-12-23 | Fase 2 probada en el navegador con tbccaminando: todo funciona; tres detalles visuales se corrigen en la Fase 3. |
 | 2026-12-23 | Fase 3 implementada: grupos técnicos, docente por módulo y pestaña "Técnicas" en Carga docente. Guardian aprobado y probada en el navegador con tbccaminando (datos de prueba retirados), con y sin el módulo. PR #115 abierto. |
 | 2026-12-23 | Fase 3 mergeada (#115). |
-| 2026-12-23 | Fase 4 implementada: el docente ve, califica, publica y pasa asistencia a su clase técnica en una sola lista, con la sección de cada estudiante. Guardian aprobado. Probada en el navegador como docente, con y sin el módulo, en una base de datos temporal. |
+| 2026-12-23 | Fase 4 implementada: el docente ve, califica, publica y pasa asistencia a su clase técnica en una sola lista, con la sección de cada estudiante. Guardian aprobado. Probada en el navegador como docente, con y sin el módulo, en una base de datos temporal. PR #116 abierto. |
