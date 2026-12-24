@@ -29,6 +29,8 @@ const FILTER_OPTIONS: readonly { value: CourseListFilter; label: string }[] = [
 
 export function CourseListWorkspace({ list, problem, canRead }: CourseListWorkspaceProps) {
   const s = useCourseList(list);
+  // Un docente que solo da técnicas busca entre sus clases; el cupo es solo de los cursos.
+  const onlyTechnical = s.total === 0;
   const copy = emptyCoursesCopy(list?.canSeeAllCourses ?? false, !!list?.academicYearId);
   return (
     <div className={styles.workspace} aria-busy={s.refreshing}>
@@ -105,20 +107,22 @@ export function CourseListWorkspace({ list, problem, canRead }: CourseListWorksp
         </div>
       ) : (
         <>
-          {s.total > 0 && (
-            <div className={styles.listToolbar}>
-              <div className={styles.listSearch}>
-                <Search size={16} aria-hidden="true" />
-                <input
-                  type="search"
-                  className={styles.listSearchInput}
-                  aria-label="Buscar curso"
-                  placeholder="Buscar por curso o tutor…"
-                  value={s.query}
-                  onChange={(event) => s.setQuery(event.target.value)}
-                />
-              </div>
+          <div className={styles.listToolbar}>
+            <div className={styles.listSearch}>
+              <Search size={16} aria-hidden="true" />
+              <input
+                type="search"
+                className={styles.listSearchInput}
+                aria-label={onlyTechnical ? "Buscar clase técnica" : "Buscar curso"}
+                placeholder={
+                  onlyTechnical ? "Buscar por materia o técnica…" : "Buscar por curso o tutor…"
+                }
+                value={s.query}
+                onChange={(event) => s.setQuery(event.target.value)}
+              />
+            </div>
 
+            {!onlyTechnical && (
               <div className={styles.filterGroup} role="group" aria-label="Filtrar cursos por cupo">
                 {FILTER_OPTIONS.map((option) => {
                   const active = s.filter === option.value;
@@ -145,20 +149,26 @@ export function CourseListWorkspace({ list, problem, canRead }: CourseListWorksp
                   );
                 })}
               </div>
+            )}
 
-              <span className={cn(styles.resultsMeta, "tabular-nums")}>
-                {s.visible} de {s.total} {s.total === 1 ? "curso" : "cursos"}
-              </span>
-            </div>
-          )}
+            <span className={cn(styles.resultsMeta, "tabular-nums")}>
+              {onlyTechnical
+                ? `${s.technicalClasses.length} de ${s.technicalTotal} ${s.technicalTotal === 1 ? "clase" : "clases"}`
+                : `${s.visible} de ${s.total} ${s.total === 1 ? "curso" : "cursos"}`}
+            </span>
+          </div>
 
           {s.groups.length + s.technicalClasses.length === 0 ? (
             <div className={styles.emptySurface}>
               <EmptyState
                 variant="school"
                 className="animate-fade-in-up"
-                title="Ningún curso coincide"
-                description="Prueba con otro nombre de curso, otro tutor o cambia el filtro de cupo."
+                title={onlyTechnical ? "Ninguna clase coincide" : "Ningún curso coincide"}
+                description={
+                  onlyTechnical
+                    ? "Prueba con otra materia o técnica."
+                    : "Prueba con otro nombre de curso, otro tutor o cambia el filtro de cupo."
+                }
                 action={
                   s.hasActiveFilters ? (
                     <button

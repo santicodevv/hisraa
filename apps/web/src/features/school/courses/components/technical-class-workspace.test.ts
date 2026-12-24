@@ -53,6 +53,12 @@ describe("clases técnicas en Cursos", () => {
     expect(html).toContain('href="/academic/courses/technical/t9"');
     expect(html).not.toContain("Aún no tienes cursos asignados");
   });
+  it("un docente que solo da técnicas puede buscar, sin filtros de cupo", () => {
+    const html = renderList(list({ technicalClasses: [technicalClass()] }));
+    expect(html).toContain('aria-label="Buscar clase técnica"');
+    expect(html).toContain("1 de 1 clase");
+    expect(html).not.toContain("Con cupo");
+  });
   it("sin clases técnicas no se menciona nada técnico", () => {
     for (const value of [list(), list({ technicalClasses: [] })]) {
       const html = renderList(value);
