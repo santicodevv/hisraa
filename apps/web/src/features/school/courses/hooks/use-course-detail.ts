@@ -17,7 +17,7 @@ function validAttendanceDate(value: string | null, today: string) {
 }
 
 export function useCourseDetail(
-  detail: CourseDetailDto | null,
+  detail: Pick<CourseDetailDto, "students" | "subjects"> | null,
   canReadAttendance = false,
   canReadGrading = false,
   canPromote = false,

@@ -136,7 +136,6 @@ export function useTeacherGrading(
     if (
       !canEdit ||
       !workspace?.activePolicy ||
-      !workspace.selectedSectionId ||
       !workspace.selectedSubjectId ||
       !dirtyRows.length ||
       inFlight.current

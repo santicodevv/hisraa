@@ -421,6 +421,28 @@
   column-gap: 0.5rem;
   padding: 0 1rem;
 }
+/* Columna «Sección» de las clases técnicas. */
+.grid[data-section] {
+  --gr-cols: minmax(8.5rem, 1.6fr) 4rem repeat(5, minmax(3.5rem, 4.25rem)) minmax(7rem, 1fr);
+}
+/* La columna extra no debe recortar «Estado»: si no cabe, la planilla se desplaza. */
+@media (min-width: 821px) {
+  .grid[data-section] {
+    overflow-x: auto;
+  }
+  .grid[data-section] .gridHead,
+  .grid[data-section] .row {
+    min-width: 42.5rem;
+  }
+}
+.sectionCol {
+  text-align: center;
+}
+.row .sectionCol {
+  color: var(--gr-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
 .gridHead {
   min-height: 2.5rem;
   border-bottom: 1px solid var(--gr-edge);
@@ -830,6 +852,20 @@
   .studentCell {
     grid-area: name;
     padding: 0;
+  }
+  .grid[data-section] .row {
+    grid-template-areas:
+      "name name name state state"
+      "section section section section section"
+      "c1 c2 c3 c4 c5";
+  }
+  .row .sectionCol {
+    grid-area: section;
+    text-align: left;
+  }
+  .row .sectionCol::before {
+    content: attr(data-label) " ";
+    font-weight: 500;
   }
   .stateCol {
     grid-area: state;
