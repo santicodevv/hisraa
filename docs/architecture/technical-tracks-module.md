@@ -3,7 +3,7 @@
 **Ticket:** KNO-60
 **Creado:** 19 de diciembre de 2026
 **Última actualización:** 23 de diciembre de 2026
-**Estado general:** 🟢 En marcha. Fases P, 0, 1 y 2 terminadas; Fase 3 en curso.
+**Estado general:** 🟢 En marcha. Fases P, 0, 1 y 2 terminadas; Fase 3 en revisión.
 
 ---
 
@@ -28,7 +28,7 @@
 | 0    | Módulos que se apagan de verdad      | `feat/KNO-60-module-gating`           | #110 | ✅ Terminada   | P          |
 | 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-tracks-catalog` | #111 | ✅ Terminada   | 0          |
 | 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | #114 | ✅ Terminada   | 1          |
-| 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | —    | 🔄 En curso    | 2          |
+| 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | #115 | 👀 En revisión | 2          |
 | 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | —    | ⬜ Pendiente   | 3          |
 | 5    | Boletín, promoción y resultados      | `feat/KNO-60-technical-results`       | —    | ⬜ Pendiente   | 4          |
 
@@ -464,4 +464,4 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | 2026-12-21 | Fase 1 mergeada (#111). Fase 2 en curso: técnica en la matrícula, cupo bajo bloqueo, consulta de estudiantes sin técnica y copia en la colocación. Guardian aprobado. |
 | 2026-12-22 | Fase 2: PR #114 abierto y mergeado. |
 | 2026-12-23 | Fase 2 probada en el navegador con tbccaminando: todo funciona; tres detalles visuales se corrigen en la Fase 3. |
-| 2026-12-23 | Fase 3 implementada: grupos técnicos, docente por módulo y pestaña "Técnicas" en Carga docente. Guardian aprobado y probada en el navegador con tbccaminando (datos de prueba retirados), con y sin el módulo. |
+| 2026-12-23 | Fase 3 implementada: grupos técnicos, docente por módulo y pestaña "Técnicas" en Carga docente. Guardian aprobado y probada en el navegador con tbccaminando (datos de prueba retirados), con y sin el módulo. PR #115 abierto. |
