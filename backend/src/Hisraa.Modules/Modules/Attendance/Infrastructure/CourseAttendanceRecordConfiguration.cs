@@ -2,6 +2,7 @@ using Hisraa.Modules.Modules.Academic.Domain;
 using Hisraa.Modules.Modules.Attendance.Domain;
 using Hisraa.Modules.Modules.Authorization.Domain;
 using Hisraa.Modules.Modules.Enrollments.Domain;
+using Hisraa.Modules.Modules.TechnicalTracks.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,7 +12,8 @@ internal sealed class CourseAttendanceRecordConfiguration : IEntityTypeConfigura
 {
     public void Configure(EntityTypeBuilder<CourseAttendanceRecord> builder)
     {
-        builder.ToTable("course_attendance_records");
+        builder.ToTable("course_attendance_records", table => table.HasCheckConstraint(
+            "ck_course_attendance_records_single_class", "num_nonnulls(section_id, technical_group_id) = 1"));
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.TenantId, x.Id })
             .HasName("ak_course_attendance_records_tenant_id");
@@ -19,7 +21,8 @@ internal sealed class CourseAttendanceRecordConfiguration : IEntityTypeConfigura
         builder.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
         builder.Property(x => x.EnrollmentId).HasColumnName("enrollment_id").IsRequired();
-        builder.Property(x => x.SectionId).HasColumnName("section_id").IsRequired();
+        builder.Property(x => x.SectionId).HasColumnName("section_id");
+        builder.Property(x => x.TechnicalGroupId).HasColumnName("technical_group_id");
         builder.Property(x => x.TeacherAssignmentId).HasColumnName("teacher_assignment_id").IsRequired();
         builder.Property(x => x.RecordedByMembershipId).HasColumnName("recorded_by_membership_id").IsRequired();
         builder.Property(x => x.AttendanceDate).HasColumnName("attendance_date").IsRequired();
@@ -43,6 +46,10 @@ internal sealed class CourseAttendanceRecordConfiguration : IEntityTypeConfigura
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<SchoolSection>().WithMany()
             .HasForeignKey(x => new { x.TenantId, x.SectionId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TechnicalGroup>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.TechnicalGroupId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id })
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TeacherAssignment>().WithMany()

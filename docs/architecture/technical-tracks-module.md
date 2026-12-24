@@ -3,7 +3,7 @@
 **Ticket:** KNO-60
 **Creado:** 19 de diciembre de 2026
 **Última actualización:** 23 de diciembre de 2026
-**Estado general:** 🟢 En marcha. Fases P, 0, 1 y 2 terminadas; Fase 3 en revisión.
+**Estado general:** 🟢 En marcha. Fases P, 0, 1, 2 y 3 terminadas; Fase 4 implementada, pendiente de PR.
 
 ---
 
@@ -28,8 +28,8 @@
 | 0    | Módulos que se apagan de verdad      | `feat/KNO-60-module-gating`           | #110 | ✅ Terminada   | P          |
 | 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-tracks-catalog` | #111 | ✅ Terminada   | 0          |
 | 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | #114 | ✅ Terminada   | 1          |
-| 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | #115 | 👀 En revisión | 2          |
-| 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | —    | ⬜ Pendiente   | 3          |
+| 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | #115 | ✅ Terminada   | 2          |
+| 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | —    | 🔄 En curso    | 3          |
 | 5    | Boletín, promoción y resultados      | `feat/KNO-60-technical-results`       | —    | ⬜ Pendiente   | 4          |
 
 > La fase **P** es el trabajo ya hecho de Carga docente (plan por grado, pestañas, tabla "Por docente", menú "⋯"). Está terminado en local pero **no se ha subido**. Se sube primero para no mezclarlo con lo nuevo.
@@ -384,16 +384,28 @@ new("technical", "Técnicas (politécnico)", ["academic", "enrollments"], true)
 
 **Backend**
 
-- [ ] Crear las consultas compartidas `ClassRoster` y `StudentSubjects`
-- [ ] Reemplazar **todos** los filtros `SectionId == ...` de calificaciones y asistencia por materia
-- [ ] `GradePeriodPublication` y `CourseAttendanceRecord` aceptan un grupo técnico
-- [ ] "Mis cursos" (calificaciones y asistencia) incluye las clases técnicas
-- [ ] Pruebas: una clase técnica con estudiantes de 4.º A y 4.º C; los demás no aparecen
+- [x] Crear la consulta compartida `ClassRoster` (filtrada por matrícula da también las materias de un estudiante, así que no hizo falta `StudentSubjects` aparte)
+- [x] Reemplazar **todos** los filtros `SectionId == ...` de calificaciones y asistencia por materia
+- [x] `GradePeriodPublication` y `CourseAttendanceRecord` aceptan un grupo técnico
+- [x] "Mis cursos" (calificaciones y asistencia) incluye las clases técnicas
+- [x] Pruebas: una clase técnica con estudiantes de 4.º A y 4.º C; los demás no aparecen
+- [x] **Revisión del Multi-tenancy Guardian aprobada**
 
 **Portal**
 
-- [ ] Las clases técnicas aparecen en Calificaciones y Asistencia
-- [ ] Columna "Sección" en la lista de una clase técnica
+- [x] Las clases técnicas aparecen en Cursos, en el grupo "Clases técnicas", con sus pestañas Estudiantes, Asistencia y Calificaciones
+- [x] Columna "Sección" en la lista de una clase técnica
+
+**Decisiones de la fase**
+
+- Una publicación o una asistencia pertenece a una sección **o** a un grupo técnico, nunca a los dos. La base de datos lo exige.
+- La base de datos también rechaza notas y asistencias técnicas de quien no cursa esa técnica.
+- Con el módulo apagado, las clases técnicas no se ven ni se editan, pero sus notas y asistencias se conservan y vuelven al reactivarlo.
+- La migración no se puede revertir si ya hay registros técnicos: falla en vez de perderlos.
+
+**Límite conocido**
+
+- La nota es única por estudiante, materia y período. Si dos técnicas comparten una materia y un estudiante cambia de una a otra con notas puestas, el docente nuevo recibe `Grading.OwnershipConflict` y no puede guardar ni publicar ese período. Los cambios de sección ya funcionan así en las materias generales.
 
 **Listo cuando:** el docente de Redes I ve, califica y publica a sus estudiantes de A, B y C en una sola lista, y las materias generales funcionan igual que antes.
 
@@ -465,3 +477,5 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | 2026-12-22 | Fase 2: PR #114 abierto y mergeado. |
 | 2026-12-23 | Fase 2 probada en el navegador con tbccaminando: todo funciona; tres detalles visuales se corrigen en la Fase 3. |
 | 2026-12-23 | Fase 3 implementada: grupos técnicos, docente por módulo y pestaña "Técnicas" en Carga docente. Guardian aprobado y probada en el navegador con tbccaminando (datos de prueba retirados), con y sin el módulo. PR #115 abierto. |
+| 2026-12-23 | Fase 3 mergeada (#115). |
+| 2026-12-23 | Fase 4 implementada: el docente ve, califica, publica y pasa asistencia a su clase técnica en una sola lista, con la sección de cada estudiante. Guardian aprobado. Probada en el navegador como docente, con y sin el módulo, en una base de datos temporal. |

@@ -42,6 +42,7 @@ export function AttendanceRoster({ state: s }: { state: AttendanceWorkspaceState
   const editingStudent = editingNoteId
     ? (s.roster.find((row) => row.enrollmentId === editingNoteId && !row.isSaved) ?? null)
     : null;
+  const isTechnical = s.selectedCourse.sectionId === null;
   const c = s.statusCounts;
   const hasActiveFilters = s.rosterSearchQuery.trim().length > 0 || s.rosterFilter !== "all";
   const summaryCards = [
@@ -112,8 +113,8 @@ export function AttendanceRoster({ state: s }: { state: AttendanceWorkspaceState
           <EmptyState
             variant="school"
             icon={<ClipboardList className="size-8" />}
-            title="Este curso aún no tiene estudiantes"
-            description="La lista mostrará las matrículas activas de esta sección cuando estén disponibles."
+            title={`${isTechnical ? "Esta clase" : "Este curso"} aún no tiene estudiantes`}
+            description={`La lista mostrará las matrículas activas de ${isTechnical ? "esta clase" : "esta sección"} cuando estén disponibles.`}
           />
         </div>
       ) : (
@@ -169,7 +170,8 @@ export function AttendanceRoster({ state: s }: { state: AttendanceWorkspaceState
                   Completar todos los pendientes{s.pendingCount ? ` (${s.pendingCount})` : ""}
                 </button>
                 <span id="attendance-complete-scope" className="sr-only">
-                  Se marcan como presentes en todo el curso, incluidas otras páginas.
+                  Se marcan como presentes en {isTechnical ? "toda la clase" : "todo el curso"},
+                  incluidas otras páginas.
                 </span>
               </>
             )}

@@ -57,6 +57,8 @@ export function TeacherGradebook({ state: s }: { state: TeacherGradingState }) {
       </p>
     );
   const editable = s.canEdit && Boolean(s.workspace.activePolicy);
+  // Una clase técnica mezcla secciones: solo entonces se muestra la columna.
+  const showSection = s.rows.some((row) => row.sectionCode);
   return (
     <section className={styles.sheet} aria-label={`Calificaciones de ${s.period}`}>
       {s.workspace.blockedReason && (
@@ -125,9 +127,19 @@ export function TeacherGradebook({ state: s }: { state: TeacherGradingState }) {
           />
         </div>
       ) : (
-        <div className={styles.grid} role="table" aria-label="Planilla de calificaciones">
+        <div
+          className={styles.grid}
+          role="table"
+          aria-label="Planilla de calificaciones"
+          data-section={showSection || undefined}
+        >
           <div className={styles.gridHead} role="row">
             <span role="columnheader">Estudiante</span>
+            {showSection && (
+              <span role="columnheader" className={styles.sectionCol}>
+                Sección
+              </span>
+            )}
             {GRADING_PERIODS.map((period) => (
               <span
                 key={period}
@@ -163,6 +175,11 @@ export function TeacherGradebook({ state: s }: { state: TeacherGradingState }) {
                     <strong>{row.studentFullName}</strong>
                     <small className="tabular-nums">{row.studentCode}</small>
                   </span>
+                  {showSection && (
+                    <span role="cell" className={styles.sectionCol} data-label="Sección">
+                      {row.sectionCode}
+                    </span>
+                  )}
                   {GRADING_PERIODS.map((period) =>
                     period === s.period ? (
                       <span

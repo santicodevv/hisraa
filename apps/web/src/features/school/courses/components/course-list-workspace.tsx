@@ -12,6 +12,7 @@ import {
 } from "../schemas/course-schemas";
 import type { ProblemDetails } from "@/lib/api/types";
 import { CourseCard } from "./course-card";
+import { TechnicalClassCard } from "./technical-class-card";
 import styles from "./courses.module.css";
 
 export interface CourseListWorkspaceProps {
@@ -92,7 +93,7 @@ export function CourseListWorkspace({ list, problem, canRead }: CourseListWorksp
             }
           />
         </div>
-      ) : s.total === 0 ? (
+      ) : s.total + s.technicalTotal === 0 ? (
         <div className={styles.emptySurface}>
           <EmptyState
             variant="school"
@@ -104,52 +105,54 @@ export function CourseListWorkspace({ list, problem, canRead }: CourseListWorksp
         </div>
       ) : (
         <>
-          <div className={styles.listToolbar}>
-            <div className={styles.listSearch}>
-              <Search size={16} aria-hidden="true" />
-              <input
-                type="search"
-                className={styles.listSearchInput}
-                aria-label="Buscar curso"
-                placeholder="Buscar por curso o tutor…"
-                value={s.query}
-                onChange={(event) => s.setQuery(event.target.value)}
-              />
-            </div>
+          {s.total > 0 && (
+            <div className={styles.listToolbar}>
+              <div className={styles.listSearch}>
+                <Search size={16} aria-hidden="true" />
+                <input
+                  type="search"
+                  className={styles.listSearchInput}
+                  aria-label="Buscar curso"
+                  placeholder="Buscar por curso o tutor…"
+                  value={s.query}
+                  onChange={(event) => s.setQuery(event.target.value)}
+                />
+              </div>
 
-            <div className={styles.filterGroup} role="group" aria-label="Filtrar cursos por cupo">
-              {FILTER_OPTIONS.map((option) => {
-                const active = s.filter === option.value;
-                const count = s.counts[option.value];
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={active}
-                    className={cn(styles.filterOption, active && styles.filterOptionActive)}
-                    onClick={() => s.setFilter(option.value)}
-                  >
-                    <span>{option.label}</span>
-                    <span
-                      className={cn(
-                        styles.filterCount,
-                        active && styles.filterCountActive,
-                        "tabular-nums",
-                      )}
+              <div className={styles.filterGroup} role="group" aria-label="Filtrar cursos por cupo">
+                {FILTER_OPTIONS.map((option) => {
+                  const active = s.filter === option.value;
+                  const count = s.counts[option.value];
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={active}
+                      className={cn(styles.filterOption, active && styles.filterOptionActive)}
+                      onClick={() => s.setFilter(option.value)}
                     >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span>{option.label}</span>
+                      <span
+                        className={cn(
+                          styles.filterCount,
+                          active && styles.filterCountActive,
+                          "tabular-nums",
+                        )}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span className={cn(styles.resultsMeta, "tabular-nums")}>
+                {s.visible} de {s.total} {s.total === 1 ? "curso" : "cursos"}
+              </span>
             </div>
+          )}
 
-            <span className={cn(styles.resultsMeta, "tabular-nums")}>
-              {s.visible} de {s.total} {s.total === 1 ? "curso" : "cursos"}
-            </span>
-          </div>
-
-          {s.groups.length === 0 ? (
+          {s.groups.length + s.technicalClasses.length === 0 ? (
             <div className={styles.emptySurface}>
               <EmptyState
                 variant="school"
@@ -194,6 +197,29 @@ export function CourseListWorkspace({ list, problem, canRead }: CourseListWorksp
                   </div>
                 </section>
               ))}
+              {s.technicalClasses.length > 0 && (
+                <section className={styles.groupSection} aria-label="Clases técnicas">
+                  <div className={styles.groupHeader}>
+                    <h2 className={styles.groupTitle}>
+                      <span>Clases técnicas</span>
+                      <span className={cn(styles.groupCount, "tabular-nums")}>
+                        {s.technicalClasses.length}{" "}
+                        {s.technicalClasses.length === 1 ? "clase" : "clases"}
+                      </span>
+                    </h2>
+                    <span className={styles.groupRule} aria-hidden="true" />
+                  </div>
+                  <div className={styles.grid}>
+                    {s.technicalClasses.map((item, index) => (
+                      <TechnicalClassCard
+                        key={item.teacherAssignmentId}
+                        item={item}
+                        index={index}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
           )}
         </>

@@ -437,6 +437,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Solo en clases técnicas, que mezclan secciones. */
+.sectionTag {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.71875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .studentStatusRow {
   display: flex;
   flex-wrap: wrap;

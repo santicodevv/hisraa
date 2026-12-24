@@ -2,6 +2,7 @@ using Hisraa.Modules.Common.Persistence;
 using Hisraa.Modules.Modules.Authorization.Contracts;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
 using Hisraa.Modules.Modules.Enrollments.Domain;
+using Hisraa.Modules.Modules.Entitlements.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Hisraa.SharedKernel.Results;
 using Hisraa.SharedKernel.Tenancy;
@@ -17,7 +18,8 @@ internal sealed class CourseService(
     ApplicationDbContext dbContext,
     ITenantContextAccessor tenantContextAccessor,
     ITenantAuthorizationService authorization,
-    IPlacementService placementService) : ICourseService
+    IPlacementService placementService,
+    IEntitlementService entitlements) : ICourseService
 {
     public async Task<Result<CourseListDto>> ListAsync(Guid? academicYearId, CancellationToken cancellationToken = default)
     {
@@ -37,11 +39,25 @@ internal sealed class CourseService(
 
         if (year is null)
         {
-            return Result.Success(new CourseListDto(null, null, viewer.CanSeeAll, viewer.CanManage, []));
+            return Result.Success(new CourseListDto(null, null, viewer.CanSeeAll, viewer.CanManage, [], []));
         }
 
         var courses = await LoadCoursesAsync(viewer, year.Id, null, cancellationToken);
-        return Result.Success(new CourseListDto(year.Id, year.Code, viewer.CanSeeAll, viewer.CanManage, courses));
+        var technical = (await LoadTechnicalClassesAsync(viewer, year.Id, null, cancellationToken)).Select(x => x.Class).ToList();
+        return Result.Success(new CourseListDto(year.Id, year.Code, viewer.CanSeeAll, viewer.CanManage, courses, technical));
+    }
+
+    public async Task<Result<TechnicalClassDetailDto>> GetTechnicalClassAsync(Guid teacherAssignmentId, CancellationToken cancellationToken = default)
+    {
+        if (await ResolveViewerAsync(cancellationToken) is not { } viewer)
+        {
+            return Result.Failure<TechnicalClassDetailDto>(TenantRequired());
+        }
+
+        // Mismo error para inexistente, de otro colegio, de otro docente o de una sección.
+        return (await LoadTechnicalClassesAsync(viewer, null, teacherAssignmentId, cancellationToken)).SingleOrDefault() is { } detail
+            ? Result.Success(detail)
+            : Result.Failure<TechnicalClassDetailDto>(Error.NotFound("Course.NotFound", "El curso no existe o no tienes acceso a él."));
     }
 
     public async Task<Result<CourseDetailDto>> GetAsync(Guid sectionId, CancellationToken cancellationToken = default)
@@ -138,6 +154,47 @@ internal sealed class CourseService(
                 x.Section.Capacity, x.Active, x.TutorName, x.IsTutor, x.MySubjects,
                 x.IsTutor))
             .ToList();
+    }
+
+    /// <summary>Solo las clases técnicas propias; sin el módulo de técnicas no hay ninguna.</summary>
+    private async Task<List<TechnicalClassDetailDto>> LoadTechnicalClassesAsync(Viewer viewer, Guid? yearId, Guid? onlyAssignmentId, CancellationToken cancellationToken)
+    {
+        if (viewer.MembershipId is not { } member ||
+            !(await entitlements.GetCurrentAsync(cancellationToken)).Modules.Any(m => m.Code == "technical" && m.CanRead))
+        {
+            return [];
+        }
+
+        var classes = await dbContext.TeacherClasses(member, includeTechnical: true)
+            .Where(c => c.TechnicalGroupId != null && (yearId == null || c.AcademicYearId == yearId) &&
+                        (onlyAssignmentId == null || c.TeacherAssignmentId == onlyAssignmentId))
+            .OrderBy(c => c.GradeLevelName).ThenBy(c => c.TechnicalTrackName).ThenBy(c => c.SubjectName)
+            .ToListAsync(cancellationToken);
+        if (classes.Count == 0)
+        {
+            return [];
+        }
+
+        var assignmentIds = classes.Select(c => c.TeacherAssignmentId).ToArray();
+        var students = (await (
+                from r in dbContext.ClassRoster()
+                join student in dbContext.Students.AsNoTracking() on r.StudentId equals student.Id
+                join section in dbContext.SchoolSections.AsNoTracking() on r.SectionId equals section.Id
+                where assignmentIds.Contains(r.TeacherAssignmentId)
+                orderby student.LastName, student.FirstName
+                select new { r.TeacherAssignmentId, r.EnrollmentId, StudentId = student.Id, student.StudentCode, student.FirstName, student.LastName, SectionCode = section.Code })
+                .ToListAsync(cancellationToken))
+            .ToLookup(x => x.TeacherAssignmentId, x => new TechnicalClassStudentDto(
+                x.EnrollmentId, x.StudentId, x.StudentCode, $"{x.FirstName} {x.LastName}", x.SectionCode));
+        return classes.Select(c =>
+        {
+            var roster = students[c.TeacherAssignmentId].ToList();
+            return new TechnicalClassDetailDto(
+                new TechnicalClassDto(c.TeacherAssignmentId, c.TechnicalGroupId!.Value, c.SubjectId, c.SubjectName, c.TechnicalTrackName ?? string.Empty,
+                    c.GradeLevelName, c.AcademicYearId, c.AcademicYearCode, c.IsClosed, roster.Count,
+                    roster.Select(s => s.SectionCode).Distinct().Order(StringComparer.Ordinal).ToList()),
+                roster);
+        }).ToList();
     }
 
     private async Task<Viewer?> ResolveViewerAsync(CancellationToken cancellationToken)

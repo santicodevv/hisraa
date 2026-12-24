@@ -13,7 +13,7 @@ public sealed class CourseAttendanceRecordTests
         var section = Guid.NewGuid();
         var teacher = Guid.NewGuid();
         var date = new DateOnly(2026, 11, 30);
-        var record = CourseAttendanceRecord.Create(tenant, assignment, enrollment, section, date,
+        var record = CourseAttendanceRecord.Create(tenant, assignment, enrollment, section, null, date,
             AttendanceStatus.Present, teacher, "  Observación inicial  ").Value;
 
         var updated = record.Update(AttendanceStatus.Late, "  Tránsito  ");
@@ -49,7 +49,7 @@ public sealed class CourseAttendanceRecordTests
     public void InvalidOwnerOrAssignment_IsRejected()
     {
         var result = CourseAttendanceRecord.Create(Guid.NewGuid(), Guid.Empty, Guid.NewGuid(),
-            Guid.NewGuid(), new DateOnly(2026, 11, 30), AttendanceStatus.Present, Guid.NewGuid());
+            Guid.NewGuid(), null, new DateOnly(2026, 11, 30), AttendanceStatus.Present, Guid.NewGuid());
 
         Assert.True(result.IsFailure);
         Assert.Equal("Attendance.InvalidIds", result.Error.Code);
@@ -74,7 +74,7 @@ public sealed class CourseAttendanceRecordTests
     public void Excused_RequiresReasonOnCreationAndUpdate(string? reason)
     {
         var creation = CourseAttendanceRecord.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-            Guid.NewGuid(), new DateOnly(2026, 11, 30), AttendanceStatus.Excused, Guid.NewGuid(), reason);
+            Guid.NewGuid(), null, new DateOnly(2026, 11, 30), AttendanceStatus.Excused, Guid.NewGuid(), reason);
         Assert.True(creation.IsFailure);
         Assert.Equal("Attendance.ExcuseReasonRequired", creation.Error.Code);
 
@@ -90,7 +90,7 @@ public sealed class CourseAttendanceRecordTests
     public void Excused_StoresTrimmedReasonAndOnlyAcceptsIdenticalRetry()
     {
         var existing = CourseAttendanceRecord.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-            Guid.NewGuid(), new DateOnly(2026, 11, 30), AttendanceStatus.Excused, Guid.NewGuid(), "  Cita médica  ").Value;
+            Guid.NewGuid(), null, new DateOnly(2026, 11, 30), AttendanceStatus.Excused, Guid.NewGuid(), "  Cita médica  ").Value;
         Assert.Equal("Cita médica", existing.JustificationNote);
         Assert.True(existing.Update(AttendanceStatus.Excused, " Cita médica ").IsSuccess);
         Assert.Null(existing.UpdatedAtUtc);
@@ -113,7 +113,20 @@ public sealed class CourseAttendanceRecordTests
         Assert.Null(existing.UpdatedAtUtc);
     }
 
+    [Fact]
+    public void Class_IsExactlyOneSectionOrTechnicalGroup()
+    {
+        static bool Accepts(Guid? section, Guid? group) => CourseAttendanceRecord.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            section, group, new DateOnly(2026, 11, 30), AttendanceStatus.Present, Guid.NewGuid()).IsSuccess;
+
+        Assert.True(Accepts(Guid.NewGuid(), null));
+        Assert.True(Accepts(null, Guid.NewGuid()));
+        Assert.False(Accepts(null, null));
+        Assert.False(Accepts(Guid.NewGuid(), Guid.NewGuid()));
+        Assert.False(Accepts(null, Guid.Empty));
+    }
+
     private static CourseAttendanceRecord CreateRecord() => CourseAttendanceRecord.Create(
-        Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 11, 30),
+        Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, new DateOnly(2026, 11, 30),
         AttendanceStatus.Present, Guid.NewGuid()).Value;
 }

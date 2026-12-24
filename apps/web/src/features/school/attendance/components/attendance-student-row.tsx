@@ -68,6 +68,9 @@ export function AttendanceStudentRow({
         <div className={styles.studentNameLine}>
           <strong className={styles.studentName}>{student.studentFullName}</strong>
           <span className={styles.studentCode}>· {student.studentCode}</span>
+          {student.sectionCode && (
+            <span className={styles.sectionTag}>Sección {student.sectionCode}</span>
+          )}
         </div>
 
         <div className={styles.studentStatusRow}>
