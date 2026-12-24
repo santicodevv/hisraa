@@ -322,7 +322,12 @@ public static partial class PostgresRlsPolicySql
         """;
 
     /// <summary>Catálogo de técnicas y su plan por grado: aislamiento estricto por colegio.</summary>
-    public static string BuildTechnicalTracksUpSql() => string.Join("\n", new[] { "technical_tracks", "technical_track_subjects" }.Select(table => $$"""
+    public static string BuildTechnicalTracksUpSql() => BuildStrictTenantIsolationSql("technical_tracks", "technical_track_subjects");
+
+    /// <summary>Grupos técnicos (clase de una técnica en un grado y año): aislamiento estricto por colegio.</summary>
+    public static string BuildTechnicalGroupsUpSql() => BuildStrictTenantIsolationSql("technical_groups");
+
+    private static string BuildStrictTenantIsolationSql(params string[] tables) => string.Join("\n", tables.Select(table => $$"""
         ALTER TABLE public.{{table}} ENABLE ROW LEVEL SECURITY;
         ALTER TABLE public.{{table}} FORCE ROW LEVEL SECURITY;
         CREATE POLICY rls_{{table}}_tenant_isolation

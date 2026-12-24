@@ -2,6 +2,7 @@ using FluentValidation;
 using Hisraa.Api.Common;
 using Hisraa.Api.Contracts;
 using Hisraa.Api.Security;
+using Hisraa.Modules.Modules.Academic.Contracts;
 using Hisraa.Modules.Modules.TechnicalTracks.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Microsoft.AspNetCore.Authorization;
@@ -15,7 +16,8 @@ namespace Hisraa.Api.Controllers;
 [Route("api/tenant/technical-tracks")]
 public sealed class TechnicalTracksController(
     ITechnicalTrackService technicalTrackService,
-    ITechnicalEnrollmentService technicalEnrollmentService) : ControllerBase
+    ITechnicalEnrollmentService technicalEnrollmentService,
+    IAcademicStructureService academicStructureService) : ControllerBase
 {
     /// <summary>Lista las técnicas; con <c>academicYearId</c> incluye la ocupación de ese año por grado.</summary>
     [HttpGet]
@@ -148,5 +150,51 @@ public sealed class TechnicalTracksController(
             request.TechnicalTrackId,
             cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    /// <summary>Carga docente de las técnicas: módulos con y sin docente por técnica y grado.</summary>
+    [HttpGet("teacher-load")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicAssignmentsRead)]
+    public async Task<ActionResult<TechnicalLoadBoardDto>> GetTeacherLoad(
+        [FromQuery] Guid? academicYearId,
+        [FromQuery] string? search,
+        [FromQuery] string? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await academicStructureService.GetTechnicalLoadBoardAsync(
+            new TeacherLoadQuery(academicYearId, search, status, page, pageSize),
+            cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
+    /// <summary>
+    /// Asigna el docente de un módulo técnico para todo el grupo. Cambiarlo o retirarlo usa los
+    /// mismos endpoints de carga docente (<c>academic/teacher-assignments/{id}</c>).
+    /// </summary>
+    [HttpPost("teacher-assignments")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicManage)]
+    public async Task<ActionResult<TeacherAssignmentDto>> AssignTeacher(
+        [FromBody] AssignTechnicalTeacherRequest request,
+        [FromServices] IValidator<AssignTechnicalTeacherRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return this.ToValidationProblem(validation);
+        }
+
+        var result = await academicStructureService.AssignTechnicalTeacherAsync(
+            HttpContext.GetAuthenticatedUserId(),
+            new AssignTechnicalTeacherCommand(
+                request.AcademicYearId,
+                request.GradeLevelId,
+                request.TechnicalTrackId,
+                request.SubjectId,
+                request.TeacherMembershipId),
+            cancellationToken);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ToProblemResult(result.Error);
     }
 }

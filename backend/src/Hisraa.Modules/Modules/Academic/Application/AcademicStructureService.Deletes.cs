@@ -46,9 +46,13 @@ internal sealed partial class AcademicStructureService
         {
             blockers.Add("matrículas");
         }
-        if (await dbContext.TeacherAssignments.AnyAsync(a => a.TenantId == tenantId && a.AcademicYearId == year.Id, cancellationToken))
+        if (await dbContext.TeacherAssignments.AnyAsync(a => a.TenantId == tenantId && a.AcademicYearId == year.Id && a.SectionId != null, cancellationToken))
         {
             blockers.Add("asignaciones docentes");
+        }
+        if (await dbContext.TeacherAssignments.AnyAsync(a => a.TenantId == tenantId && a.AcademicYearId == year.Id && a.TechnicalGroupId != null, cancellationToken))
+        {
+            blockers.Add(TechnicalClassesBlocker);
         }
         if (await dbContext.EvaluationPolicyVersions.AnyAsync(p => p.TenantId == tenantId && p.AcademicYearId == year.Id, cancellationToken))
         {
@@ -102,6 +106,15 @@ internal sealed partial class AcademicStructureService
                 "GradeLevel.HasSections",
                 $"No se puede eliminar el grado '{grade.DisplayName}' porque tiene {sectionsCount} sección(es). " +
                 "Elimine primero sus secciones."));
+        }
+
+        // Las clases técnicas del grado solo existen mientras tengan docente: basta con retirarlos en Carga docente.
+        if (await dbContext.TechnicalGroups.AnyAsync(g => g.TenantId == tenantId && g.GradeLevelId == grade.Id, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Conflict(
+                "GradeLevel.HasTechnicalClasses",
+                $"No se puede eliminar el grado '{grade.DisplayName}' porque tiene docentes asignados en sus técnicas. " +
+                "Retírelos primero en Carga docente → Técnicas (requiere el módulo de técnicas activo)."));
         }
 
         dbContext.GradeLevels.Remove(grade);
@@ -198,9 +211,13 @@ internal sealed partial class AcademicStructureService
         }
 
         var blockers = new List<string>();
-        if (await dbContext.TeacherAssignments.AnyAsync(a => a.TenantId == tenantId && a.SubjectId == subject.Id, cancellationToken))
+        if (await dbContext.TeacherAssignments.AnyAsync(a => a.TenantId == tenantId && a.SubjectId == subject.Id && a.SectionId != null, cancellationToken))
         {
             blockers.Add("asignaciones docentes");
+        }
+        if (await dbContext.TeacherAssignments.AnyAsync(a => a.TenantId == tenantId && a.SubjectId == subject.Id && a.TechnicalGroupId != null, cancellationToken))
+        {
+            blockers.Add(TechnicalClassesBlocker);
         }
         if (await dbContext.GradeEntries.AnyAsync(g => g.TenantId == tenantId && g.SubjectId == subject.Id, cancellationToken))
         {
@@ -264,12 +281,24 @@ internal sealed partial class AcademicStructureService
         }
 
         dbContext.TeacherAssignments.Remove(assignment);
+        if (assignment.TechnicalGroupId is { } groupId &&
+            !await dbContext.TeacherAssignments.AnyAsync(
+                a => a.TenantId == tenantId && a.TechnicalGroupId == groupId && a.Id != assignment.Id, cancellationToken))
+        {
+            // Sin docentes el grupo no representa ninguna clase; se vuelve a crear con la próxima asignación.
+            var group = await dbContext.TechnicalGroups.SingleAsync(g => g.TenantId == tenantId && g.Id == groupId, cancellationToken);
+            dbContext.TechnicalGroups.Remove(group);
+        }
+
         AddDeleteAudit(actorUserId, tenantId, "academic.teacher_assignment_deleted", "TeacherAssignment", assignment.Id,
             "Materia retirada de la carga docente.");
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success(assignment.Id);
     }
+
+    // Con el módulo de técnicas apagado estas clases no se ven: el mensaje debe decir qué bloquea y dónde se retira.
+    private const string TechnicalClassesBlocker = "docentes en clases técnicas (se retiran con el módulo de técnicas activo)";
 
     private void AddDeleteAudit(Guid actorUserId, Guid tenantId, string action, string resourceType, Guid resourceId, string summary)
     {

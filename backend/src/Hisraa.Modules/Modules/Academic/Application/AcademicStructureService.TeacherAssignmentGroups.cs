@@ -36,7 +36,7 @@ internal sealed partial class AcademicStructureService
             return Result.Success(new TeacherAssignmentGroupPageDto([], 0, page, pageSize));
         }
 
-        var rows = QueryAssignmentRows(tenantId.Value, academicYearId, search);
+        var rows = QueryAssignmentRows(tenantId.Value, academicYearId, search, await HasTechnicalModuleAsync(cancellationToken));
 
         var teachers = rows
             .Select(x => new { x.TeacherMembershipId, x.TeacherDisplayName })
@@ -60,6 +60,7 @@ internal sealed partial class AcademicStructureService
             .Where(x => teacherIds.Contains(x.TeacherMembershipId))
             .OrderBy(x => x.GradeLevelName)
             .ThenBy(x => x.SectionCode)
+            .ThenBy(x => x.TechnicalTrackName)
             .ThenBy(x => x.SubjectCode)
             .Select(ToAssignmentDto)
             .ToListAsync(cancellationToken);
@@ -96,11 +97,12 @@ internal sealed partial class AcademicStructureService
             return Result.Success(new TeacherAssignmentPageDto([], 0, page, pageSize));
         }
 
-        var rows = QueryAssignmentRows(tenantId.Value, academicYearId, search);
+        var rows = QueryAssignmentRows(tenantId.Value, academicYearId, search, await HasTechnicalModuleAsync(cancellationToken));
         var total = await rows.CountAsync(cancellationToken);
         var items = await rows
             .OrderBy(x => x.GradeLevelName)
             .ThenBy(x => x.SectionCode)
+            .ThenBy(x => x.TechnicalTrackName)
             .ThenBy(x => x.SubjectCode)
             .ThenBy(x => x.Id)
             .Skip((page - 1) * pageSize)
@@ -111,25 +113,34 @@ internal sealed partial class AcademicStructureService
         return Result.Success(new TeacherAssignmentPageDto(items, total, page, pageSize));
     }
 
+    /// <summary>Asignaciones de secciones y, con el módulo de técnicas, también las de grupos técnicos.</summary>
     private IQueryable<TeacherAssignmentRow> QueryAssignmentRows(
         Guid tenantId,
         Guid? academicYearId,
-        string? search)
+        string? search,
+        bool includeTechnical)
     {
         var rows = from ta in dbContext.TeacherAssignments.AsNoTracking()
                    join y in dbContext.AcademicYears.AsNoTracking()
                        on new { ta.TenantId, Id = ta.AcademicYearId } equals new { y.TenantId, y.Id }
-                   join sec in dbContext.SchoolSections.AsNoTracking()
-                       on new { ta.TenantId, Id = ta.SectionId } equals new { sec.TenantId, sec.Id }
+                   join section in dbContext.SchoolSections.AsNoTracking()
+                       on new { ta.TenantId, Id = ta.SectionId } equals new { section.TenantId, Id = (Guid?)section.Id } into sections
+                   from sec in sections.DefaultIfEmpty()
+                   join technicalGroup in dbContext.TechnicalGroups.AsNoTracking()
+                       on new { ta.TenantId, Id = ta.TechnicalGroupId } equals new { technicalGroup.TenantId, Id = (Guid?)technicalGroup.Id } into technicalGroups
+                   from grp in technicalGroups.DefaultIfEmpty()
+                   join technicalTrack in dbContext.TechnicalTracks.AsNoTracking()
+                       on new { ta.TenantId, Id = (Guid?)grp.TechnicalTrackId } equals new { technicalTrack.TenantId, Id = (Guid?)technicalTrack.Id } into technicalTracks
+                   from track in technicalTracks.DefaultIfEmpty()
                    join g in dbContext.GradeLevels.AsNoTracking()
-                       on new { sec.TenantId, Id = sec.GradeLevelId } equals new { g.TenantId, g.Id }
+                       on new { ta.TenantId, Id = (Guid?)sec.GradeLevelId ?? (Guid?)grp.GradeLevelId } equals new { g.TenantId, Id = (Guid?)g.Id }
                    join sub in dbContext.Subjects.AsNoTracking()
                        on new { ta.TenantId, Id = ta.SubjectId } equals new { sub.TenantId, sub.Id }
                    join m in dbContext.TenantMemberships.AsNoTracking()
                        on new { ta.TenantId, Id = ta.TeacherMembershipId } equals new { m.TenantId, m.Id }
                    join u in dbContext.Users.AsNoTracking()
                        on m.UserId equals u.Id
-                   where ta.TenantId == tenantId
+                   where ta.TenantId == tenantId && (includeTechnical || ta.TechnicalGroupId == null)
                    select new TeacherAssignmentRow
                    {
                        Id = ta.Id,
@@ -137,6 +148,8 @@ internal sealed partial class AcademicStructureService
                        AcademicYearCode = y.Code,
                        SectionId = ta.SectionId,
                        SectionCode = sec.Code,
+                       TechnicalGroupId = ta.TechnicalGroupId,
+                       TechnicalTrackName = track.Name,
                        GradeLevelName = g.DisplayName,
                        SubjectId = ta.SubjectId,
                        SubjectCode = sub.Code,
@@ -159,7 +172,8 @@ internal sealed partial class AcademicStructureService
                 EF.Functions.ILike(x.TeacherDisplayName, pattern, LikeEscape) ||
                 EF.Functions.ILike(x.SubjectName, pattern, LikeEscape) ||
                 EF.Functions.ILike(x.GradeLevelName, pattern, LikeEscape) ||
-                EF.Functions.ILike(x.SectionCode, pattern, LikeEscape));
+                EF.Functions.ILike(x.SectionCode!, pattern, LikeEscape) ||
+                EF.Functions.ILike(x.TechnicalTrackName!, pattern, LikeEscape));
         }
 
         return rows;
@@ -179,7 +193,9 @@ internal sealed partial class AcademicStructureService
             x.TeacherMembershipId,
             x.TeacherDisplayName,
             x.TeacherEmail,
-            x.CreatedAtUtc);
+            x.CreatedAtUtc,
+            x.TechnicalGroupId,
+            x.TechnicalTrackName);
 
     private static string[] SplitSearchTerms(string? search) =>
         string.IsNullOrWhiteSpace(search)
@@ -196,8 +212,10 @@ internal sealed partial class AcademicStructureService
         public Guid Id { get; init; }
         public Guid AcademicYearId { get; init; }
         public string AcademicYearCode { get; init; } = string.Empty;
-        public Guid SectionId { get; init; }
-        public string SectionCode { get; init; } = string.Empty;
+        public Guid? SectionId { get; init; }
+        public string? SectionCode { get; init; }
+        public Guid? TechnicalGroupId { get; init; }
+        public string? TechnicalTrackName { get; init; }
         public string GradeLevelName { get; init; } = string.Empty;
         public Guid SubjectId { get; init; }
         public string SubjectCode { get; init; } = string.Empty;

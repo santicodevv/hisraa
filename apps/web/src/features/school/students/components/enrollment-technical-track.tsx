@@ -80,7 +80,11 @@ export function EnrollmentTechnicalTrack({
           >
             {technicalAvailabilityHint(editor.availability.status)}
           </p>
-          <div className={styles.cardActionGroup} role="group" aria-label="Acciones de la técnica">
+          <div
+            className={`${styles.cardActionGroup} justify-self-start`}
+            role="group"
+            aria-label="Acciones de la técnica"
+          >
             <button
               type="button"
               className={styles.cardActionBtn}

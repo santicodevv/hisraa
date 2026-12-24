@@ -30,11 +30,11 @@ export function TechnicalTracksTable({
 }) {
   return (
     <div className="animate-fade-in-up overflow-x-auto">
-      <Table>
+      {/* Columnas compactas: la tabla cabe sin barra horizontal en una laptop. */}
+      <Table className="[&_td]:px-3! [&_th]:px-3!">
         <TableHeader className="school:bg-school-surface school:border-t-0">
           <TableRow>
-            <TableHead>Código</TableHead>
-            <TableHead>Nombre</TableHead>
+            <TableHead>Técnica</TableHead>
             <TableHead>Cupo</TableHead>
             <TableHead>Estado</TableHead>
             <TableHead>Plan por grado</TableHead>
@@ -47,9 +47,13 @@ export function TechnicalTracksTable({
         <TableBody>
           {rows.map((track) => (
             <TableRow key={track.id}>
-              <TableCell className="font-semibold">{track.code}</TableCell>
-              <TableCell>{track.name}</TableCell>
-              <TableCell>{formatCapacity(track.capacity)}</TableCell>
+              <TableCell>
+                <span className="grid gap-0.5">
+                  <span className="font-semibold">{track.name}</span>
+                  <span className="text-school-label text-school-secondary">{track.code}</span>
+                </span>
+              </TableCell>
+              <TableCell className="whitespace-nowrap">{formatCapacity(track.capacity)}</TableCell>
               <TableCell>
                 <Badge variant={track.isActive ? "success" : "secondary"}>
                   {formatTrackStatus(track.isActive)}
@@ -59,7 +63,7 @@ export function TechnicalTracksTable({
                 {track.plans.length === 0 ? (
                   <span className="text-[#94a3b8]">Sin grados</span>
                 ) : (
-                  <ul className="m-0 grid list-none gap-0.5 p-0 text-sm">
+                  <ul className="m-0 grid list-none gap-0.5 p-0 text-sm whitespace-nowrap">
                     {summarizePlans(track.plans).map((line) => (
                       <li key={line}>{line}</li>
                     ))}
@@ -67,7 +71,7 @@ export function TechnicalTracksTable({
                 )}
               </TableCell>
               <TableCell>
-                <ul className="m-0 grid list-none gap-0.5 p-0 text-sm tabular-nums">
+                <ul className="m-0 grid list-none gap-0.5 p-0 text-sm whitespace-nowrap tabular-nums">
                   {summarizeOccupancy(track.plans, track.capacity).map((line) => (
                     <li key={line}>{line}</li>
                   ))}

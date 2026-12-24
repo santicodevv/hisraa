@@ -7,6 +7,7 @@ export interface AssignmentTeacherChangeTarget {
   id: string;
   label: string;
   currentTeacherMembershipId: string;
+  currentTeacherName: string;
 }
 
 interface Params {

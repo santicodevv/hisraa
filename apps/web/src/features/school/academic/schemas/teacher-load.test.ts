@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  assignmentClassTitle,
   coverageLabel,
   coveragePercent,
   coverageSentence,
   coverageTone,
   describeBoard,
+  describeTechnicalBoard,
   groupSectionsByGrade,
   normalizePlanSearch,
   planSubjectIds,
@@ -15,6 +17,9 @@ import {
   teacherCourses,
   teacherLoadQueryString,
   teacherLoadSummary,
+  technicalCoverageSentence,
+  technicalGroupKey,
+  technicalGroupTitle,
   togglePlanSubject,
   type TeacherLoadSectionDto,
   type TeacherLoadSlotDto,
@@ -142,5 +147,60 @@ describe("teacher courses", () => {
     ]);
     expect(courses.map((course) => course.title)).toEqual(["3.º A", "4.º B"]);
     expect(courses[0].assignments.map((item) => item.id)).toEqual(["1", "3"]);
+  });
+});
+
+describe("technical classes", () => {
+  const technical = {
+    sectionId: null,
+    sectionCode: null,
+    technicalGroupId: "group",
+    technicalTrackName: "Informática",
+    gradeLevelName: "4.º de Secundaria",
+  };
+
+  it("names the class after its track and short grade", () => {
+    expect(assignmentClassTitle(technical)).toBe("Informática 4.º");
+    expect(
+      assignmentClassTitle({
+        sectionId: "a",
+        sectionCode: "A",
+        gradeLevelName: "4.º de Secundaria",
+      }),
+    ).toBe("4.º de Secundaria A");
+    const group = { ...technical, technicalTrackId: "t", gradeLevelId: "g" };
+    expect(technicalGroupTitle(group)).toBe("Informática 4.º");
+    expect(technicalGroupKey(group)).toBe("t:g");
+  });
+
+  it("counts a technical class as one more course of the teacher", () => {
+    const rows = [
+      { ...technical, id: "1", subjectId: "red" },
+      { ...technical, id: "2", subjectId: "sop" },
+      { id: "3", sectionId: "a", sectionCode: "A", gradeLevelName: "3.º", subjectId: "mat" },
+    ];
+    expect(teacherLoadSummary(rows)).toBe("3 materias · 2 cursos");
+    expect(teacherCourses(rows).map((course) => course.title)).toEqual([
+      "Informática 4.º",
+      "3.º A",
+    ]);
+  });
+
+  it("describes the coverage in modules", () => {
+    expect(technicalCoverageSentence({ plannedCount: 2, coveredCount: 2 })).toBe(
+      "2/2 módulos con docente",
+    );
+    expect(technicalCoverageSentence({ plannedCount: 1, coveredCount: 0 })).toBe(
+      "0/1 módulo con docente",
+    );
+    expect(
+      describeTechnicalBoard({ groupsCount: 0, missingAssignments: 0, groupsWithoutPlan: 0 }).tone,
+    ).toBe("neutral");
+    expect(
+      describeTechnicalBoard({ groupsCount: 3, missingAssignments: 2, groupsWithoutPlan: 1 }),
+    ).toEqual({ tone: "warning", text: "2 módulos sin docente · 1 técnica sin plan" });
+    expect(
+      describeTechnicalBoard({ groupsCount: 3, missingAssignments: 0, groupsWithoutPlan: 0 }).tone,
+    ).toBe("success");
   });
 });

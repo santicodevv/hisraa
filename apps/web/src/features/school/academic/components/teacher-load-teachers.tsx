@@ -3,7 +3,8 @@ import { useState } from "react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SchoolPagination } from "../../components/school-pagination";
 import { getInitials } from "../schemas/academic-schemas";
-import { teacherCourses, teacherLoadSummary } from "../schemas/teacher-load";
+import { assignmentClassTitle, teacherCourses, teacherLoadSummary } from "../schemas/teacher-load";
+import { useTechnicalWritable } from "../../modules/technical-module-context";
 import type { AcademicState } from "../hooks/use-academic-workspace";
 import type { useAcademicAssignmentDirectory } from "../hooks/use-academic-assignment-directory";
 import { AcademicIcon } from "./academic-icon";
@@ -25,6 +26,7 @@ export function TeacherLoadTeachers({
   onGoToCourses: () => void;
 }) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const technicalWritable = useTechnicalWritable();
   const rows = list.teachers.rows;
   const toggle = (id: string) =>
     setExpanded((current) => {
@@ -137,7 +139,7 @@ export function TeacherLoadTeachers({
                     <span className={styles.wide}>
                       <span className={styles.chips}>
                         {courses.slice(0, 3).map((course) => (
-                          <span key={course.sectionId} className={styles.chip}>
+                          <span key={course.classId} className={styles.chip}>
                             {course.title}
                           </span>
                         ))}
@@ -155,7 +157,9 @@ export function TeacherLoadTeachers({
                     <div className={styles.rowPanelInner}>
                       <ul className={styles.rowSubjects}>
                         {group.assignments.map((item) => {
-                          const title = `${item.gradeLevelName} ${item.sectionCode}`;
+                          const title = assignmentClassTitle(item);
+                          const editable =
+                            canManage && (!item.technicalGroupId || technicalWritable);
                           const where = `${item.subjectName} de ${title}`;
                           return (
                             <li key={item.id} className={styles.rowSubject}>
@@ -163,7 +167,7 @@ export function TeacherLoadTeachers({
                                 {item.subjectName}
                                 <span className={styles.tag}>{title}</span>
                               </span>
-                              {canManage && (
+                              {editable && (
                                 <SlotActionMenu
                                   label={`Opciones de ${where}`}
                                   items={[
@@ -175,7 +179,8 @@ export function TeacherLoadTeachers({
                                       onSelect: () =>
                                         s.teacherChange.request({
                                           id: item.id,
-                                          label: `${where} (hoy: ${group.teacherDisplayName})`,
+                                          label: where,
+                                          currentTeacherName: group.teacherDisplayName,
                                           currentTeacherMembershipId: item.teacherMembershipId,
                                         }),
                                     },

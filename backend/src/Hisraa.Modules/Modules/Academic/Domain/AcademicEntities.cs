@@ -308,11 +308,17 @@ public sealed class Subject : TenantScopedEntity
     }
 }
 
+/// <summary>
+/// Docente de una materia en una clase. La clase es una sección o un grupo técnico, nunca ambos:
+/// <see cref="SectionId"/> y <see cref="TechnicalGroupId"/> son excluyentes (también en base de datos).
+/// </summary>
 public sealed class TeacherAssignment : TenantScopedEntity
 {
     public Guid AcademicYearId { get; private set; }
 
-    public Guid SectionId { get; private set; }
+    public Guid? SectionId { get; private set; }
+
+    public Guid? TechnicalGroupId { get; private set; }
 
     public Guid SubjectId { get; private set; }
 
@@ -327,9 +333,27 @@ public sealed class TeacherAssignment : TenantScopedEntity
         Guid academicYearId,
         Guid sectionId,
         Guid subjectId,
+        Guid teacherMembershipId) =>
+        CreateForClass(tenantId, academicYearId, sectionId, null, subjectId, teacherMembershipId);
+
+    /// <summary>Docente de un módulo técnico para todo el grupo (estudiantes de varias secciones).</summary>
+    public static Result<TeacherAssignment> CreateForTechnicalGroup(
+        Guid tenantId,
+        Guid academicYearId,
+        Guid technicalGroupId,
+        Guid subjectId,
+        Guid teacherMembershipId) =>
+        CreateForClass(tenantId, academicYearId, null, technicalGroupId, subjectId, teacherMembershipId);
+
+    private static Result<TeacherAssignment> CreateForClass(
+        Guid tenantId,
+        Guid academicYearId,
+        Guid? sectionId,
+        Guid? technicalGroupId,
+        Guid subjectId,
         Guid teacherMembershipId)
     {
-        if (tenantId == Guid.Empty || academicYearId == Guid.Empty || sectionId == Guid.Empty ||
+        if (tenantId == Guid.Empty || academicYearId == Guid.Empty || sectionId == Guid.Empty || technicalGroupId == Guid.Empty ||
             subjectId == Guid.Empty || teacherMembershipId == Guid.Empty)
         {
             return Result.Failure<TeacherAssignment>(Error.Validation(
@@ -343,6 +367,7 @@ public sealed class TeacherAssignment : TenantScopedEntity
             TenantId = tenantId,
             AcademicYearId = academicYearId,
             SectionId = sectionId,
+            TechnicalGroupId = technicalGroupId,
             SubjectId = subjectId,
             TeacherMembershipId = teacherMembershipId
         });

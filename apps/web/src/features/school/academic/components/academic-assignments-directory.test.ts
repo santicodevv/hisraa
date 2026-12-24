@@ -1,10 +1,11 @@
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TeacherAssignmentDto } from "@/lib/api/types";
 import { groupTeacherAssignments } from "../schemas/academic-view";
 import { useAcademicAssignmentDirectory } from "../hooks/use-academic-assignment-directory";
 import type { AcademicState } from "../hooks/use-academic-workspace";
+import { TechnicalModuleProvider } from "../../modules/technical-module-context";
 import { AcademicAssignmentsDirectory } from "./academic-assignments-directory";
 
 type PageState = {
@@ -95,14 +96,21 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function render(input: AcademicState) {
+function render(
+  input: AcademicState,
+  { hidden = false, writable = false, canManage = false } = {},
+) {
   return renderToStaticMarkup(
-    createElement(AcademicAssignmentsDirectory, {
-      state: input,
-      canManage: false,
-      csrfToken: "csrf",
-      members: [],
-    }),
+    createElement(
+      TechnicalModuleProvider,
+      { hidden, writable } as ComponentProps<typeof TechnicalModuleProvider>,
+      createElement(AcademicAssignmentsDirectory, {
+        state: input,
+        canManage,
+        csrfToken: "csrf",
+        members: [],
+      }),
+    ),
   );
 }
 
@@ -152,6 +160,39 @@ describe("teacher workload directory", () => {
     const html = render(state(2, "teacher"));
     expect(html).toContain("Docente 0");
     expect(html).toContain("2 materias · 1 curso");
+  });
+
+  it("offers the technical tab only with the module, and falls back to courses without it", () => {
+    expect(render(state())).toContain(">Técnicas</button>");
+    expect(render(state(0, "technical"))).toContain("Buscar técnica, módulo o docente");
+    const hidden = render(state(0, "technical"), { hidden: true });
+    expect(hidden).not.toContain("Técnicas");
+    expect(hidden).toContain("Buscar curso, materia o docente");
+  });
+
+  it("lists technical classes by teacher and only edits them with the module writable", () => {
+    const technical = {
+      ...assignment(0),
+      sectionId: null,
+      sectionCode: null,
+      subjectName: "Redes I",
+      gradeLevelName: "4.º de Secundaria",
+      technicalGroupId: "group",
+      technicalTrackName: "Informática",
+    };
+    mocks.teachers = {
+      rows: groupTeacherAssignments([technical, assignment(1)]),
+      page: 1,
+      pages: 1,
+      total: 1,
+      status: "ready",
+    };
+    const options = "Opciones de Redes I de Informática 4.º";
+    const readOnly = render(state(0, "teacher"), { canManage: true });
+    expect(readOnly).toContain("Informática 4.º");
+    expect(readOnly).not.toContain(options);
+    expect(readOnly).toContain("Opciones de Materia 1 de Primero A");
+    expect(render(state(0, "teacher"), { canManage: true, writable: true })).toContain(options);
   });
 
   it("shows a retry state when the teacher page fails to load", () => {

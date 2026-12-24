@@ -1,13 +1,11 @@
-import { CircleAlert, CircleCheck, Search } from "lucide-react";
-import { useMemo } from "react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SchoolPagination } from "../../components/school-pagination";
-import { selectAcademicTeachers, type AcademicMember } from "../schemas/academic-view";
-import { TEACHER_LOAD_FILTERS, describeBoard } from "../schemas/teacher-load";
+import { describeBoard, sectionTitle } from "../schemas/teacher-load";
 import { useTeacherLoadBoard } from "../hooks/use-teacher-load-board";
 import type { AcademicState } from "../hooks/use-academic-workspace";
 import { AcademicIcon } from "./academic-icon";
 import { GradePlanDialog } from "./grade-plan-dialog";
+import { LoadBoardHeader } from "./load-board-header";
 import { TeacherLoadCourseList } from "./teacher-load-course-list";
 import { TeacherLoadCoursePanel } from "./teacher-load-course-panel";
 import academic from "./academic.module.css";
@@ -17,12 +15,12 @@ export function TeacherLoadBoard({
   state: s,
   canManage,
   csrfToken,
-  members,
+  teachers,
 }: {
   state: AcademicState;
   canManage: boolean;
   csrfToken: string;
-  members: readonly AcademicMember[];
+  teachers: ReadonlyArray<{ value: string; label: string }>;
 }) {
   const board = useTeacherLoadBoard({
     csrfToken,
@@ -30,70 +28,19 @@ export function TeacherLoadBoard({
     refreshKey: s.overview.teacherAssignments,
     onAssignmentsChanged: s.refreshOverview,
   });
-  const teachers = useMemo(
-    () =>
-      selectAcademicTeachers([...members]).map((member) => ({
-        value: member.membershipId,
-        label: member.displayName,
-      })),
-    [members],
-  );
   const data = board.board;
-  const summary = data ? describeBoard(data) : null;
-  const filtering = board.search.trim() !== "" || board.status !== "all";
 
   return (
     <div className={styles.board}>
-      <div className={styles.toolbar}>
-        <label className={styles.search}>
-          <Search size={15} aria-hidden="true" />
-          <input
-            type="search"
-            className={styles.searchInput}
-            value={board.search}
-            onChange={(event) => board.setSearch(event.target.value)}
-            placeholder="Buscar curso, materia o docente…"
-            aria-label="Buscar cursos por grado, materia o docente"
-          />
-        </label>
-        <fieldset className={academic.filterGroup}>
-          <legend className="sr-only">Filtrar cursos</legend>
-          {TEACHER_LOAD_FILTERS.map((filter) => (
-            <label
-              key={filter.value}
-              className={academic.filterOption}
-              data-active={board.status === filter.value}
-            >
-              <input
-                type="radio"
-                className="sr-only"
-                name="teacher-load-status"
-                value={filter.value}
-                checked={board.status === filter.value}
-                onChange={() => board.setStatus(filter.value)}
-              />
-              <span>{filter.label}</span>
-            </label>
-          ))}
-        </fieldset>
-      </div>
-
-      {summary && (
-        <p className={styles.summary} data-tone={summary.tone} role="status">
-          {summary.tone === "success" ? (
-            <CircleCheck size={16} aria-hidden="true" />
-          ) : (
-            <CircleAlert size={16} aria-hidden="true" />
-          )}
-          <span>{summary.text}</span>
-          {data?.academicYearCode && (
-            <span className={styles.summaryYear}>
-              {data.academicYearCode}
-              {data.yearClosed ? " · cerrado" : ""}
-            </span>
-          )}
-        </p>
-      )}
+      <LoadBoardHeader
+        name="teacher-load-status"
+        filters={board}
+        placeholder="Buscar curso, materia o docente…"
+        searchLabel="Buscar cursos por grado, materia o docente"
+        legend="Filtrar cursos"
+        summary={data ? describeBoard(data) : null}
+        year={data ? { code: data.academicYearCode, closed: data.yearClosed } : null}
+      />
 
       {board.loadStatus === "error" && !data ? (
         <section className={academic.emptySurface}>
@@ -119,7 +66,7 @@ export function TeacherLoadBoard({
             description="Crea los cursos en Grados y secciones para asignarles docentes."
           />
         </section>
-      ) : data && data.total === 0 && filtering ? (
+      ) : data && data.total === 0 && board.filtering ? (
         <section className={academic.emptySurface}>
           <EmptyState
             variant="school"
@@ -130,10 +77,7 @@ export function TeacherLoadBoard({
               <button
                 type="button"
                 className={academic.secondaryAction}
-                onClick={() => {
-                  board.setSearch("");
-                  board.setStatus("all");
-                }}
+                onClick={board.clearFilters}
               >
                 Ver todos los cursos
               </button>
@@ -144,7 +88,10 @@ export function TeacherLoadBoard({
         <div className={styles.layout}>
           <div>
             <TeacherLoadCourseList
+              label="Cursos del año"
               items={board.items}
+              getId={(section) => section.sectionId}
+              getTitle={sectionTitle}
               selectedId={board.selected?.sectionId ?? null}
               busy={board.loadStatus === "loading"}
               onSelect={board.select}

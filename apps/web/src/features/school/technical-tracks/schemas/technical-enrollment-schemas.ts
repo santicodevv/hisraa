@@ -56,7 +56,7 @@ export function seatsLabel(track: Pick<TechnicalAvailabilityDto, "remainingSeats
 
 /**
  * Opciones del select de técnica con su cupo. La técnica que el estudiante ya tiene sigue
- * disponible aunque esté llena: su lugar ya cuenta en la ocupación.
+ * disponible aunque esté llena —su lugar ya cuenta en la ocupación— y se marca como «actual».
  */
 export function technicalTrackOptions(
   availability: readonly TechnicalAvailabilityDto[],
@@ -64,7 +64,7 @@ export function technicalTrackOptions(
 ): SelectOption[] {
   return availability.map((track) => ({
     value: track.id,
-    label: `${track.name} — ${seatsLabel(track)}`,
+    label: `${track.name} — ${track.id === currentTrackId ? "actual" : seatsLabel(track)}`,
     disabled: track.remainingSeats === 0 && track.id !== currentTrackId,
   }));
 }

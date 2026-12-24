@@ -385,8 +385,8 @@ internal sealed partial class ReinscriptionService(
         var assignments = await (
             from a in dbContext.TeacherAssignments.AsNoTracking()
             join subject in dbContext.Subjects.AsNoTracking() on a.SubjectId equals subject.Id
-            where a.TenantId == tenantId && a.AcademicYearId == sourceYearId && sectionIds.Contains(a.SectionId)
-            select new { a.Id, a.SectionId, a.SubjectId, SubjectName = subject.Name, subject.IsTechnical }).ToListAsync(cancellationToken);
+            where a.TenantId == tenantId && a.AcademicYearId == sourceYearId && a.SectionId != null && sectionIds.Contains(a.SectionId.Value)
+            select new { a.Id, SectionId = a.SectionId!.Value, a.SubjectId, SubjectName = subject.Name, subject.IsTechnical }).ToListAsync(cancellationToken);
         var assignmentIds = assignments.Select(x => x.Id).ToArray();
         var publications = await dbContext.GradePeriodPublications.AsNoTracking()
             .Where(p => p.TenantId == tenantId && p.IsCurrent && assignmentIds.Contains(p.TeacherAssignmentId))

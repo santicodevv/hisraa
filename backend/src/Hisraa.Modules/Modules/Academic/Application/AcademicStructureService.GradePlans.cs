@@ -154,11 +154,7 @@ internal sealed partial class AcademicStructureService
             return Result.Success(empty);
         }
 
-        var years = dbContext.AcademicYears.AsNoTracking().Where(y => y.TenantId == tenantId.Value);
-        var year = query.AcademicYearId is { } requested
-            ? await years.Where(y => y.Id == requested).Select(y => new { y.Id, y.Code, y.IsClosed }).SingleOrDefaultAsync(cancellationToken)
-            : await years.OrderBy(y => y.IsClosed).ThenByDescending(y => y.StartDate)
-                .Select(y => new { y.Id, y.Code, y.IsClosed }).FirstOrDefaultAsync(cancellationToken);
+        var year = await FindLoadYearAsync(tenantId.Value, query.AcademicYearId, cancellationToken);
         if (year is null)
         {
             return query.AcademicYearId is null
@@ -194,8 +190,8 @@ internal sealed partial class AcademicStructureService
                 join m in dbContext.TenantMemberships.AsNoTracking()
                     on new { a.TenantId, Id = a.TeacherMembershipId } equals new { m.TenantId, m.Id }
                 join u in dbContext.Users.AsNoTracking() on m.UserId equals u.Id
-                where a.TenantId == tenantId.Value && a.AcademicYearId == year.Id
-                select new { a.Id, a.SectionId, a.SubjectId, a.TeacherMembershipId, u.DisplayName }).ToListAsync(cancellationToken))
+                where a.TenantId == tenantId.Value && a.AcademicYearId == year.Id && a.SectionId != null
+                select new { a.Id, SectionId = a.SectionId!.Value, a.SubjectId, a.TeacherMembershipId, u.DisplayName }).ToListAsync(cancellationToken))
             .ToLookup(a => a.SectionId);
         var tutors = await (
                 from t in dbContext.SectionTutorAssignments.AsNoTracking()
@@ -282,6 +278,16 @@ internal sealed partial class AcademicStructureService
             gradeIds.Count(id => !plans[id].Any()),
             items));
     }
+
+    /// <summary>El año pedido o, si no se indica, el año abierto más reciente.</summary>
+    private Task<LoadYear?> FindLoadYearAsync(Guid tenantId, Guid? academicYearId, CancellationToken cancellationToken) =>
+        dbContext.AcademicYears.AsNoTracking()
+            .Where(y => y.TenantId == tenantId && (academicYearId == null || y.Id == academicYearId))
+            .OrderBy(y => y.IsClosed).ThenByDescending(y => y.StartDate)
+            .Select(y => new LoadYear(y.Id, y.Code, y.IsClosed))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private sealed record LoadYear(Guid Id, string Code, bool IsClosed);
 
     private async Task<bool> HasTechnicalModuleAsync(CancellationToken cancellationToken)
     {

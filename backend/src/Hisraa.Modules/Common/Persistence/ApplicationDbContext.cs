@@ -97,6 +97,7 @@ public sealed partial class ApplicationDbContext(
     // 8b. Técnicas (politécnico)
     public DbSet<TechnicalTrack> TechnicalTracks => Set<TechnicalTrack>();
     public DbSet<TechnicalTrackSubject> TechnicalTrackSubjects => Set<TechnicalTrackSubject>();
+    public DbSet<TechnicalGroup> TechnicalGroups => Set<TechnicalGroup>();
 
     // 9. Enrollments
     public DbSet<StudentEnrollment> StudentEnrollments => Set<StudentEnrollment>();
@@ -211,6 +212,8 @@ public sealed partial class ApplicationDbContext(
         modelBuilder.Entity<TechnicalTrack>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
         modelBuilder.Entity<TechnicalTrackSubject>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+        modelBuilder.Entity<TechnicalGroup>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<StudentEnrollment>()

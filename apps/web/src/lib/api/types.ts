@@ -259,8 +259,9 @@ export interface TeacherAssignmentDto {
   id: string;
   academicYearId: string;
   academicYearCode: string;
-  sectionId: string;
-  sectionCode: string;
+  /** `null` en las clases técnicas: su clase es el grupo, no una sección. */
+  sectionId: string | null;
+  sectionCode: string | null;
   gradeLevelName: string;
   subjectId: string;
   subjectCode: string;
@@ -268,8 +269,9 @@ export interface TeacherAssignmentDto {
   teacherMembershipId: string;
   teacherDisplayName: string;
   teacherEmail: string;
-
   createdAtUtc: string;
+  technicalGroupId?: string | null;
+  technicalTrackName?: string | null;
 }
 
 export interface TeacherAssignmentGroupDto {

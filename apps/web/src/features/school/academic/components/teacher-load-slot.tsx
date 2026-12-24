@@ -2,40 +2,40 @@ import { ArrowLeftRight, Plus, UserMinus, X } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { useTechnicalHidden } from "../../modules/technical-module-context";
 import { getInitials } from "../schemas/academic-schemas";
-import {
-  sectionTitle,
-  slotKey,
-  type TeacherLoadSectionDto,
-  type TeacherLoadSlotDto,
-} from "../schemas/teacher-load";
-import type { TeacherLoadBoardState } from "../hooks/use-teacher-load-board";
+import { slotKey, type TeacherLoadSlotDto } from "../schemas/teacher-load";
+import type { LoadClass, LoadSlotControls } from "../hooks/use-load-board";
 import type { AcademicState } from "../hooks/use-academic-workspace";
 import { SlotActionMenu } from "./slot-action-menu";
 import styles from "./teacher-load.module.css";
 
+/** Una materia de un curso, o un módulo de una clase técnica, con su docente. */
 export function TeacherLoadSlot({
-  section,
+  target,
   slot,
   index,
   board,
   state: s,
   teachers,
   canManage,
+  showTechnicalTag = true,
+  onAssign,
 }: {
-  section: TeacherLoadSectionDto;
+  target: LoadClass;
   slot: TeacherLoadSlotDto;
   index: number;
-  board: TeacherLoadBoardState;
+  board: LoadSlotControls;
   state: AcademicState;
   teachers: ReadonlyArray<{ value: string; label: string }>;
   canManage: boolean;
+  showTechnicalTag?: boolean;
+  onAssign: (teacherId: string) => void;
 }) {
   const technicalHidden = useTechnicalHidden();
-  const key = slotKey(section.sectionId, slot.subjectId);
+  const key = slotKey(target.id, slot.subjectId);
   const busy = board.busyKey === key;
   const picking = board.picking === key;
   const editable = canManage && board.editable;
-  const where = `${slot.subjectName} de ${sectionTitle(section)}`;
+  const where = `${slot.subjectName} de ${target.title}`;
   return (
     <li
       className={styles.slot}
@@ -45,7 +45,9 @@ export function TeacherLoadSlot({
     >
       <span className={styles.slotSubject}>
         {slot.subjectName}
-        {slot.isTechnical && !technicalHidden && <span className={styles.tag}>Técnica</span>}
+        {slot.isTechnical && showTechnicalTag && !technicalHidden && (
+          <span className={styles.tag}>Técnica</span>
+        )}
         {!slot.inPlan && (
           <span className={styles.tag} data-tone="warning">
             Fuera del plan
@@ -73,7 +75,8 @@ export function TeacherLoadSlot({
                   onSelect: () =>
                     s.teacherChange.request({
                       id: slot.assignmentId!,
-                      label: `${where} (hoy: ${slot.teacherDisplayName})`,
+                      label: where,
+                      currentTeacherName: slot.teacherDisplayName ?? "",
                       currentTeacherMembershipId: slot.teacherMembershipId!,
                     }),
                 },
@@ -102,7 +105,9 @@ export function TeacherLoadSlot({
             aria-label={`Docente para ${where}`}
             value=""
             options={teachers}
-            onValueChange={(teacherId) => void board.assign(section, slot, teacherId)}
+            onValueChange={(teacherId) => {
+              if (teacherId) onAssign(teacherId);
+            }}
             placeholder={teachers.length ? "Elige un docente" : "No hay docentes activos"}
             searchable
             searchPlaceholder="Buscar docente…"
@@ -123,7 +128,7 @@ export function TeacherLoadSlot({
           type="button"
           className={styles.assign}
           disabled={Boolean(board.busyKey)}
-          onClick={() => board.startPicking(section, slot)}
+          onClick={() => board.startPicking(target.id, slot.subjectId)}
           aria-label={`Asignar docente a ${where}`}
         >
           <Plus size={14} aria-hidden="true" />
