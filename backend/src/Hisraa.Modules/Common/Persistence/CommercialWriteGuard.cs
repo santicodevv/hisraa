@@ -1,6 +1,8 @@
 using Hisraa.Modules.Modules.Academic.Domain;
+using Hisraa.Modules.Modules.Attendance.Domain;
 using Hisraa.Modules.Modules.Enrollments.Domain;
 using Hisraa.Modules.Modules.Entitlements.Contracts;
+using Hisraa.Modules.Modules.Grading.Domain;
 using Hisraa.Modules.Modules.Students.Domain;
 using Hisraa.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +19,7 @@ public sealed partial class ApplicationDbContext
         .Select(e => e.Entity.GetType().Namespace?.Split('.').ElementAtOrDefault(3))
         .Select(m => m switch { "Students" => "students", "Academic" => "academic", "Enrollments" => "enrollments", "Attendance" => "attendance", "Grading" => "grading", "ReportCards" => "reportcards", "TechnicalTracks" => "technical", _ => null })
         .Where(m => m is not null).Cast<string>()
-        .Concat(TechnicalEnrollmentChanged() || TechnicalAssignmentChanged() ? ["technical"] : [])
+        .Concat(TechnicalEnrollmentChanged() || TechnicalAssignmentChanged() || TechnicalClassRecordChanged() ? ["technical"] : [])
         .Distinct().ToArray();
 
     // La técnica vive en la matrícula (módulo "enrollments"), pero registrarla o cambiarla exige además el módulo "technical".
@@ -30,11 +32,29 @@ public sealed partial class ApplicationDbContext
     private bool TechnicalAssignmentChanged() => ChangeTracker.Entries<TeacherAssignment>().Any(e =>
         e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted && e.Entity.TechnicalGroupId is not null);
 
+    // Publicar notas o pasar asistencia de una clase técnica exige "technical" además de su propio módulo.
+    private bool TechnicalClassRecordChanged() =>
+        ChangeTracker.Entries<GradePeriodPublication>().Any(e => IsWrite(e.State) && e.Entity.TechnicalGroupId is not null) ||
+        ChangeTracker.Entries<CourseAttendanceRecord>().Any(e => IsWrite(e.State) && e.Entity.TechnicalGroupId is not null);
+
+    // La nota solo conoce su asignación docente, así que hay que consultar si esa clase es técnica.
+    private async Task<bool> TechnicalGradeChangedAsync(CancellationToken cancellationToken)
+    {
+        var assignmentIds = ChangeTracker.Entries<GradeEntry>()
+            .Where(e => IsWrite(e.State) && e.Entity.TeacherAssignmentId is not null)
+            .Select(e => e.Entity.TeacherAssignmentId!.Value).Distinct().ToArray();
+        return assignmentIds.Length > 0 && await TeacherAssignments.AnyAsync(
+            a => assignmentIds.Contains(a.Id) && a.TechnicalGroupId != null, cancellationToken);
+    }
+
+    private static bool IsWrite(EntityState state) => state is EntityState.Added or EntityState.Modified or EntityState.Deleted;
+
     private async Task ValidateCommercialWritesAsync(string[] modules, CancellationToken cancellationToken)
     {
         if (CurrentExecutionMode != DatabaseExecutionMode.Tenant || CurrentTenantId is not Guid tenantId)
             throw new CommercialAccessException("Entitlement.ContextRequired", "Los cambios académicos requieren contexto institucional.");
         await LockCommercialTenantAsync(tenantId, cancellationToken);
+        if (!modules.Contains("technical") && await TechnicalGradeChangedAsync(cancellationToken)) modules = [.. modules, "technical"];
         var direct = await InstitutionModuleSettings.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         var sub = await InstitutionSubscriptions.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         var status = sub?.EffectiveStatus(DateTimeOffset.UtcNow) ?? "Unassigned";

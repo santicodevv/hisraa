@@ -3,7 +3,7 @@ using Hisraa.Modules.Modules.Attendance.Contracts;
 using Hisraa.Modules.Modules.Attendance.Domain;
 using Hisraa.Modules.Modules.Audit.Domain;
 using Hisraa.Modules.Modules.Authorization.Domain;
-using Hisraa.Modules.Modules.Enrollments.Domain;
+using Hisraa.Modules.Modules.Entitlements.Contracts;
 using Hisraa.SharedKernel.Results;
 using Hisraa.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +12,8 @@ namespace Hisraa.Modules.Modules.Attendance.Application;
 
 internal sealed class AttendanceService(
     ApplicationDbContext dbContext,
-    ITenantContextAccessor tenantContextAccessor) : IAttendanceService
+    ITenantContextAccessor tenantContextAccessor,
+    IEntitlementService entitlements) : IAttendanceService
 {
     public async Task<Result<CourseAttendanceSummaryDto>> GetCourseAttendanceSummaryAsync(
         Guid teacherAssignmentId,
@@ -51,14 +52,16 @@ internal sealed class AttendanceService(
             .Select(r => new { r.EnrollmentId, r.AttendanceDate, r.Status })
             .ToListAsync(cancellationToken);
         var recordedEnrollmentIds = records.Select(r => r.EnrollmentId).Distinct().ToArray();
+        var classRoster = dbContext.ClassRoster();
         var enrollments = await (
             from enrollment in dbContext.StudentEnrollments.AsNoTracking()
             join student in dbContext.Students.AsNoTracking() on enrollment.StudentId equals student.Id
+            join section in dbContext.SchoolSections.AsNoTracking() on enrollment.SectionId equals section.Id
             where enrollment.TenantId == tenantId &&
-                ((enrollment.SectionId == course.SectionId && enrollment.Status == EnrollmentStatus.Active) ||
+                (classRoster.Any(member => member.TeacherAssignmentId == teacherAssignmentId && member.EnrollmentId == enrollment.Id) ||
                  recordedEnrollmentIds.Contains(enrollment.Id))
             orderby student.FirstName, student.LastName, student.StudentCode
-            select new { Enrollment = enrollment, Student = student })
+            select new { Enrollment = enrollment, Student = student, SectionCode = section.Code })
             .ToListAsync(cancellationToken);
         var recordsByEnrollment = records.ToLookup(r => r.EnrollmentId);
         var students = enrollments.Select(item =>
@@ -71,17 +74,18 @@ internal sealed class AttendanceService(
             return new StudentAttendanceRangeSummaryDto(item.Enrollment.Id, item.Student.Id,
                 item.Student.StudentCode, $"{item.Student.FirstName} {item.Student.LastName}".Trim(),
                 studentRecords.Length, present, absent, late, excused,
-                Percentage(present + late + excused, studentRecords.Length));
+                Percentage(present + late + excused, studentRecords.Length),
+                course.TechnicalGroupId is null ? null : item.SectionCode);
         }).ToArray();
         var presentCount = records.Count(r => r.Status == AttendanceStatus.Present);
         var absentCount = records.Count(r => r.Status == AttendanceStatus.Absent);
         var lateCount = records.Count(r => r.Status == AttendanceStatus.Late);
         var excusedCount = records.Count(r => r.Status == AttendanceStatus.Excused);
         return Result.Success(new CourseAttendanceSummaryDto(course.TeacherAssignmentId, course.AcademicYearId,
-            course.AcademicYearName, course.SectionId, course.SectionLabel, course.SubjectName, startDate, endDate,
+            course.AcademicYearName, course.SectionId, course.Label, course.SubjectName, startDate, endDate,
             new AttendanceRangeMetricsDto(students.Length, records.Select(r => r.AttendanceDate).Distinct().Count(),
                 records.Count, presentCount, absentCount, lateCount, excusedCount,
-                Percentage(presentCount + lateCount + excusedCount, records.Count)), students));
+                Percentage(presentCount + lateCount + excusedCount, records.Count)), students, course.TechnicalGroupId));
     }
 
     public async Task<Result<IReadOnlyList<TeacherAttendanceCourseDto>>> ListMyCoursesAsync(
@@ -95,32 +99,24 @@ internal sealed class AttendanceService(
         }
 
         var selectedDate = attendanceDate ?? TodayInDominicanRepublic();
-        var tenantId = tenantContextAccessor.Current.TenantId!.Value;
-        var courses = await (
-            from assignment in dbContext.TeacherAssignments.AsNoTracking()
-            join year in dbContext.AcademicYears.AsNoTracking() on assignment.AcademicYearId equals year.Id
-            join section in dbContext.SchoolSections.AsNoTracking() on assignment.SectionId equals section.Id
-            join grade in dbContext.GradeLevels.AsNoTracking() on section.GradeLevelId equals grade.Id
-            join subject in dbContext.Subjects.AsNoTracking() on assignment.SubjectId equals subject.Id
-            where assignment.TenantId == tenantId && assignment.TeacherMembershipId == membershipId.Value
-            orderby year.IsClosed, year.StartDate descending, grade.DisplayName, section.Code, subject.Name
-            select new TeacherAttendanceCourseDto(
-                assignment.Id,
-                year.Id,
-                year.Name,
-                year.IsClosed,
-                section.Id,
-                grade.DisplayName + " · Sección " + section.Code,
-                subject.Id,
-                subject.Name,
-                dbContext.StudentEnrollments.Count(e => e.SectionId == section.Id && e.Status == EnrollmentStatus.Active),
-                dbContext.CourseAttendanceRecords.Count(r =>
-                    r.TeacherAssignmentId == assignment.Id && r.RecordedByMembershipId == membershipId.Value &&
-                    r.AttendanceDate == selectedDate && dbContext.StudentEnrollments.Any(e =>
-                        e.Id == r.EnrollmentId && e.SectionId == section.Id && e.Status == EnrollmentStatus.Active))))
+        var classRoster = dbContext.ClassRoster();
+        var courses = await (await OwnClassesAsync(membershipId.Value, cancellationToken))
+            .OrderBy(c => c.IsClosed).ThenByDescending(c => c.StartDate).ThenBy(c => c.GradeLevelName)
+            .ThenBy(c => c.SectionCode).ThenBy(c => c.TechnicalTrackName).ThenBy(c => c.SubjectName)
+            .Select(c => new
+            {
+                Class = c,
+                Students = classRoster.Count(member => member.TeacherAssignmentId == c.TeacherAssignmentId),
+                Recorded = dbContext.CourseAttendanceRecords.Count(r =>
+                    r.TeacherAssignmentId == c.TeacherAssignmentId && r.RecordedByMembershipId == membershipId.Value &&
+                    r.AttendanceDate == selectedDate && classRoster.Any(member =>
+                        member.TeacherAssignmentId == c.TeacherAssignmentId && member.EnrollmentId == r.EnrollmentId))
+            })
             .ToListAsync(cancellationToken);
 
-        return Result.Success<IReadOnlyList<TeacherAttendanceCourseDto>>(courses);
+        return Result.Success<IReadOnlyList<TeacherAttendanceCourseDto>>(courses.Select(x => new TeacherAttendanceCourseDto(
+            x.Class.TeacherAssignmentId, x.Class.AcademicYearId, x.Class.AcademicYearName, x.Class.IsClosed, x.Class.SectionId,
+            x.Class.Label, x.Class.SubjectId, x.Class.SubjectName, x.Students, x.Recorded, x.Class.TechnicalGroupId)).ToArray());
     }
 
     public async Task<Result<SectionAttendanceOverviewDto>> GetSectionAttendanceOverviewAsync(
@@ -150,8 +146,11 @@ internal sealed class AttendanceService(
             return Result.Failure<SectionAttendanceOverviewDto>(CourseNotFound());
         }
 
-        var enrollments = await dbContext.StudentEnrollments.AsNoTracking()
-            .Where(e => e.SectionId == course.SectionId && e.Status == EnrollmentStatus.Active)
+        var enrollments = await (
+            from member in dbContext.ClassRoster()
+            join section in dbContext.SchoolSections.AsNoTracking() on member.SectionId equals section.Id
+            where member.TeacherAssignmentId == course.TeacherAssignmentId
+            select new { Id = member.EnrollmentId, member.StudentId, SectionCode = section.Code })
             .ToListAsync(cancellationToken);
         var studentIds = enrollments.Select(e => e.StudentId).ToArray();
         var studentsById = await dbContext.Students.AsNoTracking()
@@ -181,7 +180,8 @@ internal sealed class AttendanceService(
                 today?.RecordedByMembershipId, today is null ? null : recorderName,
                 today?.UpdatedAtUtc ?? today?.CreatedAtUtc,
                 new StudentAttendanceSummaryDto(studentRecords.Length, present, absent, late, excused,
-                    Percentage(present + late + excused, studentRecords.Length)));
+                    Percentage(present + late + excused, studentRecords.Length)),
+                course.TechnicalGroupId is null ? null : enrollment.SectionCode);
         }).OrderBy(r => r.StudentFullName, StringComparer.OrdinalIgnoreCase).ToList();
 
         var recordedCount = roster.Count(r => r.Status is not null);
@@ -190,10 +190,10 @@ internal sealed class AttendanceService(
         var lateCount = roster.Count(r => r.Status == nameof(AttendanceStatus.Late));
         var excusedCount = roster.Count(r => r.Status == nameof(AttendanceStatus.Excused));
         return Result.Success(new SectionAttendanceOverviewDto(
-            course.AcademicYearId, course.AcademicYearName, course.SectionId, course.SectionLabel, selectedDate,
+            course.AcademicYearId, course.AcademicYearName, course.SectionId, course.Label, selectedDate,
             new AttendanceDailyMetricsDto(roster.Count, recordedCount, presentCount, absentCount, lateCount,
                 excusedCount, Percentage(presentCount + lateCount + excusedCount, recordedCount)),
-            roster, course.TeacherAssignmentId, course.SubjectName));
+            roster, course.TeacherAssignmentId, course.SubjectName, course.TechnicalGroupId));
     }
 
     public async Task<Result<AttendanceBatchRecordResultDto>> RecordSectionAttendanceBatchAsync(
@@ -221,12 +221,12 @@ internal sealed class AttendanceService(
         }
 
         var course = await FindOwnCourseAsync(command.TeacherAssignmentId, membershipId.Value, cancellationToken);
-        if (course is null || course.SectionId != command.SectionId)
+        if (course is null || (command.SectionId.HasValue && course.SectionId != command.SectionId))
         {
             return Result.Failure<AttendanceBatchRecordResultDto>(CourseNotFound());
         }
 
-        if (course.IsAcademicYearClosed)
+        if (course.IsClosed)
         {
             return Result.Failure<AttendanceBatchRecordResultDto>(Error.Conflict(
                 "AcademicYear.Closed", "No se puede modificar la asistencia de un año escolar cerrado."));
@@ -273,9 +273,9 @@ internal sealed class AttendanceService(
             }
         }
 
-        var validEnrollments = await dbContext.StudentEnrollments.AsNoTracking()
-            .CountAsync(e => e.SectionId == course.SectionId && e.Status == EnrollmentStatus.Active &&
-                enrollmentIds.Contains(e.Id), cancellationToken);
+        var validEnrollments = await dbContext.ClassRoster()
+            .CountAsync(member => member.TeacherAssignmentId == course.TeacherAssignmentId &&
+                enrollmentIds.Contains(member.EnrollmentId), cancellationToken);
         if (validEnrollments != enrollmentIds.Length)
         {
             return Result.Failure<AttendanceBatchRecordResultDto>(Error.Validation(
@@ -310,7 +310,7 @@ internal sealed class AttendanceService(
 
             var status = Enum.Parse<AttendanceStatus>(entry.Status, true);
             var create = CourseAttendanceRecord.Create(scope.TenantId.Value, command.TeacherAssignmentId,
-                entry.EnrollmentId, course.SectionId, command.AttendanceDate, status, membershipId.Value,
+                entry.EnrollmentId, course.SectionId, course.TechnicalGroupId, command.AttendanceDate, status, membershipId.Value,
                 entry.JustificationNote);
             if (create.IsFailure)
             {
@@ -354,20 +354,15 @@ internal sealed class AttendanceService(
             .Select(m => (Guid?)m.Id).FirstOrDefaultAsync(cancellationToken);
     }
 
-    private async Task<OwnAttendanceCourse?> FindOwnCourseAsync(Guid assignmentId, Guid membershipId, CancellationToken cancellationToken)
+    private async Task<TeacherClass?> FindOwnCourseAsync(Guid assignmentId, Guid membershipId, CancellationToken cancellationToken) =>
+        await (await OwnClassesAsync(membershipId, cancellationToken))
+            .FirstOrDefaultAsync(c => c.TeacherAssignmentId == assignmentId, cancellationToken);
+
+    /// <summary>Clases propias, de sección y técnicas; las técnicas desaparecen si el colegio no tiene ese módulo.</summary>
+    private async Task<IQueryable<TeacherClass>> OwnClassesAsync(Guid membershipId, CancellationToken cancellationToken)
     {
-        var tenantId = tenantContextAccessor.Current.TenantId;
-        return await (
-            from assignment in dbContext.TeacherAssignments.AsNoTracking()
-            join year in dbContext.AcademicYears.AsNoTracking() on assignment.AcademicYearId equals year.Id
-            join section in dbContext.SchoolSections.AsNoTracking() on assignment.SectionId equals section.Id
-            join grade in dbContext.GradeLevels.AsNoTracking() on section.GradeLevelId equals grade.Id
-            join subject in dbContext.Subjects.AsNoTracking() on assignment.SubjectId equals subject.Id
-            where assignment.Id == assignmentId && assignment.TenantId == tenantId &&
-                assignment.TeacherMembershipId == membershipId
-            select new OwnAttendanceCourse(assignment.Id, year.Id, year.Name, year.IsClosed, year.StartDate,
-                year.EndDate, section.Id, grade.DisplayName + " · Sección " + section.Code, subject.Name))
-            .FirstOrDefaultAsync(cancellationToken);
+        var access = await entitlements.GetCurrentAsync(cancellationToken);
+        return dbContext.TeacherClasses(membershipId, access.Modules.Any(m => m.Code == "technical" && m.CanRead));
     }
 
     private static Error MembershipRequired() => Error.Forbidden(
@@ -379,8 +374,4 @@ internal sealed class AttendanceService(
     private static decimal Percentage(int count, int total) => total == 0 ? 0m : Math.Round((decimal)count / total * 100m, 1);
 
     private static DateOnly TodayInDominicanRepublic() => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-4)).DateTime);
-
-    private sealed record OwnAttendanceCourse(
-        Guid TeacherAssignmentId, Guid AcademicYearId, string AcademicYearName, bool IsAcademicYearClosed,
-        DateOnly StartDate, DateOnly EndDate, Guid SectionId, string SectionLabel, string SubjectName);
 }

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import Page from "./page";
 import { SchoolEvaluationsPage } from "@/features/school/server/evaluations-page";
 import { SchoolCoursesPage } from "@/features/school/server/courses-page";
+import { SchoolTechnicalClassPage } from "@/features/school/server/technical-class-page";
 import { SchoolFinalReviewPage } from "@/features/school/server/final-review-page";
 
 vi.mock("next/navigation", () => ({
@@ -22,6 +23,9 @@ vi.mock("@/features/school/server/reinscriptions-page", () => ({
 }));
 vi.mock("@/features/school/server/students-page", () => ({ SchoolStudentsPage: () => null }));
 vi.mock("@/features/school/server/courses-page", () => ({ SchoolCoursesPage: () => null }));
+vi.mock("@/features/school/server/technical-class-page", () => ({
+  SchoolTechnicalClassPage: () => null,
+}));
 vi.mock("@/features/school/server/pending-exams-page", () => ({
   SchoolPendingExamsPage: () => null,
 }));
@@ -45,6 +49,14 @@ describe("rutas de asistencia retiradas del menú", () => {
     const id = "0195b3c4-1111-7000-8000-000000000001";
     await expect(route(["grading"])).rejects.toThrow("route-not-found");
     await expect(route(["grading", id])).rejects.toThrow("route-not-found");
+  });
+  it("la clase técnica se abre por su asignación docente", async () => {
+    const id = "0195b3c4-1111-7000-8000-000000000001";
+    const element = await route(["academic", "courses", "technical", id], { tab: "attendance" });
+    expect(element.type).toBe(SchoolTechnicalClassPage);
+    expect(element.props).toEqual({ assignmentId: id, tab: "attendance" });
+    await expect(route(["academic", "courses", "technical", "otra"])).rejects.toThrow();
+    await expect(route(["academic", "courses", "technical"])).rejects.toThrow();
   });
   it("mantiene la ruta de boletas", async () => {
     expect((await route(["report-cards"])).type).toBe(SchoolFinalReviewPage);

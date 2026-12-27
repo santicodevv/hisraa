@@ -573,7 +573,7 @@ internal sealed partial class AcademicStructureService(
                 sub.Id,
                 sub.Code,
                 sub.Name,
-                dbContext.TeacherAssignments.Count(ta => ta.TenantId == tenantId.Value && ta.SubjectId == sub.Id),
+                dbContext.TeacherAssignments.Count(ta => ta.TenantId == tenantId.Value && ta.SubjectId == sub.Id && ta.SectionId != null),
                 sub.CreatedAtUtc,
                 sub.IsTechnical))
             .ToListAsync(cancellationToken);

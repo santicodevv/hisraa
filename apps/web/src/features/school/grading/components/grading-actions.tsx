@@ -12,8 +12,9 @@ export function GradingActions({ state: s }: { state: TeacherGradingState }) {
         onClose={s.closeAction}
       >
         <p className="text-school-small text-school-secondary">
-          Se publicarán las calificaciones guardadas de todos los estudiantes de esta materia y
-          sección. El período quedará cerrado y sus notas ya no se podrán editar.
+          Se publicarán las calificaciones guardadas de todos los estudiantes de{" "}
+          {s.workspace?.selectedSectionId ? "esta materia y sección" : "esta clase"}. El período
+          quedará cerrado y sus notas ya no se podrán editar.
         </p>
         <p className="text-school-small text-school-secondary mt-3">
           {s.period === "P4"

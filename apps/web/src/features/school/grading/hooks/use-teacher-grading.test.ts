@@ -98,6 +98,16 @@ describe("captura docente por carga autorizada", () => {
     expect(render(data).rowList.total).toBe(0);
     expect(render(data).dirtyCount).toBe(2);
   });
+  it("guarda una clase técnica, que no tiene sección", async () => {
+    const data = gradingData();
+    data.workspace = { ...gradingWorkspace(), selectedSectionId: null };
+    render(data).setScore("enrollment-1", "90");
+    await render(data).save();
+    expect(mocks.save).toHaveBeenCalledWith(
+      expect.objectContaining({ teacherAssignmentId: data.assignmentId, sectionId: null }),
+      data.csrfToken,
+    );
+  });
   it("descartar limpia los borradores sólo tras confirmar", () => {
     const data = gradingData();
     render(data).setScore("enrollment-1", "90");

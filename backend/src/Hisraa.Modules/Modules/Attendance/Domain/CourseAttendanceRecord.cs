@@ -7,7 +7,9 @@ public sealed class CourseAttendanceRecord : TenantScopedEntity
 {
     public Guid TeacherAssignmentId { get; private set; }
     public Guid EnrollmentId { get; private set; }
-    public Guid SectionId { get; private set; }
+    /// <summary>Clase del registro: exactamente una de las dos, sección o grupo técnico.</summary>
+    public Guid? SectionId { get; private set; }
+    public Guid? TechnicalGroupId { get; private set; }
     public DateOnly AttendanceDate { get; private set; }
     public AttendanceStatus Status { get; private set; }
     public Guid RecordedByMembershipId { get; private set; }
@@ -21,17 +23,19 @@ public sealed class CourseAttendanceRecord : TenantScopedEntity
         Guid tenantId,
         Guid teacherAssignmentId,
         Guid enrollmentId,
-        Guid sectionId,
+        Guid? sectionId,
+        Guid? technicalGroupId,
         DateOnly attendanceDate,
         AttendanceStatus status,
         Guid recordedByMembershipId,
         string? justificationNote = null)
     {
         if (tenantId == Guid.Empty || teacherAssignmentId == Guid.Empty || enrollmentId == Guid.Empty ||
-            sectionId == Guid.Empty || recordedByMembershipId == Guid.Empty)
+            sectionId == Guid.Empty || technicalGroupId == Guid.Empty || sectionId.HasValue == technicalGroupId.HasValue ||
+            recordedByMembershipId == Guid.Empty)
         {
             return Result.Failure<CourseAttendanceRecord>(Error.Validation(
-                "Attendance.InvalidIds", "La asignación, matrícula, sección y membresía docente son obligatorias."));
+                "Attendance.InvalidIds", "La asignación, matrícula, clase (sección o grupo técnico) y membresía docente son obligatorias."));
         }
 
         var validation = Validate(status, justificationNote);
@@ -47,6 +51,7 @@ public sealed class CourseAttendanceRecord : TenantScopedEntity
             TeacherAssignmentId = teacherAssignmentId,
             EnrollmentId = enrollmentId,
             SectionId = sectionId,
+            TechnicalGroupId = technicalGroupId,
             AttendanceDate = attendanceDate,
             Status = status,
             RecordedByMembershipId = recordedByMembershipId,

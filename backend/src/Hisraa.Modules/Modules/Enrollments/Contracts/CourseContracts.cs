@@ -26,7 +26,26 @@ public sealed record CourseListDto(
     string? AcademicYearCode,
     bool CanSeeAllCourses,
     bool CanManageStudents,
-    IReadOnlyList<CourseSummaryDto> Courses);
+    IReadOnlyList<CourseSummaryDto> Courses,
+    IReadOnlyList<TechnicalClassDto> TechnicalClasses);
+
+/// <summary>Clase técnica propia del docente: un módulo con los estudiantes de su técnica y grado, de varias secciones.</summary>
+public sealed record TechnicalClassDto(
+    Guid TeacherAssignmentId,
+    Guid TechnicalGroupId,
+    Guid SubjectId,
+    string SubjectName,
+    string TechnicalTrackName,
+    string GradeLevelName,
+    Guid AcademicYearId,
+    string AcademicYearCode,
+    bool IsClosed,
+    int StudentCount,
+    IReadOnlyList<string> SectionCodes);
+
+public sealed record TechnicalClassStudentDto(Guid EnrollmentId, Guid StudentId, string StudentCode, string StudentFullName, string SectionCode);
+
+public sealed record TechnicalClassDetailDto(TechnicalClassDto Class, IReadOnlyList<TechnicalClassStudentDto> Students);
 
 public sealed record CourseStudentDto(
     Guid EnrollmentId,
@@ -59,4 +78,7 @@ public interface ICourseService
     Task<Result<CourseListDto>> ListAsync(Guid? academicYearId, CancellationToken cancellationToken = default);
 
     Task<Result<CourseDetailDto>> GetAsync(Guid sectionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Clase técnica del docente que consulta; las de otros docentes no existen para él.</summary>
+    Task<Result<TechnicalClassDetailDto>> GetTechnicalClassAsync(Guid teacherAssignmentId, CancellationToken cancellationToken = default);
 }

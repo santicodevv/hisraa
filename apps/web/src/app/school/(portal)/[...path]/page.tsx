@@ -4,6 +4,7 @@ import { SchoolStudentsPage } from "@/features/school/server/students-page";
 import { SchoolAdmissionsPage } from "@/features/school/server/admissions-page";
 import { SchoolReinscriptionsPage } from "@/features/school/server/reinscriptions-page";
 import { SchoolCoursesPage } from "@/features/school/server/courses-page";
+import { SchoolTechnicalClassPage } from "@/features/school/server/technical-class-page";
 import { SchoolPendingExamsPage } from "@/features/school/server/pending-exams-page";
 import { SchoolAcademicPage } from "@/features/school/server/academic-page";
 import { SchoolEvaluationsPage } from "@/features/school/server/evaluations-page";
@@ -44,6 +45,21 @@ async function SchoolRouteContent({ params, searchParams }: RouteProps) {
         sectionId={action}
         tab={typeof search?.tab === "string" ? search.tab : undefined}
         subject={typeof search?.subject === "string" ? search.subject : undefined}
+      />
+    );
+  }
+  if (
+    area === "academic" &&
+    view === "courses" &&
+    action === "technical" &&
+    path.length === 4 &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(path[3])
+  ) {
+    const search = await searchParams;
+    return (
+      <SchoolTechnicalClassPage
+        assignmentId={path[3]}
+        tab={typeof search?.tab === "string" ? search.tab : undefined}
       />
     );
   }

@@ -11,31 +11,34 @@ public sealed record SectionAttendanceOverviewDto(
     AttendanceDailyMetricsDto Metrics,
     IReadOnlyList<SectionAttendanceRosterItemDto> Roster,
     Guid? SelectedTeacherAssignmentId = null,
-    string? SelectedSubjectName = null);
+    string? SelectedSubjectName = null,
+    Guid? SelectedTechnicalGroupId = null);
 
 public sealed record TeacherAttendanceCourseDto(
     Guid TeacherAssignmentId,
     Guid AcademicYearId,
     string AcademicYearName,
     bool IsAcademicYearClosed,
-    Guid SectionId,
+    Guid? SectionId,
     string SectionLabel,
     Guid SubjectId,
     string SubjectName,
     int ActiveStudentCount,
-    int RecordedCount);
+    int RecordedCount,
+    Guid? TechnicalGroupId = null);
 
 public sealed record CourseAttendanceSummaryDto(
     Guid TeacherAssignmentId,
     Guid AcademicYearId,
     string AcademicYearName,
-    Guid SectionId,
+    Guid? SectionId,
     string SectionLabel,
     string SubjectName,
     DateOnly StartDate,
     DateOnly EndDate,
     AttendanceRangeMetricsDto Metrics,
-    IReadOnlyList<StudentAttendanceRangeSummaryDto> Students);
+    IReadOnlyList<StudentAttendanceRangeSummaryDto> Students,
+    Guid? TechnicalGroupId = null);
 
 public sealed record AttendanceRangeMetricsDto(
     int StudentCount,
@@ -57,7 +60,9 @@ public sealed record StudentAttendanceRangeSummaryDto(
     int AbsentCount,
     int LateCount,
     int ExcusedCount,
-    decimal AttendancePercentage);
+    decimal AttendancePercentage,
+    /// <summary>Sección del estudiante; solo en clases técnicas, que mezclan secciones.</summary>
+    string? SectionCode = null);
 
 public sealed record AttendanceDailyMetricsDto(
     int TotalEnrolled,
@@ -80,7 +85,9 @@ public sealed record SectionAttendanceRosterItemDto(
     Guid? RecordedByMembershipId,
     string? RecordedByDisplayName,
     DateTimeOffset? UpdatedAtUtc,
-    StudentAttendanceSummaryDto CumulativeSummary);
+    StudentAttendanceSummaryDto CumulativeSummary,
+    /// <summary>Sección del estudiante; solo en clases técnicas, que mezclan secciones.</summary>
+    string? SectionCode = null);
 
 public sealed record StudentAttendanceSummaryDto(
     int TotalDaysRecorded,
@@ -96,13 +103,13 @@ public sealed record AttendanceEntryInput(
     string? JustificationNote = null);
 
 public sealed record RecordSectionAttendanceBatchCommand(
-    Guid SectionId,
+    Guid? SectionId,
     DateOnly AttendanceDate,
     IReadOnlyList<AttendanceEntryInput> Entries,
     Guid TeacherAssignmentId = default);
 
 public sealed record AttendanceBatchRecordResultDto(
-    Guid SectionId,
+    Guid? SectionId,
     DateOnly AttendanceDate,
     int ProcessedCount,
     int CreatedCount,

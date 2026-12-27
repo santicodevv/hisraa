@@ -403,7 +403,7 @@ public sealed record AttendanceEntryItemRequest(
     string? JustificationNote = null);
 
 public sealed record RecordSectionAttendanceBatchRequest(
-    Guid SectionId,
+    Guid? SectionId,
     DateOnly AttendanceDate,
     IReadOnlyList<AttendanceEntryItemRequest> Entries,
     Guid TeacherAssignmentId = default);
@@ -425,7 +425,7 @@ public sealed record StudentGradeItemRequest(
     string? CorrectionReason = null);
 
 public sealed record RecordSectionGradesBatchRequest(
-    Guid SectionId,
+    Guid? SectionId,
     Guid SubjectId,
     Guid EvaluationPolicyVersionId,
     string PeriodCode,
@@ -444,8 +444,9 @@ public sealed class RecordSectionAttendanceBatchRequestValidator : AbstractValid
         RuleFor(x => x.TeacherAssignmentId)
             .NotEmpty().WithMessage("Debe seleccionar una materia de sus cursos asignados.");
 
+        // Una clase técnica no tiene sección; la asignación docente identifica la clase.
         RuleFor(x => x.SectionId)
-            .NotEmpty().WithMessage("Debe especificar la sección escolar.");
+            .Must(id => id != Guid.Empty).WithMessage("Debe especificar la sección escolar.");
 
         RuleFor(x => x.Entries)
             .NotEmpty().WithMessage("Debe incluir al menos un estudiante en el registro de asistencia.");
@@ -504,8 +505,9 @@ public sealed class RecordSectionGradesBatchRequestValidator : AbstractValidator
 {
     public RecordSectionGradesBatchRequestValidator()
     {
+        // Una clase técnica no tiene sección; en ese caso la asignación docente identifica la clase.
         RuleFor(x => x.SectionId)
-            .NotEmpty().WithMessage("Debe especificar la sección escolar.");
+            .Must((request, id) => id != Guid.Empty && (id is not null || request.TeacherAssignmentId is not null)).WithMessage("Debe especificar la sección escolar.");
 
         RuleFor(x => x.SubjectId)
             .NotEmpty().WithMessage("Debe especificar la asignatura evaluada.");

@@ -202,7 +202,7 @@ internal sealed partial class AcademicStructureService
 
         var assignedCount = await dbContext.TeacherAssignments
             .AsNoTracking()
-            .CountAsync(a => a.TenantId == tenantId && a.SubjectId == subject.Id, cancellationToken);
+            .CountAsync(a => a.TenantId == tenantId && a.SubjectId == subject.Id && a.SectionId != null, cancellationToken);
 
         return Result.Success(new SubjectDto(subject.Id, subject.Code, subject.Name, assignedCount, subject.CreatedAtUtc, subject.IsTechnical));
     }

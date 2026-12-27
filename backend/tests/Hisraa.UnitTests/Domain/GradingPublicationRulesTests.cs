@@ -9,8 +9,11 @@ public sealed class GradingPublicationRulesTests
     public void PublicationAndFinalReview_RejectInvalidMetadata()
     {
         var id = Guid.NewGuid();
-        Assert.True(GradePeriodPublication.Publish(id, id, id, id, id, "FINAL", 0, id, "", 0, null).IsFailure);
-        Assert.True(GradePeriodPublication.Publish(Guid.Empty, id, id, id, id, "P1", 1, id, new string('a', 64), 1, null).IsFailure);
+        Assert.True(GradePeriodPublication.Publish(id, id, id, null, id, id, "FINAL", 0, id, "", 0, null).IsFailure);
+        Assert.True(GradePeriodPublication.Publish(Guid.Empty, id, id, null, id, id, "P1", 1, id, new string('a', 64), 1, null).IsFailure);
+        Assert.True(GradePeriodPublication.Publish(id, id, null, id, id, id, "P1", 1, id, new string('a', 64), 1, null).IsSuccess);
+        Assert.True(GradePeriodPublication.Publish(id, id, null, null, id, id, "P1", 1, id, new string('a', 64), 1, null).IsFailure);
+        Assert.True(GradePeriodPublication.Publish(id, id, id, id, id, id, "P1", 1, id, new string('a', 64), 1, null).IsFailure);
         Assert.True(SectionFinalReview.Approve(id, id, id, id, new string('a', 64), Guid.NewGuid()).IsFailure);
         Assert.True(SectionFinalReview.Approve(id, id, id, id, "", id).IsFailure);
     }

@@ -182,6 +182,8 @@ Solo existe con el módulo `technical` (`[RequiresModule("technical")]`): sin é
 
 **Técnica del estudiante (fase 2).** Se guarda en la matrícula de cada año (`student_enrollments.technical_track_id`, llave foránea compuesta `(tenant_id, technical_track_id)`), así queda el historial. El cupo es por técnica, grado y año: cuentan todas las matrículas del año menos las retiradas o trasladadas, y se valida bajo el bloqueo por colegio, así que dos personas no pueden ocupar a la vez el último lugar. Bajar el cupo no saca a nadie. `POST /api/tenant/enrollments` acepta `technicalTrackId` opcional con las mismas validaciones (sin el módulo en `Enabled` responde 403 `Entitlement.ReadOnly`). `StudentEnrollmentDto` y `latestEnrollment` del expediente incluyen `technicalTrackId`, `technicalTrackName` y `requiresTechnicalTrack` (grado Técnico-Profesional). La colocación al año siguiente copia la técnica del año anterior cuando el módulo está activo y el grado nuevo es Técnico-Profesional, sin frenarse por cupo; cada candidato trae `technicalTrackId`, `technicalTrackName` y `technicalTrackWithoutPlan` (la técnica no tiene plan en el grado nuevo). El cambio de sección conserva la técnica. Apagar el módulo no borra técnicas, planes ni la técnica de cada matrícula.
 
+**Clases técnicas (fase 4).** Calificaciones y asistencia usan los mismos endpoints para una clase técnica, identificada por `teacherAssignmentId`: `sectionId` viaja en `null`, la respuesta trae `technicalGroupId` (o `selectedTechnicalGroupId`) y cada estudiante su `sectionCode`. `grade_period_publications` y `course_attendance_records` guardan una sección **o** un grupo técnico, nunca ambos, y RLS rechaza matrículas ajenas a la técnica. Con el módulo apagado estas clases no se listan ni aceptan escrituras; sus registros se conservan. En las materias generales nada cambia.
+
 ## Expedientes Estudiantiles y Tutores (host `{slug}.*`, `/api/tenant/students/*`)
 
 | Método y ruta | Permiso | Cuerpo | Respuesta |
@@ -443,6 +445,9 @@ Un curso es una sección concreta de un grado en un año («1.º de Primaria A»
 |---|---|---|
 | GET | `/api/tenant/courses?academicYearId=` | Lista de cursos del año (por defecto el abierto). Con `institution.enrollments.read` o `institution.academic.grades.read` se ven todos; si no, solo los cursos donde el usuario imparte clase o es tutor. |
 | GET | `/api/tenant/courses/{sectionId}` | Detalle: lista de estudiantes, materias y docentes, candidatos por ubicar y destinos de traslado (estos dos solo con `institution.enrollments.manage`). Para docentes, `admissionType` e `isRepeatingGrade` vienen en `null`. `404 Course.NotFound` si no existe, es de otro colegio o está fuera del alcance. |
+| GET | `/api/tenant/courses/technical-classes/{teacherAssignmentId}` | Clase técnica propia: `TechnicalClassDetailDto { class, students[] }`, con `sectionCode` por estudiante. Exige el módulo `technical` (404 `Entitlement.ModuleDisabled`) y ser el docente asignado. |
+
+`CourseListDto.technicalClasses` trae las clases técnicas propias del docente: `teacherAssignmentId, technicalGroupId, subjectId, subjectName, technicalTrackName, gradeLevelName, academicYearId, academicYearCode, isClosed, studentCount, sectionCodes[]`. Sin el módulo técnico llega vacía.
 
 Agregar estudiantes a un curso usa `POST /api/tenant/placements` con el `sectionId` del curso (máx. 1000 por lote).
 

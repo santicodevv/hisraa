@@ -2,6 +2,7 @@ import type { EnrollmentStatus, ProblemDetails, SchoolShift } from "@/lib/api/ty
 import type { TeacherAttendanceCourseDto } from "../../attendance/schemas/attendance-types";
 import type { TeacherGradingWorkspaceDto } from "../../grading/schemas/grading-types";
 import type { PlacementCandidateDto } from "../../enrollments/schemas/placement-schemas";
+import type { TechnicalClassDto } from "./technical-class";
 
 export const COURSES_HREF = "/academic/courses";
 export const COURSES_PERMISSION = "institution.academic.courses.read";
@@ -32,6 +33,8 @@ export interface CourseListDto {
   canSeeAllCourses: boolean;
   canManageStudents: boolean;
   courses: CourseSummaryDto[];
+  /** Clases técnicas propias; vacío si el colegio no tiene ese módulo. */
+  technicalClasses?: TechnicalClassDto[];
 }
 
 export type CourseAdmissionType = "NewAdmission" | "Returning" | "Transfer";
@@ -45,6 +48,8 @@ export interface CourseStudentDto {
   /** Null cuando quien consulta no puede ver todos los cursos (docentes). */
   admissionType: CourseAdmissionType | null;
   isRepeatingGrade: boolean | null;
+  /** Solo en clases técnicas, que mezclan estudiantes de varias secciones. */
+  sectionCode?: string;
 }
 
 export interface CourseSubjectDto {

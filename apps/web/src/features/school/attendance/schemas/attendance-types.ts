@@ -9,7 +9,8 @@ export interface TeacherAttendanceCourseDto {
   academicYearId: string;
   academicYearName: string;
   isAcademicYearClosed: boolean;
-  sectionId: string;
+  /** Null en una clase técnica: la asignación docente identifica la clase. */
+  sectionId: string | null;
   sectionLabel: string;
   subjectId: string;
   subjectName: string;
@@ -46,7 +47,7 @@ export interface AttendanceWorkspaceData {
 
 export interface RecordTeacherAttendanceRequest {
   teacherAssignmentId: string;
-  sectionId: string;
+  sectionId: string | null;
   attendanceDate: string;
   entries: {
     enrollmentId: string;

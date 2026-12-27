@@ -34,6 +34,16 @@ public sealed class CoursesController(ICourseService courseService, IReinscripti
         return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
     }
 
+    /// <summary>Clase técnica propia (estudiantes de varias secciones de un grado que cursan la misma técnica).</summary>
+    [HttpGet("technical-classes/{teacherAssignmentId:guid}")]
+    [RequiresModule("technical")]
+    [Authorize(Policy = PermissionCatalog.InstitutionAcademicCoursesRead)]
+    public async Task<ActionResult<TechnicalClassDetailDto>> GetTechnicalClass(Guid teacherAssignmentId, CancellationToken cancellationToken)
+    {
+        var result = await courseService.GetTechnicalClassAsync(teacherAssignmentId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblemResult(result.Error);
+    }
+
     /// <summary>Sugerencia de promoción por estudiante y decisión del encargado del curso.</summary>
     [HttpGet("{sectionId:guid}/promotion")]
     [RequiresModule("enrollments")]

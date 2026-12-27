@@ -709,6 +709,8 @@ export interface SectionAttendanceRosterItemDto {
   recordedByDisplayName: string | null;
   updatedAtUtc: string | null;
   cumulativeSummary: StudentAttendanceSummaryDto;
+  /** Solo en clases técnicas, que mezclan estudiantes de varias secciones. */
+  sectionCode?: string | null;
 }
 
 export interface SectionAttendanceOverviewDto {
@@ -728,13 +730,13 @@ export interface AttendanceEntryItemRequest {
 }
 
 export interface RecordSectionAttendanceBatchRequest {
-  sectionId: string;
+  sectionId: string | null;
   attendanceDate: string;
   entries: AttendanceEntryItemRequest[];
 }
 
 export interface AttendanceBatchRecordResultDto {
-  sectionId: string;
+  sectionId: string | null;
   attendanceDate: string;
   processedCount: number;
   createdCount: number;
@@ -781,6 +783,8 @@ export interface StudentGradebookRowDto {
   correctionReason: string | null;
   updatedAtUtc: string | null;
   periodScores: Record<string, number>;
+  /** Solo en clases técnicas, que mezclan estudiantes de varias secciones. */
+  sectionCode?: string | null;
 }
 
 export interface GradingWorkspaceOverviewDto {
@@ -816,7 +820,7 @@ export interface StudentGradeItemRequest {
 }
 
 export interface RecordSectionGradesBatchRequest {
-  sectionId: string;
+  sectionId: string | null;
   subjectId: string;
   evaluationPolicyVersionId: string;
   periodCode: string;
@@ -824,7 +828,7 @@ export interface RecordSectionGradesBatchRequest {
 }
 
 export interface GradesBatchRecordResultDto {
-  sectionId: string;
+  sectionId: string | null;
   subjectId: string;
   periodCode: string;
   processedCount: number;

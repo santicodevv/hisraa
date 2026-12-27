@@ -19,7 +19,8 @@ public sealed record GradingWorkspaceOverviewDto(
     bool CanPublish = false,
     bool CanReopen = false,
     string? BlockedReason = null,
-    IReadOnlyList<PeriodPublicationDto>? PeriodPublications = null);
+    IReadOnlyList<PeriodPublicationDto>? PeriodPublications = null,
+    Guid? SelectedTechnicalGroupId = null);
 
 public sealed record EvaluationPolicyVersionDto(
     Guid Id,
@@ -61,7 +62,9 @@ public sealed record StudentGradebookRowDto(
     IReadOnlyDictionary<string, decimal> PeriodScores,
     decimal? FinalScore = null,
     bool IsLocked = false,
-    bool OwnershipBlocked = false);
+    bool OwnershipBlocked = false,
+    /// <summary>Sección del estudiante; solo en clases técnicas, que mezclan secciones.</summary>
+    string? SectionCode = null);
 
 public sealed record CreateEvaluationPolicyCommand(
     Guid AcademicYearId,
@@ -80,7 +83,7 @@ public sealed record StudentGradeInput(
     string? CorrectionReason = null);
 
 public sealed record RecordSectionGradesBatchCommand(
-    Guid SectionId,
+    Guid? SectionId,
     Guid SubjectId,
     Guid EvaluationPolicyVersionId,
     string PeriodCode,
@@ -88,7 +91,7 @@ public sealed record RecordSectionGradesBatchCommand(
     Guid? TeacherAssignmentId = null);
 
 public sealed record GradesBatchRecordResultDto(
-    Guid SectionId,
+    Guid? SectionId,
     Guid SubjectId,
     string PeriodCode,
     int ProcessedCount,
@@ -137,5 +140,5 @@ public interface IGradingService
 
 public sealed record PeriodPublicationDto(string PeriodCode, Guid? PublicationId, int VersionNumber, bool IsPublished, DateTimeOffset? PublishedAtUtc);
 public sealed record GradingCourseDto(Guid TeacherAssignmentId, Guid AcademicYearId, string AcademicYearName,
-    Guid SectionId, string SectionLabel, Guid SubjectId, string SubjectName, bool IsAcademicYearClosed,
-    IReadOnlyList<PeriodPublicationDto> PeriodPublications);
+    Guid? SectionId, string SectionLabel, Guid SubjectId, string SubjectName, bool IsAcademicYearClosed,
+    IReadOnlyList<PeriodPublicationDto> PeriodPublications, Guid? TechnicalGroupId = null);
