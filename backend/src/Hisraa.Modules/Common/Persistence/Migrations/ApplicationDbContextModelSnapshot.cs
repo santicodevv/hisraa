@@ -2282,6 +2282,61 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                     b.ToTable("outbox_messages", (string)null);
                 });
 
+            modelBuilder.Entity("Hisraa.Modules.Modules.ReportCards.Domain.ReportCardObservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorMembershipId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_membership_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("EnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrollment_id");
+
+                    b.Property<string>("PeriodCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("period_code");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_report_card_observations_tenant_id");
+
+                    b.HasIndex("TenantId", "AuthorMembershipId");
+
+                    b.HasIndex("TenantId", "EnrollmentId", "PeriodCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_report_card_observations_period");
+
+                    b.ToTable("report_card_observations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_report_card_observations_period", "period_code IN ('P1', 'P2', 'P3', 'P4', 'FINAL')");
+                        });
+                });
+
             modelBuilder.Entity("Hisraa.Modules.Modules.ReportCards.Domain.ReportCardSnapshot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4274,6 +4329,23 @@ namespace Hisraa.Modules.Common.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hisraa.Modules.Modules.ReportCards.Domain.ReportCardObservation", b =>
+                {
+                    b.HasOne("Hisraa.Modules.Modules.Authorization.Domain.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AuthorMembershipId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hisraa.Modules.Modules.Enrollments.Domain.StudentEnrollment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EnrollmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

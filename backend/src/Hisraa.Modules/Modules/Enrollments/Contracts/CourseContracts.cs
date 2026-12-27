@@ -45,7 +45,10 @@ public sealed record TechnicalClassDto(
 
 public sealed record TechnicalClassStudentDto(Guid EnrollmentId, Guid StudentId, string StudentCode, string StudentFullName, string SectionCode);
 
-public sealed record TechnicalClassDetailDto(TechnicalClassDto Class, IReadOnlyList<TechnicalClassStudentDto> Students);
+/// <summary>Sección con estudiantes de la clase; con el año cerrado sirve para registrar sus recuperaciones.</summary>
+public sealed record TechnicalClassSectionDto(Guid SectionId, string SectionCode);
+
+public sealed record TechnicalClassDetailDto(TechnicalClassDto Class, IReadOnlyList<TechnicalClassStudentDto> Students, IReadOnlyList<TechnicalClassSectionDto> Sections);
 
 public sealed record CourseStudentDto(
     Guid EnrollmentId,
@@ -63,6 +66,9 @@ public sealed record CourseSubjectDto(
     string TeacherName,
     bool IsMine);
 
+/// <summary>Cuántos estudiantes del curso siguen cada técnica.</summary>
+public sealed record CourseTechnicalTrackDto(Guid TechnicalTrackId, string Name, int StudentCount);
+
 public sealed record CourseTransferTargetDto(Guid SectionId, string Label, int Capacity, int ActiveCount);
 
 public sealed record CourseDetailDto(
@@ -71,7 +77,8 @@ public sealed record CourseDetailDto(
     IReadOnlyList<CourseStudentDto> Students,
     IReadOnlyList<CourseSubjectDto> Subjects,
     IReadOnlyList<PlacementCandidateDto> Candidates,
-    IReadOnlyList<CourseTransferTargetDto> TransferTargets);
+    IReadOnlyList<CourseTransferTargetDto> TransferTargets,
+    IReadOnlyList<CourseTechnicalTrackDto> TechnicalTracks);
 
 public interface ICourseService
 {

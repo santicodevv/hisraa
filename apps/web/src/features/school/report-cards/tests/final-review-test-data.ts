@@ -1,20 +1,5 @@
-import type { FinalReviewData } from "../hooks/use-final-review";
-import type {
-  FinalReviewWorkspaceDto,
-  PendingFinalPublicationDto,
-} from "../schemas/final-review-types";
+import type { FinalReviewWorkspaceDto } from "../schemas/final-review-types";
 import type { ReportCardSnapshotDto } from "@/lib/api/types";
-export function pendingFinalPublications(): PendingFinalPublicationDto[] {
-  return ["P2", "P4"].map((periodCode) => ({
-    teacherAssignmentId: "assignment-math",
-    subjectId: "math",
-    subjectCode: "MAT",
-    subjectName: "Matemáticas",
-    periodCode,
-    reasonCode: "PublicationMissing",
-    reason: "El docente aún no ha publicado este período.",
-  }));
-}
 export function finalSnapshot(): ReportCardSnapshotDto {
   return {
     id: "snapshot",
@@ -82,27 +67,5 @@ export function finalWorkspace(count = 23): FinalReviewWorkspaceDto {
       ],
     })),
     snapshots: [],
-  };
-}
-export function finalData(): FinalReviewData {
-  return {
-    sectionId: "section",
-    page: 1,
-    sections: [
-      {
-        sectionId: "section",
-        sectionLabel: "Primero A",
-        academicYearId: "year",
-        academicYearName: "2026-2027",
-        canReview: true,
-        missingPublicationsCount: 0,
-        blockedReason: null,
-        pendingPublications: [],
-      },
-    ],
-    workspace: finalWorkspace(),
-    initialProblem: null,
-    canRead: true,
-    csrfToken: "csrf-qa",
   };
 }

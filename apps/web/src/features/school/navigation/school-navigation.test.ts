@@ -267,10 +267,10 @@ describe("navegación escolar", () => {
 
     it("la URL directa de un módulo no contratado se trata como inexistente", () => {
       expect(getHiddenModuleNavItem("/report-cards/abc", withoutReportCards)?.label).toBe(
-        "Boletas",
+        "Boletines",
       );
       expect(getHiddenModuleNavItem("/school/report-cards", withoutReportCards)?.label).toBe(
-        "Boletas",
+        "Boletines",
       );
       expect(getHiddenModuleNavItem("/academic/courses", withoutReportCards)).toBeNull();
       expect(getHiddenModuleNavItem("/report-cards", null)).toBeNull();

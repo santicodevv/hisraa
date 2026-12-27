@@ -11,7 +11,7 @@ public sealed class GradingPrivacyRlsIntegrationTests(PostgresIntegrationDatabas
     : IClassFixture<PostgresIntegrationDatabaseFixture>
 {
     [Fact]
-    public async Task Rls_KeepsDraftsPrivate_AndReleasesOnlyPublishedScoresToCurrentTutorAfterFourCompletePeriods()
+    public async Task Rls_KeepsDraftsPrivate_AndReleasesEachCompletePeriodToTheCurrentTutor()
     {
         await using var scenario = new EvaluationScenario(fixture);
         using var client = scenario.CreateClient();
@@ -22,6 +22,8 @@ public sealed class GradingPrivacyRlsIntegrationTests(PostgresIntegrationDatabas
         var otherSubject = await EvaluationScenario.PostAsync<SubjectDto>(client, school.Director, "/api/tenant/academic/subjects",
             new CreateSubjectRequest("LEN", "Lengua Española"));
         var secondAssignment = await scenario.AssignTeacherAsync(client, school, otherTeacher, otherSubject.Id);
+        // Solo docente: un rol administrativo ya vería las notas publicadas de todo el colegio.
+        await TeacherAssignmentTestData.KeepOnlyTeacherRoleAsync(scenario.Services, school.TenantId, secondAssignment.TeacherMembershipId);
         var firstUser = await UserAsync(school.Director.Email);
         var secondUser = await UserAsync(otherTeacher.Email);
         var firstMembership = firstAssignment.TeacherMembershipId;
@@ -62,9 +64,11 @@ public sealed class GradingPrivacyRlsIntegrationTests(PostgresIntegrationDatabas
 
         foreach (var period in new[] { "P1", "P2", "P3", "P4" })
             await PublishAsync(school.TenantId, firstUser, firstAssignment, school.EnrollmentId, policy, period);
+        Assert.Equal(4, await CountAsync(school.TenantId, firstUser, "published_grade_scores"));
         foreach (var period in new[] { "P1", "P2", "P3" })
             await PublishAsync(school.TenantId, secondUser, secondAssignment, school.EnrollmentId, policy, period);
-        Assert.Equal(4, await CountAsync(school.TenantId, firstUser, "published_grade_scores"));
+        // La dirección, también tutora, suma los tres períodos del otro docente; ese docente solo ve lo suyo.
+        Assert.Equal(7, await CountAsync(school.TenantId, firstUser, "published_grade_scores"));
         Assert.Equal(3, await CountAsync(school.TenantId, secondUser, "published_grade_scores"));
         Assert.False(await ReadyAsync(school.TenantId, firstUser, school.SectionId, policy));
 
@@ -102,7 +106,8 @@ public sealed class GradingPrivacyRlsIntegrationTests(PostgresIntegrationDatabas
                 """, ("membership", secondMembership), ("tenant", school.TenantId), ("section", school.SectionId));
             return 0;
         });
-        Assert.Equal(4, await CountAsync(school.TenantId, firstUser, "published_grade_scores"));
+        // La dirección ya no es tutora y conserva su acceso administrativo; el docente gana el de su sección.
+        Assert.Equal(8, await CountAsync(school.TenantId, firstUser, "published_grade_scores"));
         Assert.Equal(8, await CountAsync(school.TenantId, secondUser, "published_grade_scores"));
 
         await AsAsync(school.TenantId, firstUser, async (connection, transaction) =>
@@ -113,7 +118,8 @@ public sealed class GradingPrivacyRlsIntegrationTests(PostgresIntegrationDatabas
             return 0;
         });
         Assert.False(await ReadyAsync(school.TenantId, secondUser, school.SectionId, policy));
-        Assert.Equal(4, await CountAsync(school.TenantId, secondUser, "published_grade_scores"));
+        // Retirar al estudiante bloquea la final, pero el tutor conserva lo ya publicado de su sección.
+        Assert.Equal(8, await CountAsync(school.TenantId, secondUser, "published_grade_scores"));
     }
 
     [Fact]

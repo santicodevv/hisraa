@@ -26,8 +26,8 @@ public sealed class TechnicalClassesIntegrationTests(PostgresIntegrationDatabase
     private const string Courses = "/api/tenant/courses";
     private const string Grading = "/api/tenant/grading";
     private const string Attendance = "/api/tenant/attendance";
-    private static readonly string[] WithTechnical = ["students", "academic", "enrollments", "attendance", "grading", "reportcards", "technical"];
-    private static readonly string[] WithoutTechnical = ["students", "academic", "enrollments", "attendance", "grading", "reportcards"];
+    internal static readonly string[] WithTechnical = ["students", "academic", "enrollments", "attendance", "grading", "reportcards", "technical"];
+    internal static readonly string[] WithoutTechnical = ["students", "academic", "enrollments", "attendance", "grading", "reportcards"];
 
     [Fact]
     public async Task Teacher_GradesPublishesAndReopens_StudentsOfSeveralSections()
@@ -130,6 +130,9 @@ public sealed class TechnicalClassesIntegrationTests(PostgresIntegrationDatabase
         Assert.Equal(["A", "C"], technical.SectionCodes);
         var detail = await GetAsync<TechnicalClassDetailDto>(client, t.Teacher, $"{Courses}/technical-classes/{t.Class.Id}");
         Assert.Equal(["A", "C"], detail.Students.Select(s => s.SectionCode).Order());
+        Assert.Equal([(t.A.SectionId, "A"), (t.C.SectionId, "C")], detail.Sections.Select(s => (s.SectionId, s.SectionCode)));
+        var tracks = (await GetAsync<CourseDetailDto>(client, t.School.Director, $"{Courses}/{t.A.SectionId}")).TechnicalTracks;
+        Assert.Equal([("Contabilidad", 1), ("Informática", 1)], tracks.Select(x => (x.Name, x.StudentCount)));
 
         // La dirección no imparte la clase: no aparece entre las suyas ni puede abrirla por su identificador.
         Assert.Empty((await GetAsync<CourseListDto>(client, t.School.Director, Courses)).TechnicalClasses);
@@ -140,6 +143,7 @@ public sealed class TechnicalClassesIntegrationTests(PostgresIntegrationDatabase
         Assert.Equal(0, subjects.Single(s => s.Id == t.Class.SubjectId).AssignedSectionsCount);
 
         await SetModulesAsync(client, t.School.TenantId, WithoutTechnical);
+        Assert.Empty((await GetAsync<CourseDetailDto>(client, t.School.Director, $"{Courses}/{t.A.SectionId}")).TechnicalTracks);
         Assert.Empty((await GetAsync<CourseListDto>(client, t.Teacher, Courses)).TechnicalClasses);
         Assert.Empty(await GetAsync<List<GradingCourseDto>>(client, t.Teacher, $"{Grading}/courses"));
         Assert.Empty(await GetAsync<List<TeacherAttendanceCourseDto>>(client, t.Teacher, $"{Attendance}/courses?attendanceDate=2026-09-15"));
@@ -272,10 +276,10 @@ public sealed class TechnicalClassesIntegrationTests(PostgresIntegrationDatabase
     }
 
     /// <summary>4.º con secciones A y C, dos técnicas y un docente que solo imparte Redes I de Informática.</summary>
-    private sealed record Prepared(EvaluationScenario.School School, EvaluationScenario.Actor Teacher, TeacherAssignmentDto Class, Guid OtherTrackId,
+    internal sealed record Prepared(EvaluationScenario.School School, EvaluationScenario.Actor Teacher, TeacherAssignmentDto Class, Guid OtherTrackId,
         StudentEnrollmentDto A, StudentEnrollmentDto C, StudentEnrollmentDto OtherTrack, StudentEnrollmentDto NoTrack);
 
-    private static async Task<Prepared> PrepareAsync(EvaluationScenario scenario, HttpClient client)
+    internal static async Task<Prepared> PrepareAsync(EvaluationScenario scenario, HttpClient client)
     {
         var school = await scenario.CreateSchoolAsync(client);
         await SetModulesAsync(client, school.TenantId, WithTechnical);
@@ -336,20 +340,20 @@ public sealed class TechnicalClassesIntegrationTests(PostgresIntegrationDatabase
         EvaluationScenario.SendAsync(client, t.Teacher, HttpMethod.Post, $"{Attendance}/batch", new RecordSectionAttendanceBatchRequest(
             null, EvaluationScenario.ClassDate, enrollments.Select(id => new AttendanceEntryItemRequest(id, "Present")).ToList(), t.Class.Id));
 
-    private static async Task AssertProblemAsync(HttpClient client, EvaluationScenario.Actor actor, HttpMethod method, string path, object? body, HttpStatusCode status, string title)
+    internal static async Task AssertProblemAsync(HttpClient client, EvaluationScenario.Actor actor, HttpMethod method, string path, object? body, HttpStatusCode status, string title)
     {
         using var response = await EvaluationScenario.SendAsync(client, actor, method, path, body);
         await EvaluationScenario.AssertProblemAsync(response, status, title);
     }
 
-    private static async Task<T> GetAsync<T>(HttpClient client, EvaluationScenario.Actor actor, string path)
+    internal static async Task<T> GetAsync<T>(HttpClient client, EvaluationScenario.Actor actor, string path)
     {
         using var response = await EvaluationScenario.SendAsync(client, actor, HttpMethod.Get, path);
         Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return (await response.Content.ReadFromJsonAsync<T>())!;
     }
 
-    private static async Task SetModulesAsync(HttpClient client, Guid institutionId, string[] modules)
+    internal static async Task SetModulesAsync(HttpClient client, Guid institutionId, string[] modules)
     {
         var admin = new EvaluationScenario.Actor($"admin-classes-{Guid.NewGuid():N}", $"admin-{Guid.NewGuid():N}@example.test", "admin.localhost:3000", "PlatformAdmin");
         using (var me = await EvaluationScenario.SendAsync(client, admin with { Host = "localhost:3000" }, HttpMethod.Get, "/api/me"))

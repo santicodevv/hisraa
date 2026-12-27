@@ -28,12 +28,27 @@ public sealed class ReportCardPdfSnapshotReaderTests
         Assert.Equal("2026-2027", content.AcademicYearName);
         Assert.Equal("Primaria A", content.SectionLabel);
         Assert.Equal(76.56m, content.OverallAverage);
-        Assert.Equal("Matemáticas", content.Rows[0].SubjectName);
-        Assert.Equal("72.00", content.Rows[0].P1);
-        Assert.Equal("72.00", content.Rows[0].FinalOrPeriodScore);
-        Assert.Equal("Pendiente", content.Rows[0].Status);
-        Assert.Equal("Lengua", content.Rows[1].SubjectName);
-        Assert.Equal("Aprobada", content.Rows[1].Status);
+        Assert.Null(content.TechnicalTrackName);
+        Assert.All(content.Rows, x => Assert.False(x.IsTechnical));
+        Assert.Equal(new ReportCardRowDto("Matemáticas", 72, 72, 72, 72, 72, false), content.Rows[0].Row);
+        Assert.Equal(math, content.Rows[0].SubjectId);
+        Assert.Equal("Lengua", content.Rows[1].Row.SubjectName);
+        Assert.True(content.Rows[1].Row.IsPassing);
+    }
+
+    [Fact]
+    public void AnnualSnapshot_KeepsTheTechnicalModulesAndTrackThatWereApproved()
+    {
+        var module = Guid.NewGuid();
+        var payload = JsonSerializer.Serialize(new
+        {
+            Kind = "AnnualFinal",
+            Student = new FinalStudentDto(Guid.NewGuid(), "EST", "Ana", [Score(module, 90)], "Informática"),
+            Subjects = new[] { new FinalSubjectDto(module, "RED", "Redes I", true) }
+        });
+        var content = ReportCardPdfSnapshotReader.Read(payload, 75).Value;
+        Assert.Equal("Informática", content.TechnicalTrackName);
+        Assert.True(Assert.Single(content.Rows).IsTechnical);
     }
 
     [Theory]
@@ -43,10 +58,8 @@ public sealed class ReportCardPdfSnapshotReaderTests
     {
         var result = ReportCardPdfSnapshotReader.Read(json, 75);
         Assert.True(result.IsSuccess);
-        var row = Assert.Single(result.Value.Rows);
-        Assert.Equal("Historia", row.SubjectName);
-        Assert.Equal("0.00", row.FinalOrPeriodScore);
-        Assert.Equal("Pendiente", row.Status);
+        var row = Assert.Single(result.Value.Rows).Row;
+        Assert.Equal(new ReportCardRowDto("Historia", null, null, null, null, 0, false), row);
         Assert.Equal(0m, result.Value.OverallAverage);
     }
 

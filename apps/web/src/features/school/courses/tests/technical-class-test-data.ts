@@ -17,6 +17,10 @@ export const technicalClass = (over: Partial<TechnicalClassDto> = {}): Technical
 
 export const technicalDetail = (): TechnicalClassDetailDto => ({
   class: technicalClass(),
+  sections: [
+    { sectionId: "sa", sectionCode: "A" },
+    { sectionId: "sc", sectionCode: "C" },
+  ],
   students: [
     {
       enrollmentId: "e1",

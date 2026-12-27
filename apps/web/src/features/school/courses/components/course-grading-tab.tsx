@@ -1,9 +1,10 @@
 "use client";
 import { EmptyState } from "@/components/shared/empty-state";
 import { GradingPanel } from "../../grading/components/grading-panel";
-import type { CourseGradingMode, CourseGradingState } from "../hooks/use-course-grading";
+import type { CourseGradingState } from "../hooks/use-course-grading";
 import type { CourseDetailDto } from "../schemas/course-schemas";
 import { CourseRecoveryPanel } from "./course-recovery-panel";
+import { GradingModeBar } from "./grading-mode-bar";
 import styles from "./courses.module.css";
 
 export interface CourseGradingTabProps {
@@ -31,28 +32,7 @@ export function CourseGradingTab({
         />
       </div>
     );
-  const modeBar = !s.recoveryOnly && (
-    <div className={styles.gradingModeBar} role="tablist" aria-label="Modo de calificación">
-      {(
-        [
-          { value: "periods", label: "Períodos (P1–P4)" },
-          { value: "recovery", label: "Recuperación" },
-        ] as const
-      ).map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="tab"
-          aria-selected={s.mode === option.value}
-          className={styles.gradingModeBtn}
-          data-active={s.mode === option.value}
-          onClick={() => s.changeMode(option.value as CourseGradingMode)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
+  const modeBar = !s.recoveryOnly && <GradingModeBar mode={s.mode} onChange={s.changeMode} />;
   return (
     <div className="space-y-4">
       {s.mode === "recovery" ? (

@@ -28,16 +28,16 @@ export function PublishedFinalHistory({
 }) {
   const s = usePublishedFinalHistory(snapshots);
   return (
-    <section className={styles.surface} aria-label="Historial de boletas finales">
+    <section className={styles.surface} aria-label="Historial de boletines finales">
       <header className={styles.toolbar}>
         <div>
-          <h2 className="text-school-card font-semibold">Boletas finales publicadas</h2>
+          <h2 className="text-school-card font-semibold">Boletines finales emitidos</h2>
           <p className="text-school-small text-school-secondary mt-1">
             Versiones emitidas que conservan su contenido original.
           </p>
           {!canReviewCurrent && (
             <p className="text-school-small text-school-secondary mt-2">
-              La revisión actual está pendiente. Puedes consultar las boletas emitidas
+              La revisión actual está pendiente. Puedes consultar los boletines emitidos
               anteriormente.
             </p>
           )}
@@ -48,7 +48,7 @@ export function PublishedFinalHistory({
           <Search aria-hidden="true" />
           <Input
             type="search"
-            aria-label="Buscar boletas publicadas"
+            aria-label="Buscar boletines emitidos"
             placeholder="Buscar estudiante o código"
             value={s.query}
             onChange={(event) => s.setQuery(event.target.value)}
@@ -59,7 +59,7 @@ export function PublishedFinalHistory({
         </span>
       </div>
       {!s.list.total ? (
-        <EmptyState variant="school" title="Sin boletas coincidentes" />
+        <EmptyState variant="school" title="Ningún boletín coincide" />
       ) : (
         <ul className={styles.list}>
           {s.list.rows.map((snapshot) => (
@@ -83,7 +83,7 @@ export function PublishedFinalHistory({
                   Descargar PDF
                 </a>
                 <Button variant="outline" size="sm" onClick={() => s.open(snapshot.id)}>
-                  Consultar boleta
+                  Ver boletín
                 </Button>
               </div>
             </li>
@@ -94,7 +94,7 @@ export function PublishedFinalHistory({
       {s.selected && (
         <SchoolSidePanel
           title={s.payload?.studentFullName ?? "Nombre no disponible en la instantánea"}
-          subtitle={`Boleta final · versión ${s.selected.versionNumber}`}
+          subtitle={`Boletín final · versión ${s.selected.versionNumber}`}
           busy={false}
           onClose={s.close}
           onSubmit={(event) => event.preventDefault()}

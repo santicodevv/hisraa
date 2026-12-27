@@ -2,6 +2,7 @@
 
 - Fecha: 2026-12-03.
 - Estado: aceptado e implementado. Verificación automatizada y migración local completadas el 3 de diciembre de 2026; revisión visual pendiente por navegador no disponible.
+- Sustituido en parte por [ADR-0010](0010-report-cards-per-period.md): el boletín ya se entrega por período.
 - Alcance: Academic, Grading, ReportCards, autorización institucional y sus pantallas.
 
 ## Contexto

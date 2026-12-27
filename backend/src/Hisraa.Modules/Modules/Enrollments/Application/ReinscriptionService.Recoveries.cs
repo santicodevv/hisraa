@@ -24,6 +24,15 @@ internal sealed partial class ReinscriptionService
 
         var course = context.Value;
         var overview = await BuildOverviewAsync(course.TenantId, course.YearId, course.YearId, cancellationToken, sectionId);
+        if (course.OnlyTrackIds is { } tracks)
+        {
+            // El docente de un módulo técnico solo ve a quienes cursan su técnica, aunque otra comparta la materia.
+            var own = await dbContext.StudentEnrollments.AsNoTracking()
+                .Where(e => e.TenantId == course.TenantId && e.SectionId == sectionId && e.TechnicalTrackId != null && tracks.Contains(e.TechnicalTrackId.Value))
+                .Select(e => e.Id).ToListAsync(cancellationToken);
+            overview = overview with { Rows = overview.Rows.Where(r => own.Contains(r.SourceEnrollmentId)).ToList() };
+        }
+
         var rows = overview.Rows
             .Select(row => (Row: row, Subject: row.Subjects.SingleOrDefault(x => x.SubjectId == subjectId)))
             .Where(x => x.Subject is { IsFailed: true, FinalScore: not null })
@@ -73,9 +82,9 @@ internal sealed partial class ReinscriptionService
             from e in dbContext.StudentEnrollments.AsNoTracking()
             join s in dbContext.Students.AsNoTracking() on e.StudentId equals s.Id
             where e.TenantId == course.TenantId && e.Id == command.EnrollmentId && e.SectionId == command.SectionId
-            select new { e.Id, e.StudentId, s.StudentCode, FullName = s.FirstName + " " + s.LastName })
+            select new { e.Id, e.StudentId, e.TechnicalTrackId, s.StudentCode, FullName = s.FirstName + " " + s.LastName })
             .FirstOrDefaultAsync(cancellationToken);
-        if (student is null)
+        if (student is null || (course.OnlyTrackIds is { } tracks && !(student.TechnicalTrackId is { } track && tracks.Contains(track))))
         {
             return Result.Failure<CourseRecoveryRowDto>(Error.NotFound(
                 "Recovery.EnrollmentNotFound",
@@ -148,9 +157,15 @@ internal sealed partial class ReinscriptionService
             return Result.Failure<CourseSubjectRecoveryContext>(TenantRequired());
         }
 
-        var isAssignedTeacher = access.MembershipId is { } membershipId && await dbContext.TeacherAssignments.AsNoTracking()
-            .AnyAsync(a => a.TenantId == tenantId && a.SectionId == sectionId && a.SubjectId == subjectId && a.TeacherMembershipId == membershipId,
-                cancellationToken);
+        // Si la sección imparte la materia, sus notas son las que cuentan y el módulo técnico no da acceso.
+        var sectionTeachers = await dbContext.TeacherAssignments.AsNoTracking()
+            .Where(a => a.TenantId == tenantId && a.SectionId == sectionId && a.SubjectId == subjectId)
+            .Select(a => a.TeacherMembershipId).ToListAsync(cancellationToken);
+        var teachesSection = access.MembershipId is { } membershipId && sectionTeachers.Contains(membershipId);
+        var taughtTracks = sectionTeachers.Count == 0 && access.MembershipId is { } technicalMember
+            ? await TaughtTracksAsync(tenantId, sectionId, subjectId, technicalMember, cancellationToken)
+            : [];
+        var isAssignedTeacher = teachesSection || taughtTracks.Count > 0;
         var isTutor = access.MembershipId is { } tutorMember && await dbContext.SectionTutorAssignments.AsNoTracking()
             .AnyAsync(t => t.TenantId == tenantId && t.SectionId == sectionId && t.TutorMembershipId == tutorMember,
                 cancellationToken);
@@ -186,8 +201,22 @@ internal sealed partial class ReinscriptionService
             section.YearId,
             section.YearCode,
             section.IsClosed,
-            canManage));
+            canManage,
+            hasAdminOverride || teachesSection || taughtTracks.Count == 0 ? null : taughtTracks));
     }
+
+    /// <summary>Técnicas de esta sección en las que el docente imparte la materia, también con el año ya cerrado.</summary>
+    private async Task<IReadOnlyList<Guid>> TaughtTracksAsync(Guid tenantId, Guid sectionId, Guid subjectId, Guid membershipId, CancellationToken cancellationToken) =>
+        !await TechnicalEnabledAsync(cancellationToken) ? [] : await (
+            from a in dbContext.TeacherAssignments.AsNoTracking()
+            join g in dbContext.TechnicalGroups.AsNoTracking() on new { a.TenantId, Id = a.TechnicalGroupId } equals new { g.TenantId, Id = (Guid?)g.Id }
+            join s in dbContext.SchoolSections.AsNoTracking() on new { g.TenantId, g.AcademicYearId, g.GradeLevelId } equals new { s.TenantId, s.AcademicYearId, s.GradeLevelId }
+            where a.TenantId == tenantId && a.SubjectId == subjectId && a.TeacherMembershipId == membershipId && s.Id == sectionId
+                && dbContext.StudentEnrollments.Any(e => e.SectionId == sectionId && e.TechnicalTrackId == g.TechnicalTrackId)
+            select g.TechnicalTrackId).Distinct().ToListAsync(cancellationToken);
+
+    private async Task<bool> TechnicalEnabledAsync(CancellationToken cancellationToken) =>
+        (await entitlements.GetCurrentAsync(cancellationToken)).Modules.Any(x => x.Code == "technical" && x.CanRead);
 
     private static Error RecoveryForbidden() =>
         Error.Forbidden("Recovery.Forbidden", "Solo el docente asignado a esta materia o la administración pueden gestionar recuperaciones.");
@@ -201,5 +230,6 @@ internal sealed partial class ReinscriptionService
         Guid YearId,
         string YearCode,
         bool YearClosed,
-        bool CanManage);
+        bool CanManage,
+        IReadOnlyList<Guid>? OnlyTrackIds);
 }

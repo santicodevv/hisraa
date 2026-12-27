@@ -4,6 +4,7 @@ using Hisraa.Modules.Modules.Audit.Domain;
 using Hisraa.Modules.Modules.Authorization.Contracts;
 using Hisraa.Modules.Modules.Enrollments.Contracts;
 using Hisraa.Modules.Modules.Enrollments.Domain;
+using Hisraa.Modules.Modules.Entitlements.Contracts;
 using Hisraa.Modules.Modules.Grading.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Hisraa.SharedKernel.Results;
@@ -19,7 +20,8 @@ namespace Hisraa.Modules.Modules.Enrollments.Application;
 internal sealed partial class ReinscriptionService(
     ApplicationDbContext dbContext,
     ITenantContextAccessor tenantContextAccessor,
-    ITenantAuthorizationService authorization) : IReinscriptionService
+    ITenantAuthorizationService authorization,
+    IEntitlementService entitlements) : IReinscriptionService
 {
     private const decimal DefaultMinPassingScore = 70m;
 
@@ -356,6 +358,13 @@ internal sealed partial class ReinscriptionService(
     private static List<Guid> PendingSubjectIdsOf(ReinscriptionRowDto row) =>
         row.Subjects.Where(x => x.IsFailed && x.RecoveryStatus != nameof(RecoveryStatus.Recovered)).Select(x => x.SubjectId).ToList();
 
+    /// <summary>Clase que evalúa a un estudiante: por sección o, si es de una técnica, por grado y técnica.</summary>
+    private sealed record StudentClass(Guid Id, Guid SubjectId, string SubjectName, bool IsTechnical, Guid? SectionId, Guid? GradeLevelId, Guid? TechnicalTrackId)
+    {
+        public bool Includes(Guid sectionId, Guid gradeLevelId, Guid? trackId) =>
+            SectionId is not null ? SectionId == sectionId : GradeLevelId == gradeLevelId && TechnicalTrackId == trackId;
+    }
+
     private async Task<ReinscriptionOverviewDto> BuildOverviewAsync(Guid tenantId, Guid sourceYearId, Guid targetYearId, CancellationToken cancellationToken,
         Guid? onlySectionId = null)
     {
@@ -386,7 +395,13 @@ internal sealed partial class ReinscriptionService(
             from a in dbContext.TeacherAssignments.AsNoTracking()
             join subject in dbContext.Subjects.AsNoTracking() on a.SubjectId equals subject.Id
             where a.TenantId == tenantId && a.AcademicYearId == sourceYearId && a.SectionId != null && sectionIds.Contains(a.SectionId.Value)
-            select new { a.Id, SectionId = a.SectionId!.Value, a.SubjectId, SubjectName = subject.Name, subject.IsTechnical }).ToListAsync(cancellationToken);
+            select new StudentClass(a.Id, a.SubjectId, subject.Name, subject.IsTechnical, a.SectionId, null, null)).ToListAsync(cancellationToken);
+        assignments.AddRange(await (
+            from a in dbContext.TeacherAssignments.AsNoTracking()
+            join subject in dbContext.Subjects.AsNoTracking() on a.SubjectId equals subject.Id
+            join g in dbContext.TechnicalGroups.AsNoTracking() on new { a.TenantId, Id = a.TechnicalGroupId } equals new { g.TenantId, Id = (Guid?)g.Id }
+            where a.TenantId == tenantId && g.AcademicYearId == sourceYearId
+            select new StudentClass(a.Id, a.SubjectId, subject.Name, true, null, g.GradeLevelId, g.TechnicalTrackId)).ToListAsync(cancellationToken));
         var assignmentIds = assignments.Select(x => x.Id).ToArray();
         var publications = await dbContext.GradePeriodPublications.AsNoTracking()
             .Where(p => p.TenantId == tenantId && p.IsCurrent && assignmentIds.Contains(p.TeacherAssignmentId))
@@ -396,6 +411,11 @@ internal sealed partial class ReinscriptionService(
             .Where(x => publicationIds.Contains(x.PublicationId))
             .Select(x => new { x.PublicationId, x.EnrollmentId, x.NumericScore }).ToListAsync(cancellationToken);
         var publicationById = publications.ToDictionary(x => x.Id);
+        // Con el módulo de técnicas apagado solo cuentan los módulos que ya se publicaron completos.
+        var technicalEnabled = await TechnicalEnabledAsync(cancellationToken);
+        var publishedPeriods = publications.ToLookup(x => x.TeacherAssignmentId, x => x.PeriodCode);
+        assignments.RemoveAll(a => a.TechnicalTrackId is not null && !technicalEnabled
+            && !GradingWorkflowRules.Periods.All(publishedPeriods[a.Id].Contains));
         var scoresByEnrollmentAssignment = scores
             .GroupBy(x => (x.EnrollmentId, publicationById[x.PublicationId].TeacherAssignmentId))
             .ToDictionary(g => g.Key, g => g
@@ -421,7 +441,9 @@ internal sealed partial class ReinscriptionService(
 
         var rows = enrollments.Select(item =>
         {
-            var subjects = assignments.Where(a => a.SectionId == item.SectionId).OrderBy(a => a.SubjectName).Select(a =>
+            // Materias de su sección más los módulos de la técnica que cursa; nunca los de otra técnica.
+            var subjects = assignments.Where(a => a.Includes(item.SectionId, item.Grade.Id, item.Enrollment.TechnicalTrackId))
+                .OrderBy(a => a.TechnicalTrackId is not null).DistinctBy(a => a.SubjectId).OrderBy(a => a.SubjectName).Select(a =>
             {
                 scoresByEnrollmentAssignment.TryGetValue((item.Enrollment.Id, a.Id), out var periods);
                 var complete = periods is not null && GradingWorkflowRules.Periods.All(periods.ContainsKey);

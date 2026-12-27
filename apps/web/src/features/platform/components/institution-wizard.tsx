@@ -62,8 +62,8 @@ export function InstitutionWizard({
                 />
                 <p className="mt-5 flex gap-2.5 rounded-[9px] border border-blue-100 bg-blue-50/50 p-3.5 text-[11px] leading-5 text-blue-700">
                   <Info className="mt-0.5 size-4 shrink-0" />
-                  Si activas Boletas, se habilitarán sus módulos necesarios. Desactivar dependencias
-                  requiere confirmación y conserva los datos históricos.
+                  Si activas Boletines, se habilitarán sus módulos necesarios. Desactivar
+                  dependencias requiere confirmación y conserva los datos históricos.
                 </p>
               </>
             ) : (

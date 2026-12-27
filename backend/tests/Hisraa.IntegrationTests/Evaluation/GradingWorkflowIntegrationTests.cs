@@ -104,7 +104,7 @@ public sealed class GradingWorkflowIntegrationTests(PostgresIntegrationDatabaseF
     }
 
     [Fact]
-    public async Task PrivateGrades_RequireFourPublishedPeriods_SeparateApprovalAndFinalPublication_AndPreserveCorrections()
+    public async Task PrivateGrades_AreReleasedToTheTutorPerPeriod_SeparateApprovalAndFinalPublication_AndPreserveCorrections()
     {
         await using var scenario = new EvaluationScenario(fixture);
         using var client = scenario.CreateClient();
@@ -180,7 +180,9 @@ public sealed class GradingWorkflowIntegrationTests(PostgresIntegrationDatabaseF
         Assert.Empty(blocked.Students);
         Assert.Empty(blocked.Subjects);
         Assert.Empty(blocked.Snapshots);
-        Assert.Equal(4, await VisibleScoreCountAsync(leaderMember.UserId, school.TenantId) / 2);
+        // El tutor ve P1–P3 de ambas materias porque ya cerraron; de P4 solo la suya, hasta que publique la otra.
+        Assert.Equal(14, await VisibleScoreCountAsync(leaderMember.UserId, school.TenantId));
+        Assert.Equal(8 - 2, await VisibleScoreCountAsync(teacherMember.UserId, school.TenantId));
         using (var own = await EvaluationScenario.SendAsync(client, leader, HttpMethod.Get, $"/api/tenant/grading?teacherAssignmentId={ownAssignment.Id}&periodCode=P1"))
         {
             var workspace = (await own.Content.ReadFromJsonAsync<GradingWorkspaceOverviewDto>())!;

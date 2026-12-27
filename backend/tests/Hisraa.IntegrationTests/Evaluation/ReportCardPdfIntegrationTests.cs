@@ -13,7 +13,7 @@ namespace Hisraa.IntegrationTests.Evaluation;
 public sealed class ReportCardPdfIntegrationTests(PostgresIntegrationDatabaseFixture fixture)
 {
     [Fact]
-    public async Task Pdf_MatchesPublishedAndCorrectedSnapshots_UsesPolicyThreshold_AndKeepsAnnualPrivacy()
+    public async Task Pdf_MatchesPublishedAndCorrectedSnapshots_UsesPolicyThreshold_AndIsReadyPerPeriod()
     {
         await using var scenario = new EvaluationScenario(fixture);
         using var client = scenario.CreateClient();
@@ -30,28 +30,30 @@ public sealed class ReportCardPdfIntegrationTests(PostgresIntegrationDatabaseFix
 
         await PublishPeriodAsync("P1", 72);
         using (var early = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Get,
+            $"/api/tenant/report-cards/enrollments/{school.EnrollmentId}/period-pdf?periodCode=P2"))
+            await EvaluationScenario.AssertProblemAsync(early, HttpStatusCode.Conflict, "ReportCard.IncompletePeriod");
+        using (var final = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Get,
+            $"/api/tenant/report-cards/enrollments/{school.EnrollmentId}/period-pdf?periodCode=FINAL"))
+            await EvaluationScenario.AssertProblemAsync(final, HttpStatusCode.Conflict, "ReportCard.FinalNotPublished");
+        // El boletín de P1 sale en cuanto P1 está publicado, sin esperar los demás períodos.
+        using (var partial = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Get,
             $"/api/tenant/report-cards/enrollments/{school.EnrollmentId}/period-pdf?periodCode=P1"))
-            await EvaluationScenario.AssertProblemAsync(early, HttpStatusCode.Conflict, "ReportCard.AnnualReviewRequired");
+        {
+            Assert.Equal(HttpStatusCode.OK, partial.StatusCode);
+            Assert.Equal("nosniff", partial.Headers.GetValues("X-Content-Type-Options").Single());
+            var text = Encoding.ASCII.GetString(await partial.Content.ReadAsByteArrayAsync());
+            Assert.Contains("Promedio de P1: 72", text);
+        }
+        using (var foreignPeriod = await EvaluationScenario.SendAsync(client, foreign.Director, HttpMethod.Get,
+            $"/api/tenant/report-cards/enrollments/{school.EnrollmentId}/period-pdf?periodCode=P1"))
+            Assert.Equal(HttpStatusCode.NotFound, foreignPeriod.StatusCode);
 
         foreach (var period in new[] { "P2", "P3", "P4" }) await PublishPeriodAsync(period, 72);
         var snapshot = await PublishFinalAsync(null);
         var original = await ReadPdfAsync(snapshot, school.Director);
         Assert.Contains("Matem", original);
-        Assert.Contains("72.00", original);
-        Assert.Contains("75 / 100", original);
-        Assert.Contains("Pendiente", original);
-        Assert.DoesNotContain("No hay calificaciones", original);
-        Assert.DoesNotContain("Aprobada", original);
-
-        using (var partial = await EvaluationScenario.SendAsync(client, school.Director, HttpMethod.Get,
-            $"/api/tenant/report-cards/enrollments/{school.EnrollmentId}/period-pdf?periodCode=P1"))
-        {
-            Assert.Equal(HttpStatusCode.OK, partial.StatusCode);
-            var text = Encoding.ASCII.GetString(await partial.Content.ReadAsByteArrayAsync());
-            Assert.Contains("72.00", text);
-            Assert.Contains("En proceso", text);
-            Assert.DoesNotContain("Presentes:", text);
-        }
+        Assert.Contains("Promedio final: 72)", original);
+        Assert.Contains("aprobar: 75)", original);
         using (var crossTenant = await EvaluationScenario.SendAsync(client, foreign.Director, HttpMethod.Get,
             $"/api/tenant/report-cards/snapshots/{snapshot}/pdf"))
             Assert.Equal(HttpStatusCode.NotFound, crossTenant.StatusCode);
@@ -64,9 +66,9 @@ public sealed class ReportCardPdfIntegrationTests(PostgresIntegrationDatabaseFix
         var corrected = await PublishFinalAsync("Rectificación verificada de boleta PDF");
         Assert.NotEqual(snapshot, corrected);
         var revised = await ReadPdfAsync(corrected, school.Director);
-        Assert.Contains("76.00", revised);
-        Assert.Contains("88.00", revised);
-        Assert.Contains("Aprobada", revised);
+        Assert.Contains("Promedio final: 76)", revised);
+        Assert.Contains("(88)", revised);
+        Assert.Contains("Versi\\363n 2", revised);
         Assert.Equal(original, await ReadPdfAsync(snapshot, school.Director));
 
         async Task PublishPeriodAsync(string period, decimal score)

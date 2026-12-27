@@ -1,274 +1,347 @@
 using System.Globalization;
 using System.Text;
+using Hisraa.Modules.Modules.ReportCards.Contracts;
 
 namespace Hisraa.Modules.Modules.ReportCards.Infrastructure;
 
-internal sealed record ReportCardPdfSubjectRow(
-    string SubjectName,
-    string P1,
-    string P2,
-    string P3,
-    string P4,
-    string FinalOrPeriodScore,
-    string Status);
-
-internal sealed record ReportCardPdfModel(
-    string InstitutionName,
-    string CenterCode,
-    string InstitutionAddress,
-    string Title,
-    string AcademicYearLabel,
-    string PeriodLabel,
-    string StudentFullName,
-    string StudentCode,
-    string GradeAndSectionLabel,
-    string ShiftLabel,
-    string PolicyName,
-    decimal MinPassingScore,
-    decimal? OverallAverage,
-    string? AttendanceSummary,
-    DateTimeOffset IssuedAtUtc,
-    IReadOnlyList<ReportCardPdfSubjectRow> Rows,
-    bool IsPeriodPartial);
-
 /// <summary>
-/// Generador PDF 1.4 vectorial puro en C# sin dependencias nativas ni licencias externas.
-/// Usa codificación WinAnsi (Latin-1) para renderizar correctamente tildes y eñes en español.
+/// Boletín imprimible en PDF 1.4 vectorial, sin dependencias nativas ni licencias externas. Cada estudiante empieza en
+/// hoja nueva; si sus materias no caben, continúa en otra. Usa WinAnsi para escribir bien tildes y eñes.
 /// </summary>
 internal static class ReportCardPdfRenderer
 {
-    private const int RowsPerPage = 18;
+    private const double Left = 40, Right = 572, Width = Right - Left, Bottom = 56, RowHeight = 17;
+    private const double SignatureHeight = 62;
+    private static readonly double[] ScoreColumns = [330, 376, 422, 468, 526];
 
-    public static byte[] Render(ReportCardPdfModel model)
+    private const string Blue = "0.145 0.388 0.922", BlueSoft = "0.937 0.965 1", Ink = "0.059 0.09 0.165",
+        Muted = "0.392 0.455 0.545", Line = "0.886 0.91 0.941", Soft = "0.973 0.98 0.988", White = "1 1 1", Danger = "0.863 0.149 0.149";
+
+    public static byte[] Render(IReadOnlyList<ReportCardDocumentDto> documents, PdfImage? logo = null) =>
+        Assemble(documents.SelectMany(document => new Sheet(document, logo).Draw()).ToArray(), logo);
+
+    /// <summary>Hojas de un estudiante: el cursor baja y abre otra hoja cuando lo siguiente no cabe.</summary>
+    private sealed class Sheet(ReportCardDocumentDto document, PdfImage? logo)
     {
-        var pageCount = Math.Max(1, (model.Rows.Count + RowsPerPage - 1) / RowsPerPage);
-        var pages = Enumerable.Range(0, pageCount)
-            .Select(pageIndex => RenderPage(model, pageIndex, pageCount))
-            .ToArray();
-        return AssemblePdfDocument(pages);
-    }
+        private readonly List<StringBuilder> pages = [];
+        private double y;
+        private StringBuilder Page => pages[^1];
+        private bool IsFinal => document.PeriodCode == "FINAL";
 
-    private static string RenderPage(ReportCardPdfModel model, int pageIndex, int pageCount)
-    {
-        var content = new StringBuilder(4096);
-
-        // Página Letter (612 x 792 pt). Origen (0,0) abajo-izquierda.
-        // 1. Encabezado institucional
-        DrawRect(content, 40, 705, 532, 55, fillGray: 0.96, strokeGray: 0.85);
-        DrawText(content, 54, 740, Truncate(model.InstitutionName, 60), 14, bold: true);
-        var metaLine = string.Join("  |  ", new[]
+        public string[] Draw()
         {
-            string.IsNullOrWhiteSpace(model.CenterCode) ? null : $"Código MINERD: {model.CenterCode}",
-            string.IsNullOrWhiteSpace(model.InstitutionAddress) ? null : model.InstitutionAddress
-        }.Where(x => !string.IsNullOrWhiteSpace(x)));
-        if (!string.IsNullOrWhiteSpace(metaLine))
-        {
-            DrawText(content, 54, 722, Truncate(metaLine, 85), 8.5, bold: false, gray: 0.35);
-        }
-
-        DrawText(content, 40, 682, model.Title, 13, bold: true);
-        DrawText(content, 40, 667, $"Año escolar: {model.AcademicYearLabel}   ·   {model.PeriodLabel}   ·   Emitida: {model.IssuedAtUtc:dd/MM/yyyy}", 8.5, bold: false, gray: 0.35);
-
-        // 2. Recuadro de datos del estudiante
-        DrawRect(content, 40, 608, 532, 48, fillGray: 0.985, strokeGray: 0.86);
-        DrawText(content, 52, 639, "Estudiante:", 8.5, bold: true, gray: 0.35);
-        DrawText(content, 112, 639, Truncate(model.StudentFullName, 44), 9.5, bold: true);
-        DrawText(content, 360, 639, "Código:", 8.5, bold: true, gray: 0.35);
-        DrawText(content, 405, 639, model.StudentCode, 9.5, bold: false);
-
-        DrawText(content, 52, 621, "Grado / Sección:", 8.5, bold: true, gray: 0.35);
-        DrawText(content, 135, 621, Truncate(model.GradeAndSectionLabel, 38), 9, bold: false);
-        DrawText(content, 360, 621, "Tanda:", 8.5, bold: true, gray: 0.35);
-        DrawText(content, 405, 621, model.ShiftLabel, 9, bold: false);
-
-        // 3. Tabla de calificaciones
-        double y = 584;
-        DrawRect(content, 40, y, 532, 22, fillGray: 0.12, strokeGray: 0.12);
-        DrawText(content, 50, y + 7, "Asignatura", 8.5, bold: true, gray: 1.0);
-        if (model.IsPeriodPartial)
-        {
-            DrawText(content, 370, y + 7, "Nota Período", 8.5, bold: true, gray: 1.0);
-            DrawText(content, 470, y + 7, "Estado", 8.5, bold: true, gray: 1.0);
-        }
-        else
-        {
-            DrawText(content, 275, y + 7, "P1", 8.5, bold: true, gray: 1.0);
-            DrawText(content, 315, y + 7, "P2", 8.5, bold: true, gray: 1.0);
-            DrawText(content, 355, y + 7, "P3", 8.5, bold: true, gray: 1.0);
-            DrawText(content, 395, y + 7, "P4", 8.5, bold: true, gray: 1.0);
-            DrawText(content, 438, y + 7, "Final", 8.5, bold: true, gray: 1.0);
-            DrawText(content, 490, y + 7, "Estado", 8.5, bold: true, gray: 1.0);
-        }
-
-        var firstRow = pageIndex * RowsPerPage;
-        var endRow = Math.Min(model.Rows.Count, firstRow + RowsPerPage);
-        for (var i = firstRow; i < endRow; i++)
-        {
-            y -= 21;
-            var row = model.Rows[i];
-            var fill = i % 2 == 1 ? 0.975 : 1.0;
-            DrawRect(content, 40, y, 532, 21, fillGray: fill, strokeGray: 0.88);
-            DrawText(content, 50, y + 6.5, Truncate(row.SubjectName, model.IsPeriodPartial ? 54 : 38), 8.5, bold: false);
-
-            if (model.IsPeriodPartial)
+            NewPage();
+            Table(document.Subjects, "Asignatura");
+            if (document.TechnicalSubjects.Count > 0)
             {
-                DrawText(content, 385, y + 6.5, row.FinalOrPeriodScore, 8.5, bold: true);
-                DrawText(content, 470, y + 6.5, row.Status, 8.5, bold: false);
+                y -= 12;
+                Table(document.TechnicalSubjects, string.IsNullOrWhiteSpace(document.TechnicalTrackName) ? "Módulos técnicos" : $"Módulos técnicos — {document.TechnicalTrackName}");
+            }
+
+            Summary();
+            Recoveries();
+            Observation();
+            Signatures();
+            for (var i = 0; i < pages.Count; i++)
+            {
+                Text(pages[i], Left, 32, $"{document.StudentFullName} · {document.StudentCode}", 7.5, false, Muted);
+                TextRight(pages[i], Right, 32, $"Página {i + 1} de {pages.Count}", 7.5, false, Muted);
+            }
+            return pages.Select(x => x.ToString()).ToArray();
+        }
+
+        private void NewPage()
+        {
+            pages.Add(new StringBuilder(4096));
+            // Encabezado: logo (o iniciales), colegio y título del boletín.
+            if (logo is not null)
+            {
+                var scale = Math.Min(120d / logo.Width, 48d / logo.Height);
+                double w = logo.Width * scale, h = logo.Height * scale;
+                Page.Append(CultureInfo.InvariantCulture, $"q {w:0.##} 0 0 {h:0.##} {Left:0.##} {700 + (48 - h) / 2:0.##} cm /Logo Do Q\n");
+                Heading(Left + w + 14);
             }
             else
             {
-                DrawText(content, 275, y + 6.5, row.P1, 8.5, bold: false);
-                DrawText(content, 315, y + 6.5, row.P2, 8.5, bold: false);
-                DrawText(content, 355, y + 6.5, row.P3, 8.5, bold: false);
-                DrawText(content, 395, y + 6.5, row.P4, 8.5, bold: false);
-                DrawText(content, 438, y + 6.5, row.FinalOrPeriodScore, 8.5, bold: true);
-                DrawText(content, 490, y + 6.5, row.Status, 8.5, bold: false);
+                Rect(Page, Left, 700, 48, 48, BlueSoft, BlueSoft);
+                TextCenter(Page, Left + 24, 717, Initials(document.InstitutionName), 18, true, Blue);
+                Heading(Left + 62);
+            }
+
+            Rect(Page, Left, 688, Width, 2, Blue, Blue);
+            Rect(Page, Left, 634, Width, 44, Soft, Line);
+            Field(Left + 12, 662, "Estudiante", document.StudentFullName, 215);
+            Field(Left + 240, 662, "Código", document.StudentCode, 90);
+            Field(Left + 345, 662, "Grado y sección", document.SectionLabel, 178);
+            y = 634 - 14;
+
+            void Heading(double x)
+            {
+                var meta = string.Join("  ·  ", new[]
+                {
+                    string.IsNullOrWhiteSpace(document.CenterCode) ? null : $"Código MINERD {document.CenterCode}",
+                    string.IsNullOrWhiteSpace(document.Address) ? null : document.Address
+                }.OfType<string>());
+                var title = IsFinal ? "Boletín final" : $"Boletín · Período {document.PeriodCode}";
+                var titleX = Right - Measure(title, 13, true);
+                Text(Page, x, 730, Fit(document.InstitutionName, titleX - x - 14, 14, true), 14, true, Ink);
+                Text(Page, x, 714, Fit(meta, 420 - x, 8, false), 8, false, Muted);
+                Text(Page, titleX, 730, title, 13, true, Blue);
+                TextRight(Page, Right, 714, $"{document.AcademicYearName}  ·  {document.ShiftLabel}", 8, false, Muted);
+                var issued = $"Emitido {ToLocal(document.IssuedAtUtc):dd/MM/yyyy}" + (document.VersionNumber > 1 ? $"  ·  Versión {document.VersionNumber}" : "");
+                TextRight(Page, Right, 702, issued, 8, false, Muted);
             }
         }
 
-        if (model.Rows.Count == 0)
+        private void Field(double x, double top, string label, string value, double width)
         {
-            y -= 24;
-            DrawRect(content, 40, y, 532, 24, fillGray: 1.0, strokeGray: 0.88);
-            DrawText(content, 50, y + 8, "No hay calificaciones publicadas registradas para este período.", 8.5, bold: false, gray: 0.45);
+            Text(Page, x, top, label, 7.5, false, Muted);
+            Text(Page, x, top - 15, Fit(value, width, 10, true), 10, true, Ink);
         }
 
-        if (pageIndex == pageCount - 1)
+        private bool Reserve(double height)
         {
-            DrawSummaryAndSignatures(content, model, Math.Max(130, y - 76));
-        }
-        else
-        {
-            DrawText(content, 40, 155, "Las asignaturas continúan en la página siguiente.", 8.5, bold: false, gray: 0.35);
+            if (y - height >= Bottom) return false;
+            NewPage();
+            return true;
         }
 
-        DrawText(content, 40, 40, $"Página {pageIndex + 1} de {pageCount}", 8, bold: false, gray: 0.35);
-        return content.ToString();
-    }
-
-    private static void DrawSummaryAndSignatures(StringBuilder content, ReportCardPdfModel model, double y)
-    {
-        // El resumen y las firmas aparecen una sola vez, después de la última asignatura.
-        DrawRect(content, 40, y, 532, 60, fillGray: 0.97, strokeGray: 0.86);
-        var avgText = model.OverallAverage.HasValue
-            ? model.OverallAverage.Value.ToString("0.00", CultureInfo.InvariantCulture)
-            : "—";
-        DrawText(content, 52, y + 44, $"Promedio general: {avgText}   ·   Nota mínima de aprobación: {model.MinPassingScore.ToString("0.##", CultureInfo.InvariantCulture)} / 100", 8.5, bold: true);
-        DrawText(content, 52, y + 29, $"Regla: {Truncate(model.PolicyName, 95)}", 8, bold: false);
-        if (!string.IsNullOrWhiteSpace(model.AttendanceSummary))
+        private void Table(IReadOnlyList<ReportCardRowDto> rows, string title)
         {
-            DrawText(content, 52, y + 12, model.AttendanceSummary, 7.5, bold: false, gray: 0.35);
+            Reserve(20 + RowHeight * Math.Min(2, Math.Max(1, rows.Count)));
+            Header();
+            if (rows.Count == 0)
+            {
+                y -= RowHeight;
+                Text(Page, Left + 10, y + 5.5, "Sin materias registradas.", 8.5, false, Muted);
+            }
+
+            for (var i = 0; i < rows.Count; i++)
+            {
+                if (Reserve(RowHeight)) Header();
+                y -= RowHeight;
+                var row = rows[i];
+                Rect(Page, Left, y, Width, RowHeight, i % 2 == 1 ? Soft : White, Line);
+                Text(Page, Left + 10, y + 5.5, Fit(row.SubjectName, 262, 9, false), 9, false, Ink);
+                decimal?[] scores = [row.P1, row.P2, row.P3, row.P4, row.Final];
+                // La nota que decide se resalta; en rojo si no llega al mínimo.
+                var decisive = IsFinal ? 4 : document.PeriodCode[1] - '1';
+                for (var column = 0; column < scores.Length; column++)
+                {
+                    var main = column == decisive;
+                    TextCenter(Page, ScoreColumns[column], y + 5.5, Format(scores[column]), 9, main,
+                        scores[column] is null ? Muted : main && !row.IsPassing ? Danger : Ink);
+                }
+            }
+
+            void Header()
+            {
+                y -= 20;
+                Rect(Page, Left, y, Width, 20, Blue, Blue);
+                Text(Page, Left + 10, y + 6.5, Fit(title, 268, 9, true), 9, true, White);
+                string[] labels = ["P1", "P2", "P3", "P4", "Final"];
+                for (var column = 0; column < labels.Length; column++) TextCenter(Page, ScoreColumns[column], y + 6.5, labels[column], 9, true, White);
+            }
         }
-        else
+
+        private void Summary()
         {
-            DrawText(content, 52, y + 12, "Documento informativo. La promoción oficial corresponde a la dirección del centro.", 8, bold: false, gray: 0.4);
+            Reserve(36);
+            y -= 36;
+            Rect(Page, Left, y, Width, 24, BlueSoft, BlueSoft);
+            Text(Page, Left + 10, y + 8, $"{(IsFinal ? "Promedio final" : $"Promedio de {document.PeriodCode}")}: {Format(document.Average)}", 9.5, true, Ink);
+            TextRight(Page, Right - 10, y + 8, $"Mínimo para aprobar: {Format(document.MinPassingScore)}", 8.5, false, Muted);
         }
 
-        const double sigY = 82;
-        DrawLine(content, 70, sigY, 245, sigY, 0.5);
-        DrawText(content, 108, sigY - 13, "Dirección del Centro", 8.5, bold: false, gray: 0.3);
-        DrawLine(content, 360, sigY, 535, sigY, 0.5);
-        DrawText(content, 392, sigY - 13, "Docente Tutor de Sección", 8.5, bold: false, gray: 0.3);
+        private void Recoveries()
+        {
+            if (document.Recoveries.Count == 0) return;
+            y -= 12;
+            Reserve(20 + RowHeight);
+            Header();
+            foreach (var item in document.Recoveries)
+            {
+                if (Reserve(RowHeight)) Header();
+                y -= RowHeight;
+                Rect(Page, Left, y, Width, RowHeight, White, Line);
+                Text(Page, Left + 10, y + 5.5, Fit(item.SubjectName, 200, 9, false), 9, false, Ink);
+                TextCenter(Page, 280, y + 5.5, Format(item.FinalScore), 9, false, Ink);
+                TextCenter(Page, 345, y + 5.5, Format(item.CompletiveScore), 9, false, Ink);
+                TextCenter(Page, 420, y + 5.5, Format(item.ExtraordinaryScore), 9, false, Ink);
+                var outcome = item.Status switch
+                {
+                    "Recovered" => $"Aprobada {Format(item.ResultScore)}",
+                    "Failed" => $"Reprobada {Format(item.ResultScore)}",
+                    _ => "En proceso"
+                };
+                TextCenter(Page, 520, y + 5.5, outcome, 9, true, item.Status == "Failed" ? Danger : Ink);
+            }
+
+            void Header()
+            {
+                y -= 20;
+                Rect(Page, Left, y, Width, 20, BlueSoft, Line);
+                Text(Page, Left + 10, y + 6.5, "Recuperaciones", 9, true, Blue);
+                TextCenter(Page, 280, y + 6.5, "Final", 8.5, true, Blue);
+                TextCenter(Page, 345, y + 6.5, "Completivo", 8.5, true, Blue);
+                TextCenter(Page, 420, y + 6.5, "Extraordinario", 8.5, true, Blue);
+                TextCenter(Page, 520, y + 6.5, "Resultado", 8.5, true, Blue);
+            }
+        }
+
+        private void Observation()
+        {
+            // Sin observación se deja el recuadro para escribirla a mano.
+            var lines = Wrap(document.Observation ?? string.Empty, Width - 20, 9);
+            var height = 24 + Math.Max(2, lines.Count) * 12;
+            y -= 12;
+            Reserve(height);
+            y -= height;
+            Rect(Page, Left, y, Width, height, White, Line);
+            Text(Page, Left + 10, y + height - 14, "Observación del tutor", 8.5, true, Muted);
+            for (var i = 0; i < lines.Count; i++) Text(Page, Left + 10, y + height - 27 - i * 12, lines[i], 9, false, Ink);
+        }
+
+        private void Signatures()
+        {
+            Reserve(SignatureHeight);
+            y -= SignatureHeight;
+            (string Label, string? Name)[] signatures = [("Dirección", null), ("Tutor", document.TutorName), ("Padre, madre o tutor", null)];
+            for (var i = 0; i < signatures.Length; i++)
+            {
+                var start = Left + i * 186;
+                Page.Append(CultureInfo.InvariantCulture, $"{Muted} RG 0.7 w {start:0.##} {y + 24:0.##} m {start + 160:0.##} {y + 24:0.##} l S\n");
+                TextCenter(Page, start + 80, y + 12, signatures[i].Label, 8.5, false, Muted);
+                if (!string.IsNullOrWhiteSpace(signatures[i].Name)) TextCenter(Page, start + 80, y + 1, Fit(signatures[i].Name!, 160, 8, false), 8, false, Ink);
+            }
+        }
     }
 
-    private static void DrawRect(StringBuilder sb, double x, double y, double w, double h, double fillGray, double strokeGray)
+    // República Dominicana no usa horario de verano: UTC-4 todo el año.
+    private static DateTimeOffset ToLocal(DateTimeOffset value) => value.ToOffset(TimeSpan.FromHours(-4));
+
+    private static string Format(decimal? value) => value?.ToString("0.##", CultureInfo.InvariantCulture) ?? "—";
+
+    private static string Initials(string name)
     {
-        sb.Append(CultureInfo.InvariantCulture, $"{fillGray:0.###} g {strokeGray:0.###} G 0.6 w {x:0.##} {y:0.##} {w:0.##} {h:0.##} re B\n");
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(x => x.Length > 2).ToArray();
+        return string.Concat((words.Length > 0 ? words : [name.Trim() + " "]).Take(2).Select(x => char.ToUpperInvariant(x[0])));
     }
 
-    private static void DrawLine(StringBuilder sb, double x1, double y1, double x2, double y2, double strokeGray)
+    private static void Rect(StringBuilder sb, double x, double y, double w, double h, string fill, string stroke) =>
+        sb.Append(CultureInfo.InvariantCulture, $"{fill} rg {stroke} RG 0.6 w {x:0.##} {y:0.##} {w:0.##} {h:0.##} re B\n");
+
+    private static void Text(StringBuilder sb, double x, double y, string text, double size, bool bold, string color) =>
+        sb.Append(CultureInfo.InvariantCulture, $"BT {color} rg {(bold ? "/F2" : "/F1")} {size:0.##} Tf {x:0.##} {y:0.##} Td ({Escape(text)}) Tj ET\n");
+
+    private static void TextCenter(StringBuilder sb, double x, double y, string text, double size, bool bold, string color) =>
+        Text(sb, x - Measure(text, size, bold) / 2, y, text, size, bold, color);
+
+    private static void TextRight(StringBuilder sb, double x, double y, string text, double size, bool bold, string color) =>
+        Text(sb, x - Measure(text, size, bold), y, text, size, bold, color);
+
+    // Anchos Helvetica (AFM) de los caracteres 32 a 126, en milésimas del tamaño de letra.
+    private static readonly int[] Widths =
+    [
+        278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556,
+        278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667,
+        611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833,
+        556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584
+    ];
+
+    private static double Measure(string text, double size, bool bold) => text.Normalize(NormalizationForm.FormD)
+        .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+        .Sum(c => c is >= ' ' and <= '~' ? Widths[c - 32] : c is '—' or '…' ? 1000 : c == '·' ? 278 : 556) * size / 1000 * (bold ? 1.06 : 1);
+
+    private static string Fit(string? value, double width, double size, bool bold)
     {
-        sb.Append(CultureInfo.InvariantCulture, $"{strokeGray:0.###} G 0.7 w {x1:0.##} {y1:0.##} m {x2:0.##} {y2:0.##} l S\n");
+        var text = value?.Trim() ?? string.Empty;
+        if (Measure(text, size, bold) <= width) return text;
+        while (text.Length > 1 && Measure(text + "…", size, bold) > width) text = text[..^1];
+        return text.TrimEnd() + "…";
     }
 
-    private static void DrawText(StringBuilder sb, double x, double y, string text, double size, bool bold, double gray = 0.08)
+    private static List<string> Wrap(string text, double width, double size)
     {
-        var font = bold ? "/F2" : "/F1";
-        sb.Append(CultureInfo.InvariantCulture, $"BT {gray:0.###} g {font} {size:0.##} Tf {x:0.##} {y:0.##} Td ({EscapeWinAnsi(text)}) Tj ET\n");
+        var lines = new List<string>();
+        var line = string.Empty;
+        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var candidate = line.Length == 0 ? word : $"{line} {word}";
+            if (line.Length > 0 && Measure(candidate, size, false) > width)
+            {
+                lines.Add(line);
+                candidate = word;
+            }
+            line = Fit(candidate, width, size, false);
+        }
+        if (line.Length > 0) lines.Add(line);
+        return lines;
     }
 
-    private static string Truncate(string value, int max)
-    {
-        if (string.IsNullOrEmpty(value) || value.Length <= max) return value;
-        return value[..(max - 1)] + "…";
-    }
-
-    private static string EscapeWinAnsi(string input)
+    private static string Escape(string input)
     {
         var sb = new StringBuilder(input.Length + 16);
-        foreach (var ch in input)
+        foreach (var ch in input.Normalize(NormalizationForm.FormC))
         {
-            if (ch == '\\') { sb.Append(@"\\"); continue; }
-            if (ch == '(') { sb.Append(@"\("); continue; }
-            if (ch == ')') { sb.Append(@"\)"); continue; }
-            if (ch == '·') { sb.Append("\\267"); continue; }
-            if (ch == '—' || ch == '–') { sb.Append('-'); continue; }
-            if (ch == '…') { sb.Append("..."); continue; }
-            if (ch >= 32 && ch <= 126)
+            switch (ch)
             {
-                sb.Append(ch);
-            }
-            else if (ch >= 160 && ch <= 255)
-            {
-                // Octal WinAnsi para vocales acentuadas, ñ, Ñ, ¡, ¿, º
-                sb.Append('\\');
-                sb.Append(Convert.ToString((int)ch, 8).PadLeft(3, '0'));
-            }
-            else
-            {
-                sb.Append(' ');
+                case '\\' or '(' or ')': sb.Append('\\').Append(ch); break;
+                case '—': sb.Append(@"\227"); break;
+                case '–': sb.Append(@"\226"); break;
+                case '…': sb.Append(@"\205"); break;
+                case '“' or '”': sb.Append('"'); break;
+                case '‘' or '’': sb.Append('\''); break;
+                case >= ' ' and <= '~': sb.Append(ch); break;
+                case >= (char)160 and <= (char)255: sb.Append('\\').Append(Convert.ToString(ch, 8).PadLeft(3, '0')); break;
+                default: sb.Append(' '); break;
             }
         }
         return sb.ToString();
     }
 
-    private static byte[] AssemblePdfDocument(string[] pageStreams)
+    private static byte[] Assemble(string[] pages, PdfImage? logo)
     {
         using var ms = new MemoryStream();
-        var offsets = new List<long> { 0 };
-
-        void WriteAscii(string value) => ms.Write(Encoding.ASCII.GetBytes(value));
-        void BeginObject(int number)
+        var offsets = new List<long>();
+        void Write(string value) => ms.Write(Encoding.ASCII.GetBytes(value));
+        void Object(string body)
+        {
+            Begin();
+            Write(body);
+            Write("\nendobj\n");
+        }
+        void Begin()
         {
             offsets.Add(ms.Position);
-            WriteAscii($"{number} 0 obj\n");
+            Write($"{offsets.Count} 0 obj\n");
         }
-
-        WriteAscii("%PDF-1.4\n");
-        BeginObject(1);
-        WriteAscii("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-
-        BeginObject(2);
-        var pageReferences = string.Join(" ", Enumerable.Range(0, pageStreams.Length).Select(index => $"{5 + index * 2} 0 R"));
-        WriteAscii($"<< /Type /Pages /Kids [{pageReferences}] /Count {pageStreams.Length} >>\nendobj\n");
-
-        BeginObject(3);
-        WriteAscii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n");
-        BeginObject(4);
-        WriteAscii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n");
-
-        for (var i = 0; i < pageStreams.Length; i++)
+        void StreamObject(string dictionary, byte[] data)
         {
-            var pageObject = 5 + i * 2;
-            var streamObject = pageObject + 1;
-            BeginObject(pageObject);
-            WriteAscii($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {streamObject} 0 R >>\nendobj\n");
-
-            var streamBytes = Encoding.ASCII.GetBytes(pageStreams[i]);
-            BeginObject(streamObject);
-            WriteAscii($"<< /Length {streamBytes.Length} >>\nstream\n");
-            ms.Write(streamBytes);
-            WriteAscii("\nendstream\nendobj\n");
+            Begin();
+            Write($"<< {dictionary} /Length {data.Length} >>\nstream\n");
+            ms.Write(data);
+            Write("\nendstream\nendobj\n");
         }
 
-        var xrefPosition = ms.Position;
-        WriteAscii($"xref\n0 {offsets.Count}\n0000000000 65535 f \n");
-        for (var i = 1; i < offsets.Count; i++)
+        var first = logo is null ? 5 : 6;
+        Write("%PDF-1.4\n");
+        Object("<< /Type /Catalog /Pages 2 0 R /Lang (es-DO) >>");
+        Object($"<< /Type /Pages /Kids [{string.Join(" ", pages.Select((_, i) => $"{first + i * 2} 0 R"))}] /Count {pages.Length} >>");
+        Object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+        Object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+        if (logo is not null) StreamObject(logo.Dictionary, logo.Data);
+        var resources = $"/Font << /F1 3 0 R /F2 4 0 R >>{(logo is null ? "" : " /XObject << /Logo 5 0 R >>")}";
+        for (var i = 0; i < pages.Length; i++)
         {
-            WriteAscii($"{offsets[i]:D10} 00000 n \n");
+            Object($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << {resources} >> /Contents {first + i * 2 + 1} 0 R >>");
+            StreamObject("", Encoding.ASCII.GetBytes(pages[i]));
         }
 
-        WriteAscii($"trailer\n<< /Size {offsets.Count} /Root 1 0 R >>\nstartxref\n{xrefPosition}\n%%EOF\n");
+        var xref = ms.Position;
+        Write($"xref\n0 {offsets.Count + 1}\n0000000000 65535 f \n");
+        foreach (var offset in offsets) Write($"{offset:D10} 00000 n \n");
+        Write($"trailer\n<< /Size {offsets.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
         return ms.ToArray();
     }
 }

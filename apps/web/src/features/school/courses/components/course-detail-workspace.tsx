@@ -221,7 +221,7 @@ export function CourseDetailWorkspace({
         ) : s.tab === "promotion" ? (
           <CoursePromotionTab course={course} csrfToken={csrfToken} />
         ) : (
-          <CourseSubjectsTab subjects={detail.subjects} />
+          <CourseSubjectsTab subjects={detail.subjects} technicalTracks={detail.technicalTracks} />
         )}
       </div>
       {placement.open && <CourseAddStudentsPanel course={course} state={placement} />}

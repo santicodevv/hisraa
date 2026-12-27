@@ -1,23 +1,23 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Hisraa.Modules.Common.Persistence;
 using Hisraa.Modules.Modules.Audit.Domain;
 using Hisraa.Modules.Modules.Authorization.Contracts;
 using Hisraa.Modules.Modules.Authorization.Domain;
-using Hisraa.Modules.Modules.Enrollments.Domain;
 using Hisraa.Modules.Modules.Entitlements.Contracts;
 using Hisraa.Modules.Modules.Grading.Contracts;
 using Hisraa.Modules.Modules.ReportCards.Contracts;
 using Hisraa.Modules.Modules.ReportCards.Domain;
+using Hisraa.Modules.Modules.Tenants.Contracts;
 using Hisraa.SharedKernel.Authorization;
 using Hisraa.SharedKernel.Results;
 using Hisraa.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hisraa.Modules.Modules.ReportCards.Application;
 
-internal sealed partial class ReportCardsService(ApplicationDbContext dbContext, ITenantContextAccessor tenantContextAccessor, ITenantAuthorizationService authorization, IEntitlementService entitlements) : IReportCardsService
+internal sealed partial class ReportCardsService(ApplicationDbContext dbContext, ITenantContextAccessor tenantContextAccessor, ITenantAuthorizationService authorization, IEntitlementService entitlements,
+    IInstitutionProfileService institutionProfile, ILogger<ReportCardsService> logger) : IReportCardsService
 {
     public async Task<Result<IReadOnlyList<TutoredSectionDto>>> ListTutoredSectionsAsync(CancellationToken cancellationToken = default)
     {
@@ -102,7 +102,7 @@ internal sealed partial class ReportCardsService(ApplicationDbContext dbContext,
                 FinalCalculation = GradingWorkflowRules.FinalCalculation,
                 Rounding = "TwoDecimalsAwayFromZero",
                 Student = student,
-                Subjects = view.Subjects,
+                Subjects = view.Subjects.Where(x => student.Subjects.Any(score => score.SubjectId == x.SubjectId)),
                 ApprovedReviewId = view.ApprovedReviewId.Value
             });
             var latest = previous.Where(x => x.EnrollmentId == student.EnrollmentId).OrderByDescending(x => x.VersionNumber).FirstOrDefault();
@@ -121,87 +121,74 @@ internal sealed partial class ReportCardsService(ApplicationDbContext dbContext,
 
     private async Task<Result<FinalReviewWorkspaceDto>> BuildReviewAsync(Guid sectionId, Guid memberId, CancellationToken ct)
     {
-        var tutor = await dbContext.SectionTutorAssignments.AsNoTracking().SingleOrDefaultAsync(x => x.SectionId == sectionId && x.TutorMembershipId == memberId, ct);
-        if (tutor is null) return Result.Failure<FinalReviewWorkspaceDto>(NotTutor());
-        var section = await (from s in dbContext.SchoolSections.AsNoTracking()
-                             join y in dbContext.AcademicYears.AsNoTracking() on s.AcademicYearId equals y.Id
-                             join g in dbContext.GradeLevels.AsNoTracking() on s.GradeLevelId equals g.Id
-                             where s.Id == sectionId
-                             select new { Section = s, Year = y, Label = g.DisplayName + " · Sección " + s.Code }).SingleOrDefaultAsync(ct);
-        if (section is null) return Result.Failure<FinalReviewWorkspaceDto>(NotTutor());
-        var policy = await dbContext.EvaluationPolicyVersions.AsNoTracking().Where(x => x.AcademicYearId == section.Year.Id)
-            .OrderByDescending(x => x.VersionNumber).ThenByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Id).FirstOrDefaultAsync(ct);
-        var roster = await (from e in dbContext.StudentEnrollments.AsNoTracking()
-                            join s in dbContext.Students.AsNoTracking() on e.StudentId equals s.Id
-                            where e.SectionId == sectionId && e.Status == EnrollmentStatus.Active
-                            orderby s.FirstName, s.LastName
-                            select new { Enrollment = e, Student = s }).ToListAsync(ct);
-        var assignmentRows = await (from a in dbContext.TeacherAssignments.AsNoTracking()
-                                    join subject in dbContext.Subjects.AsNoTracking() on a.SubjectId equals subject.Id
-                                    where a.SectionId == sectionId
-                                    select new { Assignment = a, Subject = subject }).ToListAsync(ct);
-        var assignmentIds = assignmentRows.Select(x => x.Assignment.Id).ToArray();
-        var publications = await dbContext.GradePeriodPublications.AsNoTracking().Where(x => assignmentIds.Contains(x.TeacherAssignmentId) && x.IsCurrent).ToListAsync(ct);
-        var rosterFingerprint = GradingWorkflowRules.RosterFingerprint(roster.Select(x => x.Enrollment.Id));
-        var minPassingScore = policy is null ? null : ReadMinPassingScore(policy.RulesSpecificationJson);
-        var pending = new List<PendingFinalPublicationDto>();
-        foreach (var assignment in assignmentRows.OrderBy(x => x.Subject.Code))
-        {
-            foreach (var period in GradingWorkflowRules.Periods)
-            {
-                var publication = publications.SingleOrDefault(x => x.TeacherAssignmentId == assignment.Assignment.Id && x.PeriodCode == period);
-                var issue = publication is null
-                    ? (Code: "PublicationMissing", Reason: "El docente todavía no ha publicado este período.")
-                    : publication.PublishedByMembershipId != assignment.Assignment.TeacherMembershipId
-                        ? (Code: "TeacherChanged", Reason: "La publicación corresponde a una asignación docente anterior; requiere regularizar su autoría.")
-                        : policy is not null && publication.EvaluationPolicyVersionId != policy.Id
-                            ? (Code: "PolicyChanged", Reason: "La publicación utiliza una política anterior; debe publicarse con la política vigente.")
-                            : publication.RosterFingerprint != rosterFingerprint || publication.EnrollmentCount != roster.Count
-                                ? (Code: "RosterChanged", Reason: "La matrícula activa cambió después de publicar este período; debe revisarse y publicarse nuevamente.")
-                                : (Code: "", Reason: "");
-                if (issue.Code.Length > 0)
-                    pending.Add(new(assignment.Assignment.Id, assignment.Subject.Id, assignment.Subject.Code,
-                        assignment.Subject.Name, period, issue.Code, issue.Reason));
-            }
-        }
-        var history = await LoadSnapshotsAsync(sectionId, section.Label, section.Year.Name, ct);
-        FinalReviewWorkspaceDto Blocked(string reason) => new(sectionId, section.Label, section.Year.Id, section.Year.Name, policy?.Id, policy is null ? null : $"{policy.Name} · v{policy.VersionNumber}",
+        var data = (await LoadSectionsAsync([sectionId], ct)).SingleOrDefault();
+        if (data is null || data.Tutor?.MembershipId != memberId) return Result.Failure<FinalReviewWorkspaceDto>(NotTutor());
+        var (section, policy, roster) = (data.Section, data.Policy, data.Roster);
+        var technicalRosters = await TechnicalRosterFingerprintsAsync(data, ct);
+        string IssueOf(SectionClass item, string period) => data.PublicationOf(item, period) is not { } publication ? "PublicationMissing"
+            : publication.PublishedByMembershipId != item.TeacherMembershipId ? "TeacherChanged"
+            : policy is not null && publication.EvaluationPolicyVersionId != policy.Id ? "PolicyChanged"
+            : !item.IsTechnical && publication.RosterFingerprint != data.RosterFingerprint ? "RosterChanged"
+            : item.IsTechnical && technicalRosters.TryGetValue(item.AssignmentId, out var current) && publication.RosterFingerprint != current ? "RosterChanged"
+            : "";
+        // Con el módulo de técnicas apagado solo cuentan los módulos que ya quedaron completos.
+        var classes = data.Classes.Where(x => !x.IsDuplicate && (!x.IsTechnical || data.TechnicalEnabled || GradingWorkflowRules.Periods.All(p => IssueOf(x, p) == ""))).ToArray();
+        var pending = (from item in classes
+                       from period in GradingWorkflowRules.Periods
+                       let issue = IssueOf(item, period)
+                       where issue != ""
+                       select new PendingFinalPublicationDto(item.AssignmentId, item.SubjectId, item.SubjectCode, item.SubjectName, period, issue, PendingReasons[issue])).ToArray();
+        var history = await LoadSnapshotsAsync(sectionId, section.Label, section.YearName, ct);
+        FinalReviewWorkspaceDto Blocked(string reason) => new(sectionId, section.Label, section.YearId, section.YearName, policy?.Id, policy is null ? null : $"{policy.Name} · v{policy.VersionNumber}",
             false, false, false, reason, null, null, [], [], history, pending);
         if (policy is null) return Result.Success(Blocked("Configura una política de evaluación para el año escolar antes de revisar las finales."));
-        if (!minPassingScore.HasValue || !GradingWorkflowRules.SupportsAnnualFinal(policy.RulesSpecificationJson))
+        if (policy.MinPassingScore is not { } minPassingScore || !GradingWorkflowRules.SupportsAnnualFinal(policy.RulesJson))
             return Result.Success(Blocked("La política vigente debe definir P1–P4, el promedio anual compatible y un umbral de aprobación válido."));
         if (roster.Count == 0) return Result.Success(Blocked("La sección no tiene estudiantes con matrícula activa."));
-        if (assignmentRows.Count == 0) return Result.Success(Blocked("La sección no tiene materias con asignación docente."));
-        if (pending.Count > 0) return Result.Success(Blocked($"Hay {pending.Count} publicaciones pendientes o incompatibles. Consulta el detalle por materia y período."));
-        var publicationIds = publications.Select(x => x.Id).ToArray();
+        if (!classes.Any(x => !x.IsTechnical)) return Result.Success(Blocked("La sección no tiene materias con asignación docente."));
+        if (pending.Length > 0) return Result.Success(Blocked($"Hay {pending.Length} publicaciones pendientes o incompatibles. Consulta el detalle por materia y período."));
         // No consultar notas ajenas antes de completar la puerta de publicación de toda la sección.
-        var scores = await dbContext.PublishedGradeScores.AsNoTracking().Where(x => publicationIds.Contains(x.PublicationId)).ToListAsync(ct);
-        if (scores.Count != roster.Count * assignmentRows.Count * 4) return Result.Success(Blocked("Las publicaciones no contienen todas las notas requeridas."));
-        var assignmentParts = string.Join(",", assignmentRows.OrderBy(x => x.Assignment.Id.ToString("D"), StringComparer.Ordinal)
-            .Select(x => x.Assignment.Id.ToString("D") + ":" + x.Assignment.TeacherMembershipId.ToString("D")));
-        var publicationParts = string.Join(",", publicationIds.Select(x => x.ToString("D")).Order(StringComparer.Ordinal));
-        var source = $"{sectionId:D}|{policy!.Id:D}|{memberId:D}:{tutor.RevisionNumber}|{rosterFingerprint}|{assignmentParts}|{publicationParts}";
-        var fingerprint = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source)));
+        var scores = await LoadScoresAsync(data, ct);
+        if (roster.Any(student => classes.Where(x => x.Includes(student)).Any(x => GradingWorkflowRules.Periods.Any(p => !scores.ContainsKey((student.EnrollmentId, x.AssignmentId, p))))))
+            return Result.Success(Blocked("Las publicaciones no contienen todas las notas requeridas."));
+        var fingerprint = data.Fingerprint()!;
         var review = await dbContext.SectionFinalReviews.AsNoTracking().Where(x => x.SectionId == sectionId && x.TutorMembershipId == memberId && x.SourceFingerprint == fingerprint)
             .OrderByDescending(x => x.ApprovedAtUtc).FirstOrDefaultAsync(ct);
-        var subjects = assignmentRows.OrderBy(x => x.Subject.Code).Select(x => new FinalSubjectDto(x.Subject.Id, x.Subject.Code, x.Subject.Name)).ToArray();
-        var students = roster.Select(item => new FinalStudentDto(item.Enrollment.Id, item.Student.StudentCode, $"{item.Student.FirstName} {item.Student.LastName}",
-            assignmentRows.Select(a =>
+        var subjects = classes.Select(x => new FinalSubjectDto(x.SubjectId, x.SubjectCode, x.SubjectName, x.IsTechnical)).DistinctBy(x => x.SubjectId).ToArray();
+        // Cada estudiante se evalúa solo por las materias de su sección y los módulos de su técnica.
+        var students = roster.Select(student => new FinalStudentDto(student.EnrollmentId, student.StudentCode, student.FullName,
+            classes.Where(x => x.Includes(student)).Select(item =>
             {
-                var periods = publications.Where(x => x.TeacherAssignmentId == a.Assignment.Id).ToDictionary(x => x.Id, x => x.PeriodCode);
-                var periodScores = scores.Where(x => x.EnrollmentId == item.Enrollment.Id && periods.ContainsKey(x.PublicationId)).ToDictionary(x => periods[x.PublicationId], x => x.NumericScore);
+                var periodScores = GradingWorkflowRules.Periods.ToDictionary(p => p, p => scores[(student.EnrollmentId, item.AssignmentId, p)]);
                 var finalScore = GradingWorkflowRules.Average(periodScores.Values);
-                return new FinalSubjectScoreDto(a.Subject.Id, periodScores, finalScore, finalScore >= minPassingScore!.Value);
-            }).ToArray())).ToArray();
+                return new FinalSubjectScoreDto(item.SubjectId, periodScores, finalScore, finalScore >= minPassingScore);
+            }).ToArray(), student.TrackName)).ToArray();
         var currentPublished = review is not null && history.Count(x => x.FinalReviewId == review.Id) == roster.Count;
         var access = await authorization.ResolveUserAccessInCurrentTenantAsync(tenantContextAccessor.Current.UserId!.Value, false, ct);
         var entitlement = await entitlements.GetCurrentAsync(ct);
         var canWriteModule = entitlement.Modules.Any(x => x.Code == "reportcards" && x.CanWrite);
-        return Result.Success(new FinalReviewWorkspaceDto(sectionId, section.Label, section.Year.Id, section.Year.Name, policy.Id, $"{policy.Name} · v{policy.VersionNumber}",
-            true, !section.Year.IsClosed && review is null && canWriteModule && access.EffectivePermissions.Contains(PermissionCatalog.InstitutionReportCardsReview),
-            !section.Year.IsClosed && review is not null && !currentPublished && canWriteModule && access.EffectivePermissions.Contains(PermissionCatalog.InstitutionReportCardsPublish),
-            section.Year.IsClosed ? "El año escolar está cerrado." : currentPublished ? "La final vigente ya fue publicada." : null,
+        return Result.Success(new FinalReviewWorkspaceDto(sectionId, section.Label, section.YearId, section.YearName, policy.Id, $"{policy.Name} · v{policy.VersionNumber}",
+            true, !section.YearClosed && review is null && canWriteModule && access.EffectivePermissions.Contains(PermissionCatalog.InstitutionReportCardsReview),
+            !section.YearClosed && review is not null && !currentPublished && canWriteModule && access.EffectivePermissions.Contains(PermissionCatalog.InstitutionReportCardsPublish),
+            section.YearClosed ? "El año escolar está cerrado." : currentPublished ? "La final vigente ya fue publicada." : null,
             fingerprint, review?.Id, subjects, students, history, pending));
+    }
+
+    private static readonly Dictionary<string, string> PendingReasons = new(StringComparer.Ordinal)
+    {
+        ["PublicationMissing"] = "El docente todavía no ha publicado este período.",
+        ["TeacherChanged"] = "La publicación corresponde a una asignación docente anterior; requiere regularizar su autoría.",
+        ["PolicyChanged"] = "La publicación utiliza una política anterior; debe publicarse con la política vigente.",
+        ["RosterChanged"] = "La matrícula activa cambió después de publicar este período; debe revisarse y publicarse nuevamente."
+    };
+
+    /// <summary>Un grupo técnico reúne varias secciones: su lista vigente no es la de esta sección. En un año cerrado ya no se compara.</summary>
+    private async Task<Dictionary<Guid, string>> TechnicalRosterFingerprintsAsync(SectionData data, CancellationToken ct)
+    {
+        var ids = data.Classes.Where(x => x.IsTechnical).Select(x => x.AssignmentId).ToArray();
+        if (ids.Length == 0 || data.Section.YearClosed) return [];
+        var rows = await dbContext.ClassRoster().Where(x => ids.Contains(x.TeacherAssignmentId)).Select(x => new { x.TeacherAssignmentId, x.EnrollmentId }).ToListAsync(ct);
+        return rows.GroupBy(x => x.TeacherAssignmentId).ToDictionary(g => g.Key, g => GradingWorkflowRules.RosterFingerprint(g.Select(x => x.EnrollmentId)));
     }
 
     private async Task<ReportCardSnapshotDto[]> LoadSnapshotsAsync(Guid sectionId, string sectionLabel, string yearName, CancellationToken ct)

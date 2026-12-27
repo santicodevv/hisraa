@@ -115,7 +115,25 @@ internal sealed class CourseService(
             }
         }
 
-        return Result.Success(new CourseDetailDto(course, viewer.CanManage, students, subjects, candidates, targets));
+        return Result.Success(new CourseDetailDto(course, viewer.CanManage, students, subjects, candidates, targets,
+            await LoadCourseTracksAsync(viewer.TenantId, sectionId, cancellationToken)));
+    }
+
+    /// <summary>Técnicas en este curso; vacío si el colegio no tiene el módulo.</summary>
+    private async Task<IReadOnlyList<CourseTechnicalTrackDto>> LoadCourseTracksAsync(Guid tenantId, Guid sectionId, CancellationToken cancellationToken)
+    {
+        if (!(await entitlements.GetCurrentAsync(cancellationToken)).Modules.Any(m => m.Code == "technical" && m.CanRead))
+        {
+            return [];
+        }
+
+        return await (
+            from track in dbContext.TechnicalTracks.AsNoTracking()
+            let count = dbContext.StudentEnrollments.Count(e => e.TenantId == tenantId && e.SectionId == sectionId
+                && e.TechnicalTrackId == track.Id && e.Status == EnrollmentStatus.Active)
+            where track.TenantId == tenantId && count > 0
+            orderby track.Name
+            select new CourseTechnicalTrackDto(track.Id, track.Name, count)).ToListAsync(cancellationToken);
     }
 
     private async Task<List<CourseSummaryDto>> LoadCoursesAsync(Viewer viewer, Guid yearId, Guid? onlySectionId, CancellationToken cancellationToken)
@@ -186,6 +204,15 @@ internal sealed class CourseService(
                 .ToListAsync(cancellationToken))
             .ToLookup(x => x.TeacherAssignmentId, x => new TechnicalClassStudentDto(
                 x.EnrollmentId, x.StudentId, x.StudentCode, $"{x.FirstName} {x.LastName}", x.SectionCode));
+        // Al cerrar el año la matrícula deja de estar activa, pero las recuperaciones se registran justo entonces.
+        var sections = (await (
+                from a in dbContext.TeacherAssignments.AsNoTracking()
+                join g in dbContext.TechnicalGroups.AsNoTracking() on new { a.TenantId, Id = a.TechnicalGroupId } equals new { g.TenantId, Id = (Guid?)g.Id }
+                join s in dbContext.SchoolSections.AsNoTracking() on new { g.TenantId, g.AcademicYearId, g.GradeLevelId } equals new { s.TenantId, s.AcademicYearId, s.GradeLevelId }
+                where assignmentIds.Contains(a.Id) && dbContext.StudentEnrollments.Any(e => e.SectionId == s.Id && e.TechnicalTrackId == g.TechnicalTrackId)
+                orderby s.Code
+                select new { AssignmentId = a.Id, s.Id, s.Code }).ToListAsync(cancellationToken))
+            .ToLookup(x => x.AssignmentId, x => new TechnicalClassSectionDto(x.Id, x.Code));
         return classes.Select(c =>
         {
             var roster = students[c.TeacherAssignmentId].ToList();
@@ -193,7 +220,7 @@ internal sealed class CourseService(
                 new TechnicalClassDto(c.TeacherAssignmentId, c.TechnicalGroupId!.Value, c.SubjectId, c.SubjectName, c.TechnicalTrackName ?? string.Empty,
                     c.GradeLevelName, c.AcademicYearId, c.AcademicYearCode, c.IsClosed, roster.Count,
                     roster.Select(s => s.SectionCode).Distinct().Order(StringComparer.Ordinal).ToList()),
-                roster);
+                roster, sections[c.TeacherAssignmentId].ToList());
         }).ToList();
     }
 

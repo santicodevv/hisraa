@@ -328,7 +328,7 @@ Las políticas nuevas requieren elegir explícitamente `FourPeriodArithmeticMean
 
 `TutoredSectionDto` y `FinalReviewWorkspaceDto` incluyen `pendingPublications`, una lista de metadatos con `teacherAssignmentId`, `subjectId`, `subjectCode`, `subjectName`, `periodCode`, `reasonCode` y `reason`. Identifica períodos sin publicar o publicaciones incompatibles por cambios de docente, política o matrícula. La lista no contiene puntajes, estudiantes ni motivos privados de corrección; se consulta únicamente tras validar la tutoría vigente. El servidor sigue determinando `canReview`. El portal agrupa los pendientes por materia en las tarjetas y en la revisión bloqueada.
 
-Cada resultado de materia en `FinalReviewWorkspaceDto.students[].subjects[]` incluye `isPassing`, calculado en el servidor comparando `finalScore` con `MinPassingScore` de la política vigente. La igualdad aprueba. El panel de revisión muestra «A» en verde para aprobado y «R» en rojo para reprobado junto a la final; este indicador por materia no determina por sí solo la promoción del estudiante ni publica la boleta.
+Cada resultado de materia en `FinalReviewWorkspaceDto.students[].subjects[]` incluye `isPassing`, calculado en el servidor comparando `finalScore` con `MinPassingScore` de la política vigente. La igualdad aprueba. Este indicador por materia no determina por sí solo la promoción del estudiante ni publica el boletín. `FinalSubjectDto.isTechnical` y `FinalStudentDto.technicalTrackName` identifican los módulos técnicos; cada estudiante trae solo los de su técnica.
 
 | Método y ruta | Permiso | Cuerpo o resultado |
 | --- | --- | --- |
@@ -339,7 +339,7 @@ Cada resultado de materia en `FinalReviewWorkspaceDto.students[].subjects[]` inc
 | `POST /api/tenant/report-cards/final-review/approve` | `institution.report-cards.review` | `{ sectionId, sourceFingerprint }`; 200 `SectionFinalReviewDto`. |
 | `POST /api/tenant/report-cards/final/publish` | `institution.report-cards.publish` | `{ sectionId, sourceFingerprint, correctionReason? }`; 200 `FinalPublicationResultDto`. Publica la sección completa en una transacción. |
 
-El vínculo de tutor concede permisos efectivos de lectura, revisión y publicación final; no concede configurar políticas. Los servicios y RLS exigen el tutor actual de esa sección, sin excepción por ser administrador. Antes de que TODAS las materias de la sección publiquen P1–P4 completos bajo la política y matrícula vigentes, la respuesta no contiene `students` ni `subjects` con notas nuevas. Las boletas finales ya emitidas conservan su consulta histórica al tutor actual durante rectificaciones; no son nuevas notas pendientes ni una aprobación vigente.
+El vínculo de tutor concede permisos efectivos de lectura, revisión y publicación final; no concede configurar políticas. Los servicios y RLS exigen el tutor actual de esa sección, sin excepción por ser administrador. Antes de que TODAS las materias de la sección publiquen P1–P4 completos bajo la política y matrícula vigentes, la **revisión final** no contiene `students` ni `subjects` con notas nuevas. Las boletas finales ya emitidas conservan su consulta histórica al tutor actual durante rectificaciones; no son nuevas notas pendientes ni una aprobación vigente.
 
 Aprobar y publicar son acciones distintas. Publicar exige una revisión aprobada con la misma huella de carga, publicaciones, matrícula, tutor y política. Cambios de fuentes invalidan la aprobación con `409 ReportCard.SourcesChanged`; sin aprobación vigente se devuelve `409 ReportCard.FinalApprovalRequired`. Repetir la publicación de la misma final responde `409 ReportCard.AlreadyPublished`. Rectificar exige un motivo de 10–400 caracteres y crea nuevas versiones que enlazan a las anteriores sin sobrescribir sus contenidos. El tutor puede aprobar su propia materia dentro de la revisión anual global, decisión distinta de la antigua aprobación por nota.
 
@@ -421,12 +421,13 @@ GET `/api/platform/institution-management/dashboard`: contexto Platform y permis
 
 ## Correcciones del cierre local del MVP - 10/12/2026
 
-### PDF de boletas
+### PDF de boletines
 
 - `GET /api/tenant/report-cards/snapshots/{snapshotId}/pdf`: requiere `institution.report-cards.read` y respeta RLS de las instantáneas. Devuelve PDF con `Cache-Control: no-store` y `X-Content-Type-Options: nosniff`. Usa el snapshot publicado, conserva sus puntajes y permite consultar versiones previas durante una rectificación.
 - El lector admite el esquema anual `Student.Subjects` y su catálogo `Subjects`, además del formato histórico compatible con `NumericScore`. Un formato desconocido o incompleto devuelve `409 ReportCard.UnsupportedSnapshotFormat`; el documento original no se modifica.
 - El mínimo se toma de la política persistida de esa versión. Si falta o es inválido devuelve `409 ReportCard.InvalidPolicy`; nunca asume 70.
-- `GET /api/tenant/report-cards/enrollments/{enrollmentId}/period-pdf?periodCode=P1`: admite P1-P4 y conserva la privacidad anual aprobada. Requiere tutor actual, revisión anual habilitada al completar las cuatro publicaciones de todas las materias y matrícula activa incluida. Antes de esa liberación devuelve `409 ReportCard.AnnualReviewRequired`; no es una vía alternativa a notas privadas. No se habilitan parciales anticipados.
+- El PDF por período y el de toda la sección se describen en [Boletines por período](#boletines-por-período-26122026).
+- Los PDF se sirven con `Content-Disposition: inline` para abrirlos e imprimirlos desde el navegador.
 - Los PDF incluyen todas las materias mediante paginación. No agregan asistencias por clase como días institucionales; esa regla sigue pendiente del colegio (ADR-0009).
 
 ### Integridad operativa
@@ -445,7 +446,7 @@ Un curso es una sección concreta de un grado en un año («1.º de Primaria A»
 |---|---|---|
 | GET | `/api/tenant/courses?academicYearId=` | Lista de cursos del año (por defecto el abierto). Con `institution.enrollments.read` o `institution.academic.grades.read` se ven todos; si no, solo los cursos donde el usuario imparte clase o es tutor. |
 | GET | `/api/tenant/courses/{sectionId}` | Detalle: lista de estudiantes, materias y docentes, candidatos por ubicar y destinos de traslado (estos dos solo con `institution.enrollments.manage`). Para docentes, `admissionType` e `isRepeatingGrade` vienen en `null`. `404 Course.NotFound` si no existe, es de otro colegio o está fuera del alcance. |
-| GET | `/api/tenant/courses/technical-classes/{teacherAssignmentId}` | Clase técnica propia: `TechnicalClassDetailDto { class, students[] }`, con `sectionCode` por estudiante. Exige el módulo `technical` (404 `Entitlement.ModuleDisabled`) y ser el docente asignado. |
+| GET | `/api/tenant/courses/technical-classes/{teacherAssignmentId}` | Clase técnica propia: `TechnicalClassDetailDto { class, students[], sections[] }`, con `sectionCode` por estudiante. `sections` se conserva con el año cerrado: las recuperaciones se registran por sección. Exige el módulo `technical` (404 `Entitlement.ModuleDisabled`) y ser el docente asignado. |
 
 `CourseListDto.technicalClasses` trae las clases técnicas propias del docente: `teacherAssignmentId, technicalGroupId, subjectId, subjectName, technicalTrackName, gradeLevelName, academicYearId, academicYearCode, isClosed, studentCount, sectionCodes[]`. Sin el módulo técnico llega vacía.
 
@@ -462,3 +463,22 @@ Agregar estudiantes a un curso usa `POST /api/tenant/placements` con el `section
 ### Cambiar docente de una asignación
 
 `PUT /api/tenant/academic/teacher-assignments/{id}/teacher` con `{ teacherMembershipId }` (permiso `institution.academic.manage`) → `204`. La asistencia y las notas ya registradas se conservan. Errores: `TeacherAssignment.SameTeacher`, `TeacherAssignment.NotTeacher`, `TeacherAssignment.InactiveOrMissingMember` (400), `AcademicYear.Closed` (409), `TeacherAssignment.NotFound` (404, también para otro colegio). Auditado como `academic.teacher_assignment_teacher_changed`.
+
+## Boletines por período (26/12/2026)
+
+Decisión: [ADR-0010](../decisions/0010-report-cards-per-period.md). Todas las rutas exigen el módulo `reportcards` (404 `Entitlement.ModuleDisabled`) y `Cache-Control: no-store`.
+
+| Método y ruta | Permiso | Cuerpo o resultado |
+| --- | --- | --- |
+| `GET /api/tenant/report-cards/sections?academicYearId=` | `institution.report-cards.read` | `ReportCardSectionListDto`: secciones que el usuario puede ver (todas para la administración, las suyas para el tutor) con el estado de cada período. Sin año, usa el vigente. |
+| `GET /api/tenant/report-cards/sections/{id}` | `institution.report-cards.read` | `ReportCardSectionWorkspaceDto`: períodos, estudiantes, `readyPeriods` y `atRiskPeriods`. |
+| `GET /api/tenant/report-cards/enrollments/{id}/document?periodCode=` | `institution.report-cards.read` | `ReportCardDocumentDto`: el contenido exacto que imprime el PDF. |
+| `GET /api/tenant/report-cards/enrollments/{id}/period-pdf?periodCode=` | `institution.report-cards.read` | PDF de un estudiante. |
+| `GET /api/tenant/report-cards/sections/{id}/pdf?periodCode=` | `institution.report-cards.read` | PDF con los boletines listos de la sección; omite los que faltan. |
+| `PUT /api/tenant/report-cards/enrollments/{id}/observation` | `institution.report-cards.review` | `{ periodCode, text }` (máximo 400; vacío la retira); 204. Solo el tutor vigente. |
+
+- `periodCode` admite `P1`, `P2`, `P3`, `P4` y `FINAL`.
+- Estado de un período: `NotStarted`, `Missing` o `Ready`. La final usa además `AwaitingTutor` (falta aprobarla) y `Outdated` (hubo cambios después de aprobarla).
+- Un estudiante está en riesgo cuando el promedio acumulado de alguna materia no llega al mínimo de la política.
+- `CourseDetailDto.technicalTracks` resume las técnicas de los estudiantes del curso; queda vacío sin el módulo `technical`.
+- Errores: `400 ReportCard.InvalidPeriod`, `404 ReportCard.SectionNotFound`, `404 Enrollment.NotFound`, `403 ReportCard.TutorRequired`, `409 ReportCard.IncompletePeriod`, `409 ReportCard.FinalNotPublished`, `409 ReportCard.InvalidPolicy`.
