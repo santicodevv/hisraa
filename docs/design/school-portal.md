@@ -23,7 +23,7 @@ Las pantallas dejan de concentrar formularios y consultas distintas en una sola 
 | `/attendance` | Registro de asistencia por año, sección y fecha. |
 | `/grading` | Libro de notas por materia y período, captura, corrección y aprobación con los contratos existentes. |
 | `/report-cards` | Consulta, publicación, rectificación y versiones históricas. |
-| `/settings/policies`, `/settings/policies/new` | Consulta y creación de políticas de evaluación versionadas. |
+| `/settings/policies`, `/settings/policies/new` | Pestaña Calificación de Configuración: consulta y creación de reglas de calificación versionadas. |
 | `/members` | Equipo institucional y gestión de membresías existente. |
 | `/settings` | Información institucional, módulos, roles y acceso a las reglas académicas. |
 | `/moodle` | Explicación de la integración pendiente, sin simulación de conexión. |

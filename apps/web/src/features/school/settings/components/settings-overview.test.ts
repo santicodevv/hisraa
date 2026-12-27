@@ -38,66 +38,78 @@ function render(overrides: Partial<Parameters<typeof SettingsOverview>[0]> = {})
   );
 }
 
-describe("configuración por categorías", () => {
-  it("presenta un solo lienzo de colegio sin categoría de permisos ni atajo a usuarios", () => {
+describe("secciones de configuración", () => {
+  it("Colegio muestra los datos de contacto sin mezclar la cuenta personal", () => {
     const html = render();
-    expect(html).toContain('href="/settings?section=school"');
-    expect(html).toMatch(
-      /<a(?=[^>]*href="\/settings\?section=school")(?=[^>]*aria-current="page")[^>]*>/,
-    );
-    expect(html).toContain("Datos del colegio");
+    expect(html).toContain("Datos de contacto");
     expect(html).toContain("info@colegio-a.edu.do");
-    expect(html).not.toContain('href="/settings?section=permissions"');
-    expect(html).not.toContain('href="/members"');
-    expect(html).not.toContain("Roles asignados");
+    expect(html).toContain("colegio-a");
+    expect(html).not.toContain("Guardar cambios");
     expect(html).not.toContain("Persona de prueba");
-    expect(html.match(/<section /g)).toHaveLength(1);
   });
 
-  it("muestra formulario editable en Colegio únicamente con permiso institution.settings.manage", () => {
-    const editableHtml = render({ canEditProfile: true, csrfToken: "csrf-token" });
-    expect(editableHtml).toContain("Guardar cambios");
-    expect(editableHtml).toContain("colegio-a");
-    expect(editableHtml).toContain("No se puede modificar");
-
-    const readonlyHtml = render({ canEditProfile: false });
-    expect(readonlyHtml).not.toContain("Guardar cambios");
+  it("ofrece el formulario solo con permiso y oculta la barra mientras no haya cambios", () => {
+    const html = render({ canEditProfile: true, csrfToken: "csrf-token" });
+    expect(html).toContain("Guardar cambios");
+    expect(html).toContain("No se puede modificar");
+    expect(html).toContain('data-visible="false"');
+    expect(html).not.toContain("Tienes cambios sin guardar");
   });
 
-  it("mi acceso presenta la identidad y los roles sin mezclar información del colegio", () => {
+  it("avisa si no se pudo cargar el perfil editable", () => {
+    const html = render({ canEditProfile: true, csrfToken: "csrf-token", profile: null });
+    expect(html).toContain("No se pudieron cargar los datos editables");
+    expect(html).toContain("Colegio de prueba");
+  });
+
+  it("Mi acceso presenta la identidad y los roles", () => {
     const html = render({ section: "access" });
     expect(html).toContain("Persona de prueba");
     expect(html).toContain("Roles asignados");
     expect(html).toContain("Docente");
     expect(html).not.toContain("Identificador de acceso");
-    expect(html.match(/<section /g)).toHaveLength(1);
   });
 
-  it("herramientas distingue acceso de escritura, consulta y funciones no habilitadas", () => {
-    const modules = [
-      { code: "grading", name: "Calificaciones", canRead: true, canWrite: true, reason: null },
-      { code: "attendance", name: "Asistencia", canRead: true, canWrite: false, reason: null },
-      { code: "moodle", name: "Integración Moodle", canRead: false, canWrite: false, reason: null },
-    ];
-    const html = render({ section: "tools", modules });
-    expect(html).toContain("Herramientas del colegio");
+  it("Módulos distingue disponible, solo consulta y no contratado", () => {
+    const html = render({
+      section: "modules",
+      modules: [
+        { code: "grading", name: "Calificaciones", canRead: true, canWrite: true, reason: null },
+        { code: "attendance", name: "Asistencia", canRead: true, canWrite: false, reason: null },
+        { code: "moodle", name: "Moodle", canRead: false, canWrite: false, reason: null },
+      ],
+    });
     expect(html).toContain("Disponible");
     expect(html).toContain("Solo consulta");
-    expect(html).toContain("No habilitada");
-    expect(html).not.toContain("Datos del colegio");
-    expect(html).not.toContain("Persona de prueba");
+    expect(html).toContain("No contratado");
+    expect(html).not.toContain("Datos de contacto");
   });
 
-  it("muestra errores de herramientas solamente en esa categoría", () => {
-    expect(render({ section: "tools" })).toContain(
-      "No se pudieron consultar las herramientas del colegio",
-    );
-    expect(render()).not.toContain("No se pudieron consultar las herramientas del colegio");
+  it("Módulos pagina los que no caben y avisa si no se pudieron consultar", () => {
+    const modules = Array.from({ length: 9 }, (_, index) => ({
+      code: `m${index}`,
+      name: `Módulo ${index}`,
+      canRead: true,
+      canWrite: true,
+      reason: null,
+    }));
+    const html = render({ section: "modules", modules });
+    expect(html).toContain("Página 1 de 2");
+    expect(html).not.toContain("Módulo 8");
+    expect(render({ section: "modules" })).toContain("No se pudieron consultar los módulos");
   });
 
-  it("conserva el enlace de Reglas de calificación según permiso institution.academic.manage", () => {
-    expect(render()).toContain('href="/settings/policies"');
-    const html = render({ context: { ...context, permissions: [] } });
-    expect(html).not.toContain('href="/settings/policies"');
+  it("Boletín enseña el encabezado real y enlaza solo lo permitido", () => {
+    const html = render({ section: "report-cards" });
+    expect(html).toContain("Av. Principal #10");
+    expect(html).not.toContain('href="/report-cards"');
+    expect(html).not.toContain("Cambiar datos");
+    const allowed = render({
+      section: "report-cards",
+      canEditProfile: true,
+      context: { ...context, permissions: ["institution.report-cards.read"] },
+    });
+    expect(allowed).toContain('href="/report-cards"');
+    expect(allowed).toContain("Cambiar datos");
   });
 });

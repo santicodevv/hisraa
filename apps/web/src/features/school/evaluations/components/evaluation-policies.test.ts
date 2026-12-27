@@ -41,7 +41,7 @@ describe("reglas de calificación comprensibles", () => {
     const html = renderToStaticMarkup(
       createElement(EvaluationPolicies, { state: state(), creating: false }),
     );
-    expect(html).toContain("Reglas de calificación vigentes");
+    expect(html).toContain("Reglas vigentes");
     expect(html).toContain("Regla vigente del colegio");
     expect(html).toContain("75 de 100");
     expect(html).toContain("Vigente · versión 3");

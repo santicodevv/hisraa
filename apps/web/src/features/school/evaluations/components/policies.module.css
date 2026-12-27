@@ -1,263 +1,186 @@
 .workspace {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 1rem;
+  color: #0f172a;
 }
-
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.headerText {
-  min-width: 0;
-  flex: 1 1 280px;
-}
-
-.headerActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.yearSelect {
-  min-width: 180px;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 24px;
-  border: 1px solid var(--color-school-border);
-  border-radius: var(--radius-school-card);
-  background: var(--color-school-surface);
-}
-
+.toolbar,
+.toolbarActions,
 .cardHeader {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0.75rem;
 }
-
-.eyebrow {
-  margin: 0 0 4px;
-  color: var(--color-school-secondary);
-  font-size: var(--text-school-label);
-  font-weight: 500;
+.toolbarText {
+  min-width: 0;
+  flex: 1 1 16rem;
 }
-
-.cardTitle {
-  margin: 0;
-  color: var(--color-school-ink);
-  font-size: var(--text-school-card);
+.toolbarText h2 {
+  font-size: 1.0625rem;
   font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
 }
-
+.toolbarText p,
 .cardCode {
-  margin-top: 4px;
-  color: var(--color-school-muted);
-  font-size: var(--text-school-label);
-  font-variant-numeric: tabular-nums;
+  margin-top: 0.2rem;
+  color: #52617a;
+  font-size: 0.84375rem;
 }
-
+.yearPill {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.85rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.card,
+.emptyCard {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding: 1.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: white;
+  animation: policies-enter 220ms var(--ease-school-out) both;
+}
+.emptyCard {
+  padding: 2.5rem 1.5rem;
+}
+.eyebrow {
+  margin-bottom: 0.2rem;
+  color: #2563eb;
+  font-size: 0.78125rem;
+  font-weight: 600;
+}
+.cardTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.activePill {
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 0.78125rem;
+  font-weight: 600;
+}
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
   margin: 0;
 }
-
 .stat {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 16px;
-  border-radius: var(--radius-school-control);
-  background: var(--color-school-app);
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background: #f8fafc;
 }
-
 .statLabel {
-  color: var(--color-school-secondary);
-  font-size: var(--text-school-label);
-  font-weight: 500;
+  color: #52617a;
+  font-size: 0.8125rem;
 }
-
 .statValue {
   margin: 0;
-  color: var(--color-school-ink);
-  font-size: var(--text-school-card);
-  font-weight: 600;
+  color: #2563eb;
+  font-size: 1.125rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-
 .statValueText {
   margin: 0;
-  color: var(--color-school-ink);
-  font-size: var(--text-school-small);
-  font-weight: 500;
+  font-size: 0.875rem;
+  font-weight: 600;
   line-height: 1.45;
 }
-
 .notes {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-school-border);
+  gap: 0.35rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e2e8f0;
 }
-
 .note {
-  margin: 0;
-  color: var(--color-school-secondary);
-  font-size: var(--text-school-small);
+  color: #52617a;
+  font-size: 0.8125rem;
   line-height: 1.5;
 }
-
-.sectionHeading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.sectionHeading h2 {
-  margin: 0;
-  color: var(--color-school-ink);
-  font-size: var(--text-school-button);
-  font-weight: 600;
-}
-
-.sectionHeading span {
-  color: var(--color-school-secondary);
-  font-size: var(--text-school-label);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-}
-
-.historyCard {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px 22px;
-  border: 1px solid var(--color-school-border);
-  border-radius: var(--radius-school-card);
-  background: var(--color-school-surface);
-}
-
-.historyMeta {
+.history li {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-school-border);
-  color: var(--color-school-secondary);
-  font-size: var(--text-school-label);
-  font-variant-numeric: tabular-nums;
-}
-
-.historyMetaItem {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.35rem 1.25rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid #e2e8f0;
+  animation: policies-enter 220ms var(--ease-school-out) both;
 }
-
-.emptyCard {
-  border: 1px solid var(--color-school-border);
-  border-radius: var(--radius-school-card);
-  background: var(--color-school-surface);
-  padding: 40px 24px;
-}
-
-.form {
+.historyName {
   display: flex;
+  min-width: 0;
+  flex: 1 1 12rem;
   flex-direction: column;
-  gap: 24px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
-
-.formSection {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.formSection + .formSection {
-  padding-top: 20px;
-  border-top: 1px solid var(--color-school-border);
-}
-
-.formSectionTitle {
-  margin: 0;
-  color: var(--color-school-ink);
-  font-size: var(--text-school-button);
+.historyName strong {
   font-weight: 600;
 }
-
-.formGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px 20px;
+.historyName span,
+.historyMeta {
+  color: #52617a;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
 }
-
+@keyframes policies-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .emptyCard,
+  .history li {
+    animation: none;
+  }
+}
+/* El formulario vive en un panel lateral, fuera de .workspace. */
 .hint {
   display: block;
   margin-top: 6px;
-  color: var(--color-school-secondary);
-  font-size: var(--text-school-label);
+  color: #52617a;
+  font-size: 0.8125rem;
   line-height: 1.45;
 }
-
 .notice {
-  margin: 0;
   padding: 12px 14px;
-  border-radius: var(--radius-school-control);
-  background: var(--color-school-app);
-  color: var(--color-school-secondary);
-  font-size: var(--text-school-label);
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 0.8125rem;
   line-height: 1.5;
 }
-
-.details summary {
-  cursor: pointer;
-  color: var(--color-school-ink);
-  font-size: var(--text-school-small);
-  font-weight: 600;
-}
-
-.details[open] summary {
-  margin-bottom: 14px;
-}
-
 .checkboxRow {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  color: var(--color-school-ink);
-  font-size: var(--text-school-small);
+  color: #0f172a;
+  font-size: 0.875rem;
   cursor: pointer;
 }
-
-.formFooter {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-  padding-top: 20px;
-  border-top: 1px solid var(--color-school-border);
-}
-
 .editorPanel {
   max-width: 560px;
 }
@@ -273,11 +196,11 @@
   width: 100%;
   min-height: 84px;
   padding: 12px 14px;
-  border: 1.5px solid var(--color-school-border);
+  border: 1px solid var(--color-school-border);
   border-radius: var(--radius-school-control);
   background: var(--color-school-surface);
   color: var(--color-school-ink);
-  font-size: var(--text-school-body);
+  font-size: 0.875rem;
   line-height: 1.45;
   resize: vertical;
 }

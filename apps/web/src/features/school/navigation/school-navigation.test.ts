@@ -134,7 +134,7 @@ describe("navegación escolar", () => {
     ]);
     const paths = items.map((item) => item.href);
     expect(paths).toContain("/settings");
-    expect(paths).toContain("/settings/policies");
+    expect(paths).not.toContain("/settings/policies");
     expect(paths).toContain("/members");
     expect(paths).toContain("/moodle");
     expect(paths).not.toContain("/roles");
@@ -174,15 +174,27 @@ describe("navegación escolar", () => {
     expect(normalizeSchoolPath(path)).toBe(expected);
   });
 
-  it("selecciona el destino más específico para políticas dentro de Ajustes", () => {
+  it("mantiene activa Configuración al abrir su pestaña Calificación", () => {
     const items = getSchoolNavigationItems([
       "institution.context.read",
       "institution.grading.read",
       "institution.academic.manage",
     ]);
     const active = getActiveSchoolNavigationItem(items, "/school/settings/policies/policy-id");
-    expect(active?.href).toBe("/settings/policies");
+    expect(active?.href).toBe("/settings");
     expect(active?.group).toBe("Ajustes");
+  });
+
+  it("protege la ruta de Calificación aunque no salga en el menú", () => {
+    const path = "/settings/policies/new";
+    expect(getDeniedSchoolNavItem(path, ["institution.context.read"])?.label).toBe(
+      "Reglas de calificación",
+    );
+    expect(getDeniedSchoolNavItem(path, ["institution.academic.manage"])).toBeNull();
+    const grading = { code: "grading", name: "Notas", canRead: false, canWrite: false };
+    expect(getHiddenModuleNavItem(path, [{ ...grading, reason: null }])?.href).toBe(
+      "/settings/policies",
+    );
   });
 
   it("un docente con lectura de notas no obtiene administración de políticas", () => {
@@ -236,7 +248,6 @@ describe("navegación escolar", () => {
       const paths = getSchoolNavigationItems(everything, [], withoutReportCards).map((i) => i.href);
       expect(paths).not.toContain("/report-cards");
       expect(paths).toContain("/academic/courses");
-      expect(paths).toContain("/settings/policies");
     });
 
     it("mantiene visible un módulo en solo lectura", () => {

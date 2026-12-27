@@ -17,7 +17,7 @@ const catalog: ProductModule[] = [
     available: true,
   },
   { code: "grading", name: "Evaluación", dependencies: ["enrollments"], available: true },
-  { code: "reportcards", name: "Boletas", dependencies: ["grading"], available: true },
+  { code: "reportcards", name: "Boletines", dependencies: ["grading"], available: true },
   { code: "moodle", name: "Moodle", dependencies: [], available: false },
 ];
 describe("Flujo de instituciones", () => {

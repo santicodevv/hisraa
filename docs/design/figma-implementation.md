@@ -56,7 +56,7 @@ Forma: radio 10 en controles, 16 en tarjetas, 20 en paneles grandes; escala de e
 | Actividad ▸ Boletas | `/report-cards` | Implementable |
 | Ajustes ▸ Colegio | `/settings` | Implementable |
 | Ajustes ▸ Usuarios | `/members` | Solo lista y revocar |
-| Ajustes ▸ Políticas de evaluación | `/settings/policies` | Implementable |
+| Ajustes ▸ Configuración ▸ Calificación | `/settings/policies` | Implementable |
 | Ajustes ▸ Moodle | `/moodle` | Implementable («Próximamente») |
 | Ajustes ▸ Roles y permisos | sin ruta | **Requiere backend nuevo** |
 | Ajustes ▸ Acceso de soporte | sin ruta | **Oculto por ADR-0006** |
@@ -137,6 +137,14 @@ Por solicitud expresa del propietario, Calificaciones sustituye la composición 
 Esta decisión cambia la presentación de Calificaciones; la revisión final del tutor conserva su flujo documentado en `docs/architecture/private-grading-and-final-review.md`.
 
 ## 10. Configuración: organización y explicaciones (08/12/2026)
+
+> **Actualización 26/12/2026:** el propietario aprobó sustituir la navegación lateral por pestañas horizontales con línea azul. Lo que sigue en esta sección es el antecedente; donde difiera, vale esta lista.
+>
+> - Pestañas: Colegio (`/settings`), Calificación (`/settings/policies`), Boletín (`?section=report-cards`), Módulos (`?section=modules`; `tools` se conserva como alias) y Mi acceso (`?section=access`).
+> - Calificación exige `institution.academic.manage` y el módulo de evaluación; Boletín, el módulo de boletines. Sin ellos la pestaña no aparece.
+> - `/settings/policies` sale del menú lateral, pero sigue en el catálogo de navegación (`offMenu`) para bloquear la entrada directa por permiso o módulo.
+> - Boletín es informativa: muestra el encabezado real y las reglas de entrega. No hay opciones configurables del boletín.
+> - Calificación usa el año escolar elegido en Inicio y ya no repite el selector.
 
 Por solicitud del propietario, Configuración separa las opciones administrables de la información de consulta, conservando la identidad visual del portal y las autorizaciones existentes.
 
