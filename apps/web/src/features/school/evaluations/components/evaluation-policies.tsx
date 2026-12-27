@@ -1,10 +1,12 @@
 "use client";
 
-import { CalendarDays, Hash, Plus, RefreshCw, Target } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { useState } from "react";
+import { CalendarRange, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/shared/empty-state";
+import { SchoolPagination } from "../../components/school-pagination";
+import { schoolYearLabel } from "../../report-cards/schemas/report-card-schemas";
+import { paginateRecords } from "../../students/schemas/student-directory";
 import { useEvaluationPolicyPanel } from "../hooks/use-evaluation-policy-form";
 import type { EvaluationsState } from "../hooks/use-evaluations-workspace";
 import { supportsFourPeriodAverage } from "../schemas/policy-view";
@@ -30,40 +32,24 @@ export function EvaluationPolicies({
   const history = s.gradingOverview.policies.filter(
     (policy) => policy.academicYearId === s.selectedAcademicYearId && policy.id !== active?.id,
   );
-  const yearOptions = (s.academicYears ?? []).map((y) => ({ value: y.id, label: y.code }));
-  const yearCode = (id: string) => s.academicYears?.find((y) => y.id === id)?.code ?? "—";
+  const [page, setPage] = useState(1);
+  const list = paginateRecords(history, page, 8);
+  const year = s.academicYears?.find((item) => item.id === s.selectedAcademicYearId);
 
   return (
     <div className={styles.workspace} aria-busy={s.isLoadingFilters}>
-      <header className={styles.header}>
-        <div className={styles.headerText}>
-          <h1 className="text-school-page">Reglas de calificación</h1>
-          <p className="text-school-body text-school-secondary mt-1.5">
-            Define la nota mínima para aprobar una materia y cómo se calcula su final en cada año
-            escolar.
-          </p>
+      <div className={styles.toolbar}>
+        <div className={styles.toolbarText}>
+          <h2>Reglas de calificación</h2>
+          <p>La nota mínima para aprobar una materia y cómo se calcula su final.</p>
         </div>
-        <div className={styles.headerActions}>
-          {yearOptions.length > 0 && (
-            <Select
-              id="policies-academic-year"
-              aria-label="Año escolar"
-              value={s.selectedAcademicYearId}
-              onValueChange={(value) => void s.handleAcademicYearChange(value)}
-              options={yearOptions}
-              placeholder="Seleccionar año"
-              disabled={s.isLoadingFilters}
-              className={styles.yearSelect}
-            />
+        <div className={styles.toolbarActions}>
+          {year && (
+            <span className={styles.yearPill}>
+              <CalendarRange size={15} aria-hidden="true" />
+              {schoolYearLabel(year.code)}
+            </span>
           )}
-          <Button
-            variant="outline"
-            disabled={s.isLoadingFilters}
-            onClick={() => void s.handleRefresh()}
-          >
-            <RefreshCw className={s.isLoadingFilters ? "animate-spin" : ""} aria-hidden="true" />
-            {s.isLoadingFilters ? "Actualizando…" : "Actualizar"}
-          </Button>
           {canManage && (
             <Button onClick={openPanel}>
               <Plus aria-hidden="true" />
@@ -71,7 +57,7 @@ export function EvaluationPolicies({
             </Button>
           )}
         </div>
-      </header>
+      </div>
 
       {!canManage ? (
         <section className={styles.emptyCard}>
@@ -85,13 +71,13 @@ export function EvaluationPolicies({
         <section className={styles.card} aria-labelledby="active-policy-title">
           <div className={styles.cardHeader}>
             <div>
-              <p className={styles.eyebrow}>Reglas de calificación vigentes</p>
-              <h2 id="active-policy-title" className={styles.cardTitle}>
+              <p className={styles.eyebrow}>Reglas vigentes</p>
+              <h3 id="active-policy-title" className={styles.cardTitle}>
                 {active.name}
-              </h2>
+              </h3>
               <p className={styles.cardCode}>{active.policyCode}</p>
             </div>
-            <Badge variant="success">Vigente · versión {active.versionNumber}</Badge>
+            <span className={styles.activePill}>Vigente · versión {active.versionNumber}</span>
           </div>
 
           <dl className={styles.stats}>
@@ -125,8 +111,8 @@ export function EvaluationPolicies({
             </p>
             {supportsFourPeriodAverage(active) && (
               <p className={styles.note}>
-                Los cuatro períodos tienen el mismo peso. Publicar las notas de una materia no emite
-                la boleta: el tutor revisa y publica el cierre de la sección.
+                Los cuatro períodos tienen el mismo peso. El boletín final sale cuando el tutor
+                aprueba el cierre de la sección.
               </p>
             )}
           </div>
@@ -143,42 +129,34 @@ export function EvaluationPolicies({
       )}
 
       {canManage && history.length > 0 && (
-        <section className="flex flex-col gap-3" aria-labelledby="policy-history-title">
-          <div className={styles.sectionHeading}>
-            <h2 id="policy-history-title">Historial de reglas</h2>
-            <span>Versiones anteriores conservadas para consulta</span>
+        <section className={styles.card} aria-labelledby="policy-history-title">
+          <div>
+            <h3 id="policy-history-title" className={styles.cardTitle}>
+              Historial de reglas
+            </h3>
+            <p className={styles.cardCode}>Versiones anteriores, solo para consulta.</p>
           </div>
-          <div className={styles.grid}>
-            {history.map((p) => (
-              <article key={p.id} className={styles.historyCard}>
-                <div className={styles.cardHeader}>
-                  <div>
-                    <h3 className={styles.cardTitle}>{p.name}</h3>
-                    <p className={styles.cardCode}>{p.policyCode}</p>
-                  </div>
-                  <Badge variant={p.isValidatedWithPilotSchool ? "success" : "secondary"}>
-                    {p.isValidatedWithPilotSchool
-                      ? "Revisión registrada"
-                      : "Sin registro de revisión"}
-                  </Badge>
+          <ul className={styles.history} key={list.page}>
+            {list.rows.map((policy, index) => (
+              <li key={policy.id} style={{ animationDelay: `${index * 30}ms` }}>
+                <div className={styles.historyName}>
+                  <strong>{policy.name}</strong>
+                  <span>{policy.policyCode}</span>
                 </div>
-                <div className={styles.historyMeta}>
-                  <span className={styles.historyMetaItem}>
-                    <Hash className="size-4" aria-hidden="true" />
-                    Versión {p.versionNumber}
-                  </span>
-                  <span className={styles.historyMetaItem}>
-                    <Target className="size-4" aria-hidden="true" />
-                    Mínima {p.minPassingScore}
-                  </span>
-                  <span className={styles.historyMetaItem}>
-                    <CalendarDays className="size-4" aria-hidden="true" />
-                    {yearCode(p.academicYearId)}
-                  </span>
-                </div>
-              </article>
+                <span className={styles.historyMeta}>Versión {policy.versionNumber}</span>
+                <span className={styles.historyMeta}>Mínima {policy.minPassingScore}</span>
+              </li>
             ))}
-          </div>
+          </ul>
+          {list.pages > 1 && (
+            <SchoolPagination
+              variant="school"
+              page={list.page}
+              pages={list.pages}
+              total={list.total}
+              onPage={setPage}
+            />
+          )}
         </section>
       )}
 

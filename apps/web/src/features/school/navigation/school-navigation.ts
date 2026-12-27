@@ -26,6 +26,8 @@ export interface SchoolNavItem {
   requiredRole?: string;
   /** Módulo comercial del que depende: si el colegio no lo contrató, la pestaña no existe. */
   module?: SchoolModuleCode;
+  /** Protege la ruta (permiso y módulo) sin salir en el menú: se abre desde otra pantalla. */
+  offMenu?: boolean;
   description?: string;
 }
 export const SCHOOL_NAV_SECTIONS = {
@@ -175,6 +177,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     requiredRole: "InstitutionAdmin",
   },
   {
+    // Pestaña Calificación de Configuración.
     tab: "settings",
     href: "/settings/policies",
     module: "grading",
@@ -182,6 +185,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     icon: "clipboardCheck",
     group: "Ajustes",
     permission: "institution.academic.manage",
+    offMenu: true,
   },
   {
     tab: "moodle",
@@ -200,6 +204,7 @@ export function getSchoolNavigationItems(
 ): AppSidebarNavItem[] {
   return SCHOOL_NAV_ITEMS.filter(
     (item) =>
+      !item.offMenu &&
       (!item.permission || permissions.includes(item.permission)) &&
       (!item.requiredRole || roles.some((role) => role.code === item.requiredRole)) &&
       (!item.module || !isModuleHidden(modules, item.module)),

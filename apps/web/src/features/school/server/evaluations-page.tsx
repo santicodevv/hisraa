@@ -4,6 +4,8 @@ import { schoolViewKey, getSchoolCapabilities } from "./school-context";
 import { headers } from "next/headers";
 import { SchoolPageAccess } from "@/components/school/school-page-access";
 import { EvaluationsWorkspace } from "@/features/school/evaluations/components/evaluations-workspace";
+import { SettingsFrame } from "@/features/school/settings/components/settings-frame";
+import { settingsTabs } from "@/features/school/settings/schemas/settings-tabs";
 import { serverApiFetch } from "@/lib/api/server-api";
 import type {
   AcademicStructureOverviewDto,
@@ -139,6 +141,31 @@ export async function SchoolEvaluationsPage({ path = [] }: { path?: string[] } =
     (gradingRes && !gradingRes.ok ? gradingRes.problem : null) ??
     (reportCardsRes && !reportCardsRes.ok ? reportCardsRes.problem : null);
 
+  const workspace =
+    session && contextResult?.ok ? (
+      <EvaluationsWorkspace
+        key={schoolViewKey(
+          path,
+          academicRes?.ok ? academicRes.data : null,
+          gradingRes?.ok ? gradingRes.data : null,
+          attendanceRes?.ok ? attendanceRes.data : null,
+          reportCardsRes?.ok ? reportCardsRes.data : null,
+        )}
+        path={path}
+        initialAcademicOverview={academicRes?.ok ? academicRes.data : EMPTY_ACADEMIC}
+        initialAttendance={attendanceRes?.ok ? attendanceRes.data : EMPTY_ATTENDANCE}
+        initialGrading={gradingRes?.ok ? gradingRes.data : EMPTY_GRADING}
+        initialReportCards={reportCardsRes?.ok ? reportCardsRes.data : EMPTY_REPORT_CARDS}
+        initialProblem={initialProblem}
+        csrfToken={session.csrfToken}
+        canRecordAttendance={canRecordAttendance}
+        canRecordGrades={canRecordGrades}
+        canApproveGrades={canApproveGrades}
+        canPublishReportCards={canPublishReportCards}
+        canManagePolicies={canManagePolicies}
+      />
+    ) : null;
+
   return (
     <SchoolPageAccess
       session={session}
@@ -150,28 +177,14 @@ export async function SchoolEvaluationsPage({ path = [] }: { path?: string[] } =
       }
       contextResult={contextResult}
     >
-      {session && contextResult?.ok ? (
-        <EvaluationsWorkspace
-          key={schoolViewKey(
-            path,
-            academicRes?.ok ? academicRes.data : null,
-            gradingRes?.ok ? gradingRes.data : null,
-            attendanceRes?.ok ? attendanceRes.data : null,
-            reportCardsRes?.ok ? reportCardsRes.data : null,
-          )}
-          path={path}
-          initialAcademicOverview={academicRes?.ok ? academicRes.data : EMPTY_ACADEMIC}
-          initialAttendance={attendanceRes?.ok ? attendanceRes.data : EMPTY_ATTENDANCE}
-          initialGrading={gradingRes?.ok ? gradingRes.data : EMPTY_GRADING}
-          initialReportCards={reportCardsRes?.ok ? reportCardsRes.data : EMPTY_REPORT_CARDS}
-          initialProblem={initialProblem}
-          csrfToken={session.csrfToken}
-          canRecordAttendance={canRecordAttendance}
-          canRecordGrades={canRecordGrades}
-          canApproveGrades={canApproveGrades}
-          canPublishReportCards={canPublishReportCards}
-          canManagePolicies={canManagePolicies}
-        />
+      {workspace ? (
+        path[0] === "settings" ? (
+          <SettingsFrame active="grading" tabs={settingsTabs(permissions, modules)}>
+            {workspace}
+          </SettingsFrame>
+        ) : (
+          workspace
+        )
       ) : null}
     </SchoolPageAccess>
   );

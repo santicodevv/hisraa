@@ -71,14 +71,14 @@ describe("configuración del colegio", () => {
     const result = await html();
     expect(result).toContain("Colegio de prueba");
     expect(result).toContain("Guardar cambios");
-    expect(result).toContain("Reglas de calificación");
+    expect(result).toContain("Calificación");
     expect(result).toContain('href="/settings/policies"');
     expect(result).not.toContain('href="/members"');
     expect(result).not.toContain("Permisos");
     expect(mocks.api).toHaveBeenCalledWith("/api/tenant/settings/profile");
   });
 
-  it("oculta Reglas de calificación si el colegio no tiene el módulo de evaluación", async () => {
+  it("oculta la pestaña Calificación si el colegio no tiene el módulo de evaluación", async () => {
     mocks.capabilities.mockResolvedValue({
       ok: true,
       data: {
@@ -94,7 +94,7 @@ describe("configuración del colegio", () => {
       },
     });
     const result = await html();
-    expect(result).not.toContain("Reglas de calificación");
+    expect(result).not.toContain("Calificación");
     expect(result).not.toContain('href="/settings/policies"');
   });
 
@@ -125,7 +125,24 @@ describe("configuración del colegio", () => {
     expect(mocks.api).not.toHaveBeenCalled();
   });
 
-  it("en herramientas no consulta el perfil", async () => {
+  it("la pestaña Boletín usa el perfil y desaparece sin su módulo", async () => {
+    mocks.capabilities.mockResolvedValue({
+      ok: true,
+      data: {
+        modules: [{ code: "reportcards", name: "Boletines", canRead: true, canWrite: true }],
+      },
+    });
+    const result = await html(false, "report-cards");
+    expect(result).toContain("Encabezado del boletín");
+    expect(result).toContain("Calle 1");
+    mocks.capabilities.mockResolvedValue({ ok: true, data: { modules: [] } });
+    const without = await html(false, "report-cards");
+    expect(without).not.toContain("Encabezado del boletín");
+    expect(without).not.toContain("section=report-cards");
+    expect(without).toContain("Datos de contacto");
+  });
+
+  it("en módulos no consulta el perfil y acepta el enlace anterior", async () => {
     expect(await html(false, "tools")).toContain("Calificaciones");
     expect(mocks.capabilities).toHaveBeenCalledTimes(1);
     expect(mocks.api).not.toHaveBeenCalled();

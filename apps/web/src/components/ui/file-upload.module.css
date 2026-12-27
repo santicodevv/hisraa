@@ -77,7 +77,7 @@
     transform 120ms var(--ease-school-out);
 }
 .nativeInput:focus-visible ~ .row .choose {
-  outline: 2px solid var(--color-school-ink);
+  outline: 2px solid #38bdf8;
   outline-offset: 3px;
 }
 .nativeInput[aria-invalid="true"] ~ .row .choose {

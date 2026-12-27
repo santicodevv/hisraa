@@ -22,11 +22,12 @@ import {
   toUpdateInstitutionProfileRequest,
   type InstitutionProfileFormValues,
 } from "../schemas/settings-profile-schemas";
+import { useLeaveGuard } from "./use-leave-guard";
 import { readImageSize, validateInstitutionLogoSize } from "../lib/institution-logo-rules";
 
 const LOGO_LABELS: Record<InstitutionLogoVariant, string> = {
-  full: "Logo grande",
-  compact: "Logo del menú compacto",
+  full: "Logo",
+  compact: "Logo compacto",
 };
 
 interface UseSchoolProfileParams {
@@ -59,6 +60,7 @@ export function useSchoolProfile({ initialProfile, csrfToken }: UseSchoolProfile
     values.contactEmail.trim() !== (profile.contactEmail ?? "") ||
     values.phone.trim() !== (profile.phone ?? "") ||
     values.address.trim() !== (profile.address ?? "");
+  useLeaveGuard(isDirty);
 
   function updateField<K extends keyof InstitutionProfileFormValues>(
     field: K,
@@ -171,7 +173,6 @@ export function useSchoolProfile({ initialProfile, csrfToken }: UseSchoolProfile
     setLogoBusy(null);
 
     if (!result.ok) {
-      setProblem(result.problem);
       setFeedback({ tone: "error", ...result.problem, status: result.status });
       return;
     }
@@ -192,7 +193,6 @@ export function useSchoolProfile({ initialProfile, csrfToken }: UseSchoolProfile
     setLogoBusy(null);
 
     if (!result.ok) {
-      setProblem(result.problem);
       setFeedback({ tone: "error", ...result.problem, status: result.status });
       return;
     }

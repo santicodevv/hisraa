@@ -3,7 +3,7 @@
 @custom-variant school (&:where(.school-theme, .school-theme *));
 
 @theme static {
-  --color-school-ink: #000000;
+  --color-school-ink: #0f172a;
   --color-school-secondary: #5c6068;
   --color-school-muted: #7f8790;
   --color-school-border: #e5e7eb;

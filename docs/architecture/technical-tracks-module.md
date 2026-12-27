@@ -3,7 +3,7 @@
 **Ticket:** KNO-60
 **Creado:** 19 de diciembre de 2026
 **Última actualización:** 26 de diciembre de 2026
-**Estado general:** 🟢 En marcha. Fases P, 0, 1, 2, 3 y 4 terminadas; Fase 5 en revisión.
+**Estado general:** 🟢 En marcha. Todas las fases (P y 0 a 5) terminadas.
 
 ---
 
@@ -30,7 +30,7 @@
 | 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | #114 | ✅ Terminada   | 1          |
 | 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | #115 | ✅ Terminada   | 2          |
 | 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | #116 | ✅ Terminada   | 3          |
-| 5    | Boletín, promoción y resultados      | `feat/KNO-60-technical-results`       | #117 | 👀 En revisión | 4          |
+| 5    | Boletín, promoción y resultados      | `feat/KNO-60-technical-results`       | #117 | ✅ Terminada   | 4          |
 
 > La fase **P** es el trabajo ya hecho de Carga docente (plan por grado, pestañas, tabla "Por docente", menú "⋯"). Está terminado en local pero **no se ha subido**. Se sube primero para no mezclarlo con lo nuevo.
 
@@ -488,3 +488,4 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | 2026-12-23 | Fase 4 implementada: el docente ve, califica, publica y pasa asistencia a su clase técnica en una sola lista, con la sección de cada estudiante. Guardian aprobado. Probada en el navegador como docente, con y sin el módulo, en una base de datos temporal. PR #116 abierto. |
 | 2026-12-26 | Fase 4 mergeada (#116). |
 | 2026-12-26 | Fase 5 implementada: pantalla nueva de Boletines por período, PDF con logo y módulos técnicos, y promoción, recuperaciones y pendientes solo con la técnica de cada estudiante. La auditoría de seguridad encontró que dos docentes de un módulo compartido entre técnicas podían ver recuperaciones ajenas; corregido y con prueba. Guardian aprobado. Probada en el navegador como tutor, dirección y secretaría en una base de datos temporal. PR #117 abierto. |
+| 2026-12-26 | Fase 5 mergeada (#117). |

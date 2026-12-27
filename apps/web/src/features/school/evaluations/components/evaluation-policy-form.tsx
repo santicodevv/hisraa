@@ -139,8 +139,8 @@ export function EvaluationPolicyForm({ state: s, onClose }: EvaluationPolicyForm
       </SchoolFormField>
 
       <p className={styles.notice}>
-        Se suman las notas P1, P2, P3 y P4 y se divide entre cuatro. El tutor debe revisar y
-        publicar los boletines finales por separado.
+        Se suman las notas P1, P2, P3 y P4 y se divide entre cuatro. El tutor revisa y aprueba el
+        boletín final por separado.
       </p>
 
       <SchoolFormField

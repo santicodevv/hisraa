@@ -1500,6 +1500,6 @@
   outline: none;
 }
 .clickableRow:has(.rowLink:focus-visible) {
-  outline: 2px solid var(--color-school-ink);
+  outline: 2px solid #38bdf8;
   outline-offset: -2px;
 }

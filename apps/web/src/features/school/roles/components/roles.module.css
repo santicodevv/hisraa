@@ -78,7 +78,7 @@
 }
 
 .cardTitleButton:focus-visible {
-  outline: 2px solid var(--color-school-ink);
+  outline: 2px solid #38bdf8;
   outline-offset: 4px;
   border-radius: 4px;
 }
@@ -232,7 +232,7 @@
 }
 
 .groupToggleButton:focus-visible {
-  outline: 2px solid var(--color-school-ink);
+  outline: 2px solid #38bdf8;
   outline-offset: 2px;
   border-radius: 4px;
 }
