@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 export function useUnsavedChanges(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return;
@@ -9,5 +9,8 @@ export function useUnsavedChanges(dirty: boolean) {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
-  return () => !dirty || window.confirm("Hay cambios sin guardar. ¿Desea salir y descartarlos?");
+  return useCallback(
+    () => !dirty || window.confirm("Hay cambios sin guardar. ¿Desea salir y descartarlos?"),
+    [dirty],
+  );
 }
