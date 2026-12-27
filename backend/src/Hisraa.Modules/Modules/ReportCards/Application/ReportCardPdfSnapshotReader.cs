@@ -1,17 +1,20 @@
 using System.Text.Json;
 using Hisraa.Modules.Modules.Grading.Contracts;
-using Hisraa.Modules.Modules.ReportCards.Infrastructure;
+using Hisraa.Modules.Modules.ReportCards.Contracts;
 using Hisraa.SharedKernel.Results;
 
 namespace Hisraa.Modules.Modules.ReportCards.Application;
 
+internal sealed record ReportCardSnapshotRow(Guid SubjectId, bool IsTechnical, ReportCardRowDto Row);
+
 internal sealed record ReportCardPdfSnapshotContent(
-    IReadOnlyList<ReportCardPdfSubjectRow> Rows,
+    IReadOnlyList<ReportCardSnapshotRow> Rows,
     decimal OverallAverage,
     string? StudentFullName,
     string? StudentCode,
     string? AcademicYearName,
-    string? SectionLabel);
+    string? SectionLabel,
+    string? TechnicalTrackName);
 
 internal static class ReportCardPdfSnapshotReader
 {
@@ -37,7 +40,7 @@ internal static class ReportCardPdfSnapshotReader
             var payload = JsonSerializer.Deserialize<SnapshotPayload>(payloadJson, Options);
             if (payload is null) return Unsupported();
 
-            var rows = new List<ReportCardPdfSubjectRow>();
+            var rows = new List<ReportCardSnapshotRow>();
             var scores = new List<decimal>();
             if (payload.Kind == "AnnualFinal")
             {
@@ -60,10 +63,8 @@ internal static class ReportCardPdfSnapshotReader
                         result.FinalScore != GradingWorkflowRules.Average(result.PeriodScores.Values))
                         return Unsupported();
 
-                    rows.Add(new(subject.SubjectName,
-                        Format(result.PeriodScores["P1"]), Format(result.PeriodScores["P2"]),
-                        Format(result.PeriodScores["P3"]), Format(result.PeriodScores["P4"]),
-                        Format(result.FinalScore.Value), result.FinalScore.Value >= minimum ? "Aprobada" : "Pendiente"));
+                    rows.Add(new(subject.SubjectId, subject.IsTechnical, new(subject.SubjectName, result.PeriodScores["P1"], result.PeriodScores["P2"],
+                        result.PeriodScores["P3"], result.PeriodScores["P4"], result.FinalScore, result.FinalScore.Value >= minimum)));
                     scores.Add(result.FinalScore.Value);
                 }
             }
@@ -75,8 +76,7 @@ internal static class ReportCardPdfSnapshotReader
                     if (subject is null || string.IsNullOrWhiteSpace(subject.SubjectName) || subject.NumericScore is not (>= 0 and <= 100))
                         return Unsupported();
                     var score = subject.NumericScore.Value;
-                    rows.Add(new(subject.SubjectName, "—", "—", "—", "—", Format(score),
-                        score >= minimum ? "Aprobada" : "Pendiente"));
+                    rows.Add(new(subject.SubjectId, false, new(subject.SubjectName, null, null, null, null, score, score >= minimum)));
                     scores.Add(score);
                 }
             }
@@ -84,7 +84,8 @@ internal static class ReportCardPdfSnapshotReader
 
             return Result.Success(new ReportCardPdfSnapshotContent(rows,
                 GradingWorkflowRules.Average(scores), payload.Student?.StudentFullName ?? payload.StudentFullName,
-                payload.Student?.StudentCode ?? payload.StudentCode, payload.AcademicYearName, payload.SectionLabel));
+                payload.Student?.StudentCode ?? payload.StudentCode, payload.AcademicYearName, payload.SectionLabel,
+                payload.Student?.TechnicalTrackName));
         }
         catch (JsonException)
         {
@@ -92,15 +93,13 @@ internal static class ReportCardPdfSnapshotReader
         }
     }
 
-    private static string Format(decimal value) => value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-
     private static Result<ReportCardPdfSnapshotContent> Unsupported() => Result.Failure<ReportCardPdfSnapshotContent>(
         Error.Conflict("ReportCard.UnsupportedSnapshotFormat", "El formato de esta boleta histórica no permite generar un PDF completo. Sus datos originales se conservan."));
 
     private sealed record PolicyPayload(decimal? MinPassingScore);
-    private sealed record SubjectPayload(Guid SubjectId, string? SubjectName, decimal? NumericScore);
+    private sealed record SubjectPayload(Guid SubjectId, string? SubjectName, decimal? NumericScore, bool IsTechnical = false);
     private sealed record AnnualScorePayload(Guid SubjectId, IReadOnlyDictionary<string, decimal>? PeriodScores, decimal? FinalScore);
-    private sealed record AnnualStudentPayload(string? StudentFullName, string? StudentCode, IReadOnlyList<AnnualScorePayload>? Subjects);
+    private sealed record AnnualStudentPayload(string? StudentFullName, string? StudentCode, IReadOnlyList<AnnualScorePayload>? Subjects, string? TechnicalTrackName = null);
     private sealed record SnapshotPayload(string? Kind, AnnualStudentPayload? Student,
         IReadOnlyList<SubjectPayload>? Subjects, string? StudentFullName, string? StudentCode,
         string? AcademicYearName, string? SectionLabel);

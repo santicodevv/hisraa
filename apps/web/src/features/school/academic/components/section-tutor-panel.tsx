@@ -29,8 +29,8 @@ export function SectionTutorPanel({
     >
       <p className="text-school-small text-school-secondary">
         Cada sección tiene un único tutor por año escolar. El tutor es el encargado del curso y
-        decide la promoción de sus estudiantes. Revisa las finales cuando todas las materias
-        publican P1–P4 y aprueba su publicación en Boletas.
+        decide la promoción de sus estudiantes. Escribe la observación de cada boletín y, con los
+        cuatro períodos publicados, aprueba la final en Boletines.
       </p>
       {s.problem && <ProblemAlert problem={s.problem} />}
       {!s.loading && !s.loaded && (

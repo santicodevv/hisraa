@@ -8,7 +8,7 @@ import { SchoolTechnicalClassPage } from "@/features/school/server/technical-cla
 import { SchoolPendingExamsPage } from "@/features/school/server/pending-exams-page";
 import { SchoolAcademicPage } from "@/features/school/server/academic-page";
 import { SchoolEvaluationsPage } from "@/features/school/server/evaluations-page";
-import { SchoolFinalReviewPage } from "@/features/school/server/final-review-page";
+import { SchoolReportCardsPage } from "@/features/school/server/report-cards-page";
 import { SchoolSettingsPage } from "@/features/school/server/settings-page";
 type RouteProps = {
   params: Promise<{ path: string[] }>;
@@ -18,6 +18,7 @@ type RouteProps = {
     section?: string | string[];
     tab?: string | string[];
     subject?: string | string[];
+    period?: string | string[];
   }>;
 };
 async function SchoolRouteContent({ params, searchParams }: RouteProps) {
@@ -76,9 +77,12 @@ async function SchoolRouteContent({ params, searchParams }: RouteProps) {
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(view)))
   ) {
     const search = await searchParams;
-    const requestedPage = Number(search?.page);
-    const page = Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage)) : 1;
-    return <SchoolFinalReviewPage sectionId={view ?? null} page={page} />;
+    return (
+      <SchoolReportCardsPage
+        sectionId={view ?? null}
+        period={typeof search?.period === "string" ? search.period : undefined}
+      />
+    );
   }
   if (
     area === "settings" &&

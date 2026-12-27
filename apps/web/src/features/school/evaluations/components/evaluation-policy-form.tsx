@@ -140,7 +140,7 @@ export function EvaluationPolicyForm({ state: s, onClose }: EvaluationPolicyForm
 
       <p className={styles.notice}>
         Se suman las notas P1, P2, P3 y P4 y se divide entre cuatro. El tutor debe revisar y
-        publicar las boletas por separado.
+        publicar los boletines finales por separado.
       </p>
 
       <SchoolFormField
@@ -163,7 +163,7 @@ export function EvaluationPolicyForm({ state: s, onClose }: EvaluationPolicyForm
         <div className={styles.advancedBody}>
           <p className={styles.advancedText}>
             La versión permite conservar reglas anteriores. Crear una versión nueva puede requerir
-            volver a publicar los períodos y revisar el cierre; las boletas ya emitidas no se
+            volver a publicar los períodos y revisar el cierre; los boletines ya emitidos no se
             sobrescriben.
           </p>
           <SchoolFormField

@@ -69,7 +69,7 @@ const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     description: "Calificaciones y evaluaciones",
     href: COURSES_HREF,
     icon: "chart-column",
-    keywords: ["notas", "calificaciones", "evaluaciones", "boletas"],
+    keywords: ["notas", "calificaciones", "evaluaciones", "boletas", "boletines"],
     permission: "institution.grading.read",
     module: "grading",
     requiresCourses: true,

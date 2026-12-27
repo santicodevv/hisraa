@@ -33,6 +33,8 @@ export interface TechnicalClassStudentDto {
 export interface TechnicalClassDetailDto {
   class: TechnicalClassDto;
   students: TechnicalClassStudentDto[];
+  /** Secciones de donde vienen los estudiantes, también con el año cerrado: las recuperaciones van por sección. */
+  sections: { sectionId: string; sectionCode: string }[];
 }
 
 export function technicalClassHref(teacherAssignmentId: string) {

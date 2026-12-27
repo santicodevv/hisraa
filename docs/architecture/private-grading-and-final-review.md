@@ -2,6 +2,8 @@
 
 Estado: implementado y verificado con pruebas automatizadas; migración local aplicada. La revisión visual en navegador permanece pendiente. Decisión: [ADR-0009](../decisions/0009-private-grading-and-section-tutor.md). Esta guía sustituye el circuito anterior de aprobación individual para el nuevo cierre anual; no elimina sus datos históricos.
 
+> Desde el 26/12/2026 el boletín se entrega por período y la administración del colegio ve las notas publicadas: [ADR-0010](../decisions/0010-report-cards-per-period.md) sustituye la privacidad anual que describe esta guía.
+
 ## Responsabilidades
 
 El docente trabaja con sus asignaciones reales de materia y sección. Consultar o registrar notas requiere una membresía activa y ser propietario de la carga correspondiente. El colegio se obtiene del subdominio y de la sesión; nunca se selecciona mediante un `TenantId` del navegador.

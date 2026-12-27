@@ -3,7 +3,6 @@ import { getTeacherGrades, publishGradingPeriod, saveTeacherGrades } from "./gra
 import {
   approveFinalReview,
   getFinalReview,
-  getTutoredSections,
   publishFinalReportCards,
 } from "../../report-cards/api/final-review-api";
 const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
@@ -41,10 +40,6 @@ describe("contratos BFF de publicación y revisión", () => {
     );
   });
   it("la final usa sección y huella del servidor, con aprobación separada", async () => {
-    await getTutoredSections();
-    expect(mocks.fetch).toHaveBeenLastCalledWith("tenant/report-cards/tutored-sections", {
-      signal: undefined,
-    });
     await getFinalReview("section");
     expect(mocks.fetch).toHaveBeenLastCalledWith(
       "tenant/report-cards/final-review?sectionId=section",

@@ -10,20 +10,11 @@ export interface PendingFinalPublicationDto {
   reason: string;
 }
 
-export interface TutoredSectionDto {
-  sectionId: string;
-  academicYearId: string;
-  academicYearName: string;
-  sectionLabel: string;
-  canReview: boolean;
-  missingPublicationsCount: number;
-  blockedReason: string | null;
-  pendingPublications: PendingFinalPublicationDto[];
-}
 export interface FinalSubjectDto {
   subjectId: string;
   subjectCode: string;
   subjectName: string;
+  isTechnical?: boolean;
 }
 export interface FinalSubjectScoreDto {
   subjectId: string;
@@ -36,6 +27,7 @@ export interface FinalStudentDto {
   studentCode: string;
   studentFullName: string;
   subjects: FinalSubjectScoreDto[];
+  technicalTrackName?: string | null;
 }
 export interface FinalReviewWorkspaceDto {
   sectionId: string;

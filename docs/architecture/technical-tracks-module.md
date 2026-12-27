@@ -2,8 +2,8 @@
 
 **Ticket:** KNO-60
 **Creado:** 19 de diciembre de 2026
-**Última actualización:** 23 de diciembre de 2026
-**Estado general:** 🟢 En marcha. Fases P, 0, 1, 2 y 3 terminadas; Fase 4 en revisión.
+**Última actualización:** 26 de diciembre de 2026
+**Estado general:** 🟢 En marcha. Fases P, 0, 1, 2, 3 y 4 terminadas; Fase 5 en revisión.
 
 ---
 
@@ -29,8 +29,8 @@
 | 1    | Catálogo de técnicas y su plan       | `feat/KNO-60-technical-tracks-catalog` | #111 | ✅ Terminada   | 0          |
 | 2    | Técnica del estudiante               | `feat/KNO-60-student-technical-track` | #114 | ✅ Terminada   | 1          |
 | 3    | Grupos técnicos y carga docente      | `feat/KNO-60-technical-groups`        | #115 | ✅ Terminada   | 2          |
-| 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | #116 | 👀 En revisión | 3          |
-| 5    | Boletín, promoción y resultados      | `feat/KNO-60-technical-results`       | —    | ⬜ Pendiente   | 4          |
+| 4    | Calificaciones y asistencia técnicas | `feat/KNO-60-technical-classes`       | #116 | ✅ Terminada   | 3          |
+| 5    | Boletín, promoción y resultados      | `feat/KNO-60-technical-results`       | —    | 👀 En revisión | 4          |
 
 > La fase **P** es el trabajo ya hecho de Carga docente (plan por grado, pestañas, tabla "Por docente", menú "⋯"). Está terminado en local pero **no se ha subido**. Se sube primero para no mezclarlo con lo nuevo.
 
@@ -417,18 +417,25 @@ new("technical", "Técnicas (politécnico)", ["academic", "enrollments"], true)
 
 **Backend**
 
-- [ ] Boletín (pantalla y PDF) con `StudentSubjects`, incluido el bloque "Módulos técnicos — <técnica>"
-- [ ] Revisión final con `StudentSubjects`
-- [ ] Promoción: resultados con `StudentSubjects`; `TechnicalFailureRepeats` solo para su técnica
-- [ ] Recuperaciones y exámenes pendientes con `StudentSubjects`
-- [ ] Detalle del curso: resumen "Técnicas en este curso"
-- [ ] **Pruebas clave:** dos estudiantes de la misma sección con técnicas distintas, cada uno evaluado solo por la suya; quien reprueba otra técnica no repite
+- [x] Boletín (pantalla y PDF) con las materias de cada estudiante, incluido el bloque "Módulos técnicos — <técnica>"
+- [x] Revisión final con las materias de cada estudiante
+- [x] Promoción: resultados con las materias de cada estudiante; `TechnicalFailureRepeats` solo para su técnica
+- [x] Recuperaciones y exámenes pendientes con las materias de cada estudiante
+- [x] Detalle del curso: resumen "Técnicas en este curso"
+- [x] **Pruebas clave:** dos estudiantes de la misma sección con técnicas distintas, cada uno evaluado solo por la suya; quien reprueba otra técnica no repite
 
 **Portal**
 
-- [ ] Bloque técnico en el boletín
-- [ ] Resumen de técnicas en el detalle del curso
-- [ ] La regla de técnica en Promoción, solo con el módulo activo
+- [x] Bloque técnico en el boletín
+- [x] Resumen de técnicas en el detalle del curso
+- [x] La regla de técnica en Promoción, solo con el módulo activo
+
+**Decisiones de la fase**
+
+- El boletín se entrega **por período** y al final el completo, aprobado por el tutor ([ADR-0010](../decisions/0010-report-cards-per-period.md)).
+- Si un módulo técnico también se imparte como materia de la sección, cuenta una sola vez.
+- Las recuperaciones de un módulo técnico las registra su docente desde la clase técnica, por sección, y solo para los estudiantes de su técnica. Si la sección ya imparte esa materia, manda el docente de la sección.
+- Con el módulo apagado, el docente técnico deja de ver esas recuperaciones y exámenes pendientes; la administración los conserva.
 
 **Listo cuando:** el boletín y la promoción de cada estudiante incluyen solo las técnicas que cursa. Esta fase es la más delicada, porque toca la promoción.
 
@@ -479,3 +486,5 @@ Mientras no se respondan, se usa el **supuesto** indicado.
 | 2026-12-23 | Fase 3 implementada: grupos técnicos, docente por módulo y pestaña "Técnicas" en Carga docente. Guardian aprobado y probada en el navegador con tbccaminando (datos de prueba retirados), con y sin el módulo. PR #115 abierto. |
 | 2026-12-23 | Fase 3 mergeada (#115). |
 | 2026-12-23 | Fase 4 implementada: el docente ve, califica, publica y pasa asistencia a su clase técnica en una sola lista, con la sección de cada estudiante. Guardian aprobado. Probada en el navegador como docente, con y sin el módulo, en una base de datos temporal. PR #116 abierto. |
+| 2026-12-26 | Fase 4 mergeada (#116). |
+| 2026-12-26 | Fase 5 implementada: pantalla nueva de Boletines por período, PDF con logo y módulos técnicos, y promoción, recuperaciones y pendientes solo con la técnica de cada estudiante. La auditoría de seguridad encontró que dos docentes de un módulo compartido entre técnicas podían ver recuperaciones ajenas; corregido y con prueba. Guardian aprobado. Probada en el navegador como tutor, dirección y secretaría en una base de datos temporal. |

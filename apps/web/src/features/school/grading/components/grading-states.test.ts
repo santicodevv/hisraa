@@ -3,8 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { GradingPanel } from "./grading-panel";
 import { gradingData } from "../tests/grading-test-data";
-import { FinalReviewWorkspace } from "../../report-cards/components/final-review-workspace";
-import { finalData, finalSnapshot } from "../../report-cards/tests/final-review-test-data";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 describe("interfaces de calificaciones y cierre final", () => {
   it("no expone una nota ni su historial de una fila con propiedad bloqueada", () => {
@@ -22,18 +20,6 @@ describe("interfaces de calificaciones y cierre final", () => {
     expect(html).toContain("Sin acceso");
     expect(html).not.toContain('type="number"');
     expect(html).not.toContain(">88<");
-  });
-  it("una rectificación mantiene historial consultable sin abrir revisión actual ni aprobación", () => {
-    const data = finalData();
-    data.workspace!.canReview = false;
-    data.workspace!.snapshots = [finalSnapshot()];
-    data.workspace!.students[0].studentFullName = "Nombre nuevo restringido";
-    const html = renderToStaticMarkup(createElement(FinalReviewWorkspace, { data }));
-    expect(html).toContain("Boletas finales publicadas");
-    expect(html).toContain("Consultar boleta");
-    expect(html).toContain("Ángel Pérez");
-    expect(html).not.toContain("Nombre nuevo restringido");
-    expect(html).not.toContain("Revisar materias");
   });
   it("el docente captura el período en una planilla paginada de diez filas", () => {
     const html = renderToStaticMarkup(createElement(GradingPanel, { data: gradingData() }));
@@ -73,28 +59,5 @@ describe("interfaces de calificaciones y cierre final", () => {
     expect(html.match(/type="number"[^>]*disabled=""/g)).toHaveLength(10);
     expect(html).toContain("Publicada");
     expect(html).not.toContain("Guardar notas");
-  });
-  it("el gate impide mostrar notas nuevas aunque un payload defectuoso las incluya", () => {
-    const data = finalData();
-    data.workspace!.canReview = false;
-    data.workspace!.canApprove = true;
-    data.workspace!.canPublish = true;
-    const html = renderToStaticMarkup(createElement(FinalReviewWorkspace, { data }));
-    expect(html).toContain("La sección aún no está lista");
-    expect(html).not.toContain("Ángel Pérez");
-    expect(html).not.toContain("Revisar materias");
-    expect(html).not.toContain("Aprobar revisión final");
-  });
-  it("la revisión final está paginada y sus acciones son diferentes", () => {
-    const data = finalData();
-    data.workspace!.approvedReviewId = "review";
-    data.workspace!.canApprove = false;
-    data.workspace!.canPublish = true;
-    const html = renderToStaticMarkup(createElement(FinalReviewWorkspace, { data }));
-    expect(html.match(/<li /g)).toHaveLength(10);
-    expect(html).toContain("Revisión aprobada");
-    expect(html).toContain("Publicar boletas finales");
-    expect(html).toContain("Página 1 de 3");
-    expect(html).not.toContain('type="number"');
   });
 });

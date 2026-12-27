@@ -10,7 +10,6 @@ import type { ProblemDetails } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { AttendancePanel } from "../../attendance/components/attendance-panel";
 import { placementStudentsLabel } from "../../enrollments/schemas/placement-schemas";
-import { GradingPanel } from "../../grading/components/grading-panel";
 import { useCourseDetail } from "../hooks/use-course-detail";
 import {
   COURSES_HREF,
@@ -25,6 +24,7 @@ import {
   type TechnicalClassDetailDto,
 } from "../schemas/technical-class";
 import { CoursePromotionPagination } from "./course-promotion-pagination";
+import { TechnicalClassGrading } from "./technical-class-grading";
 import styles from "./courses.module.css";
 
 export interface TechnicalClassWorkspaceProps {
@@ -142,14 +142,11 @@ export function TechnicalClassWorkspace({
             onDirtyChange={s.setUnsaved}
           />
         ) : current === "grading" ? (
-          <GradingPanel
-            data={{
-              assignmentId: item.teacherAssignmentId,
-              workspace: grading.initial?.workspace ?? null,
-              initialProblem: grading.initial?.problem ?? null,
-              canRead: grading.canRead,
-              csrfToken,
-            }}
+          <TechnicalClassGrading
+            detail={detail}
+            grading={grading}
+            csrfToken={csrfToken}
+            confirmDiscard={s.confirmDiscard}
             onDirtyChange={s.setUnsaved}
           />
         ) : (

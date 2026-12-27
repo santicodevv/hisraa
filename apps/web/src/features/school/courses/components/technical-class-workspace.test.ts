@@ -104,6 +104,11 @@ describe("detalle de una clase técnica", () => {
     expect(html(technical as typeof workspace)).toContain('data-label="Sección"');
     expect(html(workspace)).not.toContain('data-label="Sección"');
   });
+  it("la recuperación se elige junto a los períodos", () => {
+    const html = renderClass("tab=grading");
+    expect(html).toContain("Períodos (P1–P4)");
+    expect(html).toContain("Recuperación");
+  });
   it("explica cuando la clase no existe o no es suya", () => {
     expect(renderClass("", { detail: null })).toContain("No encontramos esta clase");
   });

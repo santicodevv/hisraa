@@ -1,8 +1,6 @@
 import { bffFetch } from "@/lib/api/bff-client";
-import type { FinalReviewWorkspaceDto, TutoredSectionDto } from "../schemas/final-review-types";
+import type { FinalReviewWorkspaceDto } from "../schemas/final-review-types";
 
-export const getTutoredSections = (signal?: AbortSignal) =>
-  bffFetch<TutoredSectionDto[]>("tenant/report-cards/tutored-sections", { signal });
 export const getFinalReview = (sectionId: string, signal?: AbortSignal) =>
   bffFetch<FinalReviewWorkspaceDto>(
     `tenant/report-cards/final-review?${new URLSearchParams({ sectionId })}`,
@@ -31,6 +29,3 @@ export const publishFinalReportCards = (
 
 export const snapshotPdfUrl = (snapshotId: string) =>
   `/api/bff/tenant/report-cards/snapshots/${encodeURIComponent(snapshotId)}/pdf`;
-
-export const enrollmentPeriodPdfUrl = (enrollmentId: string, periodCode: string) =>
-  `/api/bff/tenant/report-cards/enrollments/${encodeURIComponent(enrollmentId)}/period-pdf?${new URLSearchParams({ periodCode })}`;

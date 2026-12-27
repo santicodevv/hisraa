@@ -74,6 +74,14 @@ export interface CourseDetailDto {
   subjects: CourseSubjectDto[];
   candidates: PlacementCandidateDto[];
   transferTargets: CourseTransferTargetDto[];
+  /** Técnicas de los estudiantes del curso; vacío o ausente sin el módulo de técnicas. */
+  technicalTracks?: CourseTechnicalTrackDto[];
+}
+
+export interface CourseTechnicalTrackDto {
+  technicalTrackId: string;
+  name: string;
+  studentCount: number;
 }
 
 export interface CourseGradeGroup {

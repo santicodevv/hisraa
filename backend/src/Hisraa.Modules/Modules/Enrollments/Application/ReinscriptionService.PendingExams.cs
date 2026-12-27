@@ -41,6 +41,7 @@ internal sealed partial class ReinscriptionService
             .ToDictionaryAsync(s => s.Id, s => new { StudentCode = s.Code, s.FullName }, cancellationToken);
         var sections = await CurrentSectionsAsync(tenantId, year.Id, studentIds, cancellationToken);
         var taught = await TaughtSubjectsAsync(tenantId, year.Id, membershipId, cancellationToken);
+        var taughtTechnical = await TaughtTechnicalModulesAsync(tenantId, year.Id, membershipId, cancellationToken);
         var userIds = items.SelectMany(x => x.Attempts)
             .SelectMany(a => new[] { a.RecordedByUserId, a.GrantedByUserId })
             .OfType<Guid>().Distinct().ToArray();
@@ -51,7 +52,8 @@ internal sealed partial class ReinscriptionService
             .Select(item =>
             {
                 (Guid SectionId, string Label)? section = sections.TryGetValue(item.StudentId, out var found) ? found : null;
-                var teaches = section is { } current && taught.Contains((current.SectionId, item.SubjectId));
+                var teaches = (section is { } current && taught.Contains((current.SectionId, item.SubjectId)))
+                    || taughtTechnical.Contains((item.StudentId, item.SubjectId));
                 return (Item: item, Section: section, Teaches: teaches);
             })
             .Where(x => isAdmin || x.Teaches)
@@ -261,9 +263,27 @@ internal sealed partial class ReinscriptionService
         }
 
         var sections = await CurrentSectionsAsync(tenantId, item.TargetYearId, [item.StudentId], cancellationToken);
-        return sections.TryGetValue(item.StudentId, out var section) && await dbContext.TeacherAssignments.AsNoTracking()
+        return (sections.TryGetValue(item.StudentId, out var section) && await dbContext.TeacherAssignments.AsNoTracking()
             .AnyAsync(a => a.TenantId == tenantId && a.AcademicYearId == item.TargetYearId && a.SectionId == section.SectionId
-                && a.SubjectId == item.SubjectId && a.TeacherMembershipId == member, cancellationToken);
+                && a.SubjectId == item.SubjectId && a.TeacherMembershipId == member, cancellationToken))
+            || (await TaughtTechnicalModulesAsync(tenantId, item.TargetYearId, member, cancellationToken)).Contains((item.StudentId, item.SubjectId));
+    }
+
+    /// <summary>Módulos técnicos que imparte el docente este año, por estudiante que los cursa.</summary>
+    private async Task<HashSet<(Guid StudentId, Guid SubjectId)>> TaughtTechnicalModulesAsync(
+        Guid tenantId, Guid yearId, Guid? membershipId, CancellationToken cancellationToken)
+    {
+        if (membershipId is not { } member || !await TechnicalEnabledAsync(cancellationToken))
+        {
+            return [];
+        }
+
+        var rows = await (
+            from a in dbContext.TeacherAssignments.AsNoTracking()
+            join r in dbContext.ClassRoster() on a.Id equals r.TeacherAssignmentId
+            where a.TenantId == tenantId && a.AcademicYearId == yearId && a.TeacherMembershipId == member && a.TechnicalGroupId != null
+            select new { r.StudentId, a.SubjectId }).ToListAsync(cancellationToken);
+        return rows.Select(x => (x.StudentId, x.SubjectId)).ToHashSet();
     }
 
     /// <summary>Sección donde cursa cada estudiante el año indicado.</summary>

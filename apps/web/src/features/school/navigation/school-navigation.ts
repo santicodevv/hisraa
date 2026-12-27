@@ -144,7 +144,7 @@ export const SCHOOL_NAV_ITEMS: SchoolNavItem[] = [
     tab: "report-cards",
     href: "/report-cards",
     module: "reportcards",
-    label: "Boletas",
+    label: "Boletines",
     icon: "file",
     group: "Actividad",
     permission: "institution.report-cards.read",

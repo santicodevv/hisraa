@@ -21,7 +21,7 @@ export const PERMISSION_AREA_DEFINITIONS: readonly PermissionAreaDefinition[] = 
   { id: "enrollments", title: "Matrícula", modules: ["Enrollments"] },
   { id: "attendance", title: "Asistencia", modules: ["Attendance"] },
   { id: "grading", title: "Calificaciones", modules: ["Grading"] },
-  { id: "report-cards", title: "Boletas", modules: ["ReportCards"] },
+  { id: "report-cards", title: "Boletines", modules: ["ReportCards"] },
   { id: "documents", title: "Documentos y archivos", modules: ["Documents", "Files"] },
   { id: "authorization", title: "Usuarios y roles", modules: ["Authorization"] },
   { id: "tenants", title: "Colegio", modules: ["Tenants"] },

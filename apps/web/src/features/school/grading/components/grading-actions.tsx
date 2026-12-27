@@ -18,7 +18,7 @@ export function GradingActions({ state: s }: { state: TeacherGradingState }) {
         </p>
         <p className="text-school-small text-school-secondary mt-3">
           {s.period === "P4"
-            ? "Con P4 quedan publicados los cuatro períodos y se calcula la final. El docente tutor debe revisar y publicar las boletas finales por separado."
+            ? "Con P4 quedan publicados los cuatro períodos y se calcula la final. El tutor revisa y aprueba el boletín final."
             : `Al publicar ${s.period} se habilita el siguiente período para calificar.`}
         </p>
         <div className="mt-6 flex justify-end gap-2.5">

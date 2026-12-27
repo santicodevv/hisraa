@@ -77,7 +77,45 @@ public interface IReportCardsService
         Guid enrollmentId,
         string periodCode,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Secciones cuyos boletines puede ver el usuario: todas para la administración, las suyas para el tutor.</summary>
+    Task<Result<ReportCardSectionListDto>> ListSectionsAsync(Guid? academicYearId, CancellationToken cancellationToken = default);
+
+    Task<Result<ReportCardSectionWorkspaceDto>> GetSectionAsync(Guid sectionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Contenido exacto del boletín de un estudiante, el mismo que imprime el PDF.</summary>
+    Task<Result<ReportCardDocumentDto>> GetDocumentAsync(Guid enrollmentId, string periodCode, CancellationToken cancellationToken = default);
+
+    Task<Result<ReportCardPdfDownloadDto>> GenerateSectionPdfAsync(Guid sectionId, string periodCode, CancellationToken cancellationToken = default);
+
+    /// <summary>Guarda la observación del tutor; un texto vacío la retira.</summary>
+    Task<Result> SaveObservationAsync(Guid enrollmentId, string periodCode, string? text, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Estado de un período: NotStarted, Missing, Ready y, solo para la final, AwaitingTutor u Outdated.</summary>
+public sealed record ReportCardPeriodStatusDto(string PeriodCode, string Status, int ReadyStudents, IReadOnlyList<string> PendingSubjects);
+
+public sealed record ReportCardSectionDto(Guid SectionId, string SectionLabel, int StudentCount, string? TutorName, bool IsTutor,
+    IReadOnlyList<ReportCardPeriodStatusDto> Periods);
+
+public sealed record ReportCardSectionListDto(Guid? AcademicYearId, string? AcademicYearName, IReadOnlyList<ReportCardSectionDto> Sections);
+
+public sealed record ReportCardStudentDto(Guid EnrollmentId, string StudentCode, string StudentFullName, string? TechnicalTrackName,
+    IReadOnlyList<string> ReadyPeriods, IReadOnlyList<string> AtRiskPeriods);
+
+public sealed record ReportCardSectionWorkspaceDto(Guid SectionId, string SectionLabel, Guid AcademicYearId, string AcademicYearName, bool YearClosed,
+    string? TutorName, bool IsTutor, bool CanWriteObservations, decimal? MinPassingScore, string? BlockedReason,
+    IReadOnlyList<ReportCardPeriodStatusDto> Periods, IReadOnlyList<ReportCardStudentDto> Students);
+
+public sealed record ReportCardRowDto(string SubjectName, decimal? P1, decimal? P2, decimal? P3, decimal? P4, decimal? Final, bool IsPassing);
+
+public sealed record ReportCardRecoveryDto(string SubjectName, decimal FinalScore, decimal? CompletiveScore, decimal? ExtraordinaryScore, string Status, decimal? ResultScore);
+
+public sealed record ReportCardDocumentDto(Guid EnrollmentId, string PeriodCode, string InstitutionName, string CenterCode, string Address,
+    string AcademicYearName, string SectionLabel, string ShiftLabel, string StudentFullName, string StudentCode, string? TechnicalTrackName,
+    string? TutorName, decimal MinPassingScore, decimal? Average, DateTimeOffset IssuedAtUtc, int? VersionNumber, bool IsOutdated,
+    IReadOnlyList<ReportCardRowDto> Subjects, IReadOnlyList<ReportCardRowDto> TechnicalSubjects,
+    IReadOnlyList<ReportCardRecoveryDto> Recoveries, string? Observation, bool CanWriteObservation);
 
 public sealed record ReportCardPdfDownloadDto(string FileName, byte[] Content);
 
@@ -85,9 +123,10 @@ public sealed record TutoredSectionDto(Guid SectionId, Guid AcademicYearId, stri
     bool CanReview, int MissingPublicationsCount, string? BlockedReason, IReadOnlyList<PendingFinalPublicationDto> PendingPublications);
 public sealed record PendingFinalPublicationDto(Guid TeacherAssignmentId, Guid SubjectId, string SubjectCode, string SubjectName,
     string PeriodCode, string ReasonCode, string Reason);
-public sealed record FinalSubjectDto(Guid SubjectId, string SubjectCode, string SubjectName);
+public sealed record FinalSubjectDto(Guid SubjectId, string SubjectCode, string SubjectName, bool IsTechnical = false);
 public sealed record FinalSubjectScoreDto(Guid SubjectId, IReadOnlyDictionary<string, decimal> PeriodScores, decimal FinalScore, bool IsPassing);
-public sealed record FinalStudentDto(Guid EnrollmentId, string StudentCode, string StudentFullName, IReadOnlyList<FinalSubjectScoreDto> Subjects);
+public sealed record FinalStudentDto(Guid EnrollmentId, string StudentCode, string StudentFullName, IReadOnlyList<FinalSubjectScoreDto> Subjects,
+    string? TechnicalTrackName = null);
 public sealed record FinalReviewWorkspaceDto(Guid SectionId, string SectionLabel, Guid AcademicYearId, string AcademicYearName,
     Guid? EvaluationPolicyVersionId, string? EvaluationPolicyName, bool CanReview, bool CanApprove, bool CanPublish,
     string? BlockedReason, string? SourceFingerprint, Guid? ApprovedReviewId, IReadOnlyList<FinalSubjectDto> Subjects,

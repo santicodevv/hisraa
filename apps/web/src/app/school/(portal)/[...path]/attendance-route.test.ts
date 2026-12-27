@@ -3,7 +3,7 @@ import Page from "./page";
 import { SchoolEvaluationsPage } from "@/features/school/server/evaluations-page";
 import { SchoolCoursesPage } from "@/features/school/server/courses-page";
 import { SchoolTechnicalClassPage } from "@/features/school/server/technical-class-page";
-import { SchoolFinalReviewPage } from "@/features/school/server/final-review-page";
+import { SchoolReportCardsPage } from "@/features/school/server/report-cards-page";
 
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -14,8 +14,8 @@ vi.mock("@/features/school/components/school-route-boundary", () => ({
   SchoolRouteBoundary: () => null,
 }));
 vi.mock("@/features/school/server/evaluations-page", () => ({ SchoolEvaluationsPage: () => null }));
-vi.mock("@/features/school/server/final-review-page", () => ({
-  SchoolFinalReviewPage: () => null,
+vi.mock("@/features/school/server/report-cards-page", () => ({
+  SchoolReportCardsPage: () => null,
 }));
 vi.mock("@/features/school/server/admissions-page", () => ({ SchoolAdmissionsPage: () => null }));
 vi.mock("@/features/school/server/reinscriptions-page", () => ({
@@ -58,8 +58,8 @@ describe("rutas de asistencia retiradas del menú", () => {
     await expect(route(["academic", "courses", "technical", "otra"])).rejects.toThrow();
     await expect(route(["academic", "courses", "technical"])).rejects.toThrow();
   });
-  it("mantiene la ruta de boletas", async () => {
-    expect((await route(["report-cards"])).type).toBe(SchoolFinalReviewPage);
+  it("abre los boletines", async () => {
+    expect((await route(["report-cards"])).type).toBe(SchoolReportCardsPage);
   });
   it("el detalle del curso recibe pestaña y materia de la URL; el período no", async () => {
     const id = "0195b3c4-1111-7000-8000-000000000001";
@@ -73,7 +73,8 @@ describe("rutas de asistencia retiradas del menú", () => {
   });
   it("separa revisión final y administración de políticas", async () => {
     const id = "0195b3c4-1111-7000-8000-000000000001";
-    expect((await route(["report-cards", id])).props.sectionId).toBe(id);
+    const section = await route(["report-cards", id], { period: "P2" });
+    expect(section.props).toEqual({ sectionId: id, period: "P2" });
     expect((await route(["settings", "policies"])).type).toBe(SchoolEvaluationsPage);
     await expect(route(["report-cards", id, "extra"])).rejects.toThrow("route-not-found");
   });

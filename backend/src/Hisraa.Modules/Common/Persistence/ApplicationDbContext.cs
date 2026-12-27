@@ -124,6 +124,7 @@ public sealed partial class ApplicationDbContext(
     // 12. ReportCards
     public DbSet<ReportCardSnapshot> ReportCardSnapshots => Set<ReportCardSnapshot>();
     public DbSet<SectionFinalReview> SectionFinalReviews => Set<SectionFinalReview>();
+    public DbSet<ReportCardObservation> ReportCardObservations => Set<ReportCardObservation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -238,6 +239,8 @@ public sealed partial class ApplicationDbContext(
         modelBuilder.Entity<ReportCardSnapshot>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
         modelBuilder.Entity<SectionFinalReview>()
+            .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
+        modelBuilder.Entity<ReportCardObservation>()
             .HasQueryFilter(e => CurrentTenantId != null && e.TenantId == CurrentTenantId);
     }
 
