@@ -2,7 +2,6 @@ import { ArrowRight, CalendarCheck, MessageSquareText, Pencil, Printer, Users } 
 import { ButtonLink } from "@/components/ui/button";
 import { institutionLogoUrl } from "@/features/school/api/school-api";
 import type { InstitutionProfileDto } from "@/lib/api/types";
-import { studentInitials } from "../../students/schemas/student-directory";
 import styles from "./settings.module.css";
 
 const RULES = [
@@ -57,13 +56,9 @@ export function SettingsReportCards({
         </div>
         <div className={styles.sheet}>
           <div className={styles.sheetHead}>
-            {profile?.logoUrl ? (
+            {profile?.logoUrl && (
               // eslint-disable-next-line @next/next/no-img-element -- Logo autenticado vía BFF
               <img src={institutionLogoUrl(profile.version)} alt={`Logo de ${name}`} />
-            ) : (
-              <span className={styles.initials} aria-hidden="true">
-                {studentInitials(name)}
-              </span>
             )}
             <div className={styles.sheetSchool}>
               <strong>{name}</strong>

@@ -65,15 +65,29 @@ describe("boletines de una sección", () => {
 describe("documento del boletín", () => {
   const html = (over = {}) =>
     renderToStaticMarkup(createElement(ReportCardDocument, { document: reportCardDocument(over) }));
-  it("separa las materias de los módulos técnicos e incluye la observación", () => {
+  it("muestra las materias y los módulos en una sola hoja, con la observación", () => {
     const value = html();
-    expect(value).toContain("Módulos técnicos — Informática");
+    expect(value.match(/<table/g)).toHaveLength(1);
+    expect(value).toContain("Módulos formativos — Informática");
     expect(value).toContain("Promedio de P1: 74.5");
-    expect(value).toContain("Observación del tutor");
-    expect(value).not.toContain("Recuperaciones");
+    expect(value).toContain("Buen avance.");
+    expect(value).toContain('data-recoveries="false"');
+  });
+  it("lleva la recuperación a las columnas de su materia", () => {
+    const [subject] = reportCardDocument().subjects;
+    const recovery = {
+      status: "Failed",
+      completive: { finalShare: 30, examScore: 61, examShare: 30.5, result: 60.5 },
+      extraordinary: { finalShare: 18, examScore: 51, examShare: 35.7, result: 53.7 },
+    };
+    const value = html({ subjects: [{ ...subject, final: 60, recovery }] });
+    for (const score of [61, 30.5, 60.5, 51, 35.7, 53.7]) expect(value).toContain(`>${score}</td>`);
+    expect(value).toContain('data-recoveries="true"');
   });
   it("sin técnica no menciona nada técnico", () => {
-    expect(html({ technicalTrackName: null, technicalSubjects: [] })).not.toMatch(/técnic/i);
+    expect(html({ technicalTrackName: null, technicalSubjects: [] })).not.toMatch(
+      /técnic|formativos/i,
+    );
   });
 });
 

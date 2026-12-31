@@ -53,6 +53,19 @@ export interface ReportCardSectionWorkspaceDto {
   students: ReportCardStudentDto[];
 }
 
+export interface ReportCardExamDto {
+  finalShare: number;
+  examScore: number;
+  examShare: number;
+  result: number;
+}
+
+export interface ReportCardRecoveryDto {
+  status: string;
+  completive: ReportCardExamDto | null;
+  extraordinary: ReportCardExamDto | null;
+}
+
 export interface ReportCardRowDto {
   subjectName: string;
   p1: number | null;
@@ -61,15 +74,7 @@ export interface ReportCardRowDto {
   p4: number | null;
   final: number | null;
   isPassing: boolean;
-}
-
-export interface ReportCardRecoveryDto {
-  subjectName: string;
-  finalScore: number;
-  completiveScore: number | null;
-  extraordinaryScore: number | null;
-  status: string;
-  resultScore: number | null;
+  recovery: ReportCardRecoveryDto | null;
 }
 
 export interface ReportCardDocumentDto {
@@ -92,7 +97,6 @@ export interface ReportCardDocumentDto {
   isOutdated: boolean;
   subjects: ReportCardRowDto[];
   technicalSubjects: ReportCardRowDto[];
-  recoveries: ReportCardRecoveryDto[];
   observation: string | null;
   canWriteObservation: boolean;
 }
@@ -158,6 +162,10 @@ export const isStudentAtRisk = (student: ReportCardStudentDto, period: ReportCar
   isStudentReady(student, period) &&
   student.atRiskPeriods.includes(period === "FINAL" ? "P4" : period);
 
+/** En la final ya no hay riesgo: alguna nota quedó bajo el mínimo, aunque luego se recupere. */
+export const riskLabel = (period: ReportCardPeriod) =>
+  period === "FINAL" ? "Bajo el mínimo" : "En riesgo";
+
 export const defaultStudentId = (
   students: readonly ReportCardStudentDto[],
   period: ReportCardPeriod,
@@ -208,9 +216,3 @@ export function notReadyMessage(item: ReportCardPeriodStatusDto, isTutor: boolea
 
 export const formatScore = (value: number | null) =>
   value === null ? "—" : String(Math.round(value * 100) / 100);
-
-export function recoveryOutcome(item: ReportCardRecoveryDto) {
-  if (item.status === "Recovered") return `Aprobada ${formatScore(item.resultScore)}`;
-  if (item.status === "Failed") return `Reprobada ${formatScore(item.resultScore)}`;
-  return "En proceso";
-}

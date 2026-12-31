@@ -1,0 +1,170 @@
+/* Hoja de registro horizontal. Tinta y cuadrícula iguales a las del PDF. */
+.frame {
+  container-type: inline-size;
+  overflow-x: auto;
+  border: 1px solid var(--cs-edge);
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 0.05);
+}
+.sheet {
+  --ink: #0f172a;
+  --shade: #eff6ff;
+  min-width: 44rem;
+  padding: 1.5rem;
+  color: var(--ink);
+  font-size: 0.75rem;
+}
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  text-align: center;
+}
+.head strong {
+  font-size: 1.125rem;
+}
+.head span {
+  color: var(--cs-muted);
+}
+.head b {
+  font-size: 0.875rem;
+}
+.logo {
+  height: 3rem;
+  max-width: 11rem;
+  object-fit: contain;
+  transition: opacity 180ms var(--ease-school-out);
+}
+.logo[data-pending="true"] {
+  opacity: 0;
+}
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0.9rem 0 0.65rem;
+}
+.identity div {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+.identity div:first-child {
+  flex-grow: 3;
+}
+.identity dt {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.identity dd {
+  flex: 1;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--ink);
+}
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.grid th,
+.grid td {
+  height: 1.6rem;
+  padding: 0.15rem 0.1rem;
+  border: 1px solid var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.grid thead th,
+.grid .modules {
+  background: var(--shade);
+  font-weight: 700;
+}
+.grid .subject {
+  font-size: 0.8125rem;
+}
+.grid thead .year,
+.grid .modules {
+  text-transform: uppercase;
+}
+.grid thead .small {
+  font-size: 0.5625rem;
+  letter-spacing: -0.01em;
+}
+.grid tbody th {
+  padding-inline: 0.4rem;
+  font-weight: 500;
+  text-align: left;
+}
+.grid tbody .modules {
+  font-weight: 700;
+}
+.grid .judged {
+  font-weight: 700;
+}
+.grid .failing {
+  color: #b91c1c;
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-top: 0.5rem;
+}
+.legend {
+  color: var(--cs-muted);
+  font-size: 0.625rem;
+}
+.observation {
+  min-height: 3.75rem;
+  margin-top: 0.6rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--ink);
+  overflow-wrap: anywhere;
+}
+.signatures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 17rem));
+  justify-content: space-around;
+  gap: 1.5rem;
+  margin-top: 2.5rem;
+  text-align: center;
+}
+.signatures div {
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--ink);
+}
+.signatures strong {
+  display: block;
+}
+
+/* Proporciones de la hoja: materia, cinco notas (el resto) y ocho columnas de exámenes. */
+.subjectColumn {
+  width: 27%;
+}
+.examColumn {
+  width: 5.3%;
+}
+
+/*
+ * En un espacio estrecho y sin recuperaciones, las columnas de exámenes están vacías: se
+ * ocultan para que las notas se lean sin deslizar. El PDF siempre las lleva.
+ */
+@container (max-width: 43.9rem) {
+  .sheet[data-recoveries="false"] {
+    min-width: 0;
+    padding: 1rem;
+  }
+  .sheet[data-recoveries="false"] .exam,
+  .sheet[data-recoveries="false"] .legend span {
+    display: none;
+  }
+  .sheet[data-recoveries="false"] .subjectColumn {
+    width: 42%;
+  }
+}

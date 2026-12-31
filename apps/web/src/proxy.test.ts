@@ -41,6 +41,20 @@ describe("ruta original del portal en el proxy", () => {
   });
 });
 
+describe("ruta /login", () => {
+  it.each(["colegio-a", "admin"])("lleva al inicio de %s, donde está el login", (subdomain) => {
+    vi.stubEnv("APP_BASE_DOMAIN", "hisraa.com");
+    const host = `${subdomain}.hisraa.com`;
+    const response = proxy(
+      new NextRequest("http://10.0.0.5:3000/login?returnTo=/x", {
+        headers: { host, "x-forwarded-proto": "https" },
+      }),
+    );
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(`https://${host}/`);
+  });
+});
+
 describe("redirección de www", () => {
   it("redirige www.<base> con 308 al dominio raíz conservando ruta y query", () => {
     vi.stubEnv("APP_BASE_DOMAIN", "hisraa.com");

@@ -65,7 +65,7 @@ export function SchoolHomeHeader({
   brandName?: string;
   brandLogoUrl?: string | null;
 }) {
-  const schoolLogo = useInstitutionLogo(brandLogoUrl, "full");
+  const { imageRef, ...schoolLogo } = useInstitutionLogo(brandLogoUrl, "full");
   const useSchoolLogo = Boolean(schoolLogo.url) && schoolLogo.status !== "failed";
 
   return (
@@ -74,6 +74,7 @@ export function SchoolHomeHeader({
         {useSchoolLogo && schoolLogo.url ? (
           <img
             key={schoolLogo.url}
+            ref={imageRef}
             src={schoolLogo.url}
             alt={`Logo de ${brandName}`}
             className={cn(

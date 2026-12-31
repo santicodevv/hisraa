@@ -1,188 +1,216 @@
 "use client";
-import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { studentInitials } from "../../students/schemas/student-directory";
+import { institutionLogoUrl } from "../../api/school-api";
+import { useInstitutionLogo } from "../../hooks/use-institution-logo";
 import {
   formatScore,
   periodLabel,
-  recoveryOutcome,
   reportCardTitle,
   schoolYearLabel,
   type ReportCardDocumentDto,
+  type ReportCardExamDto,
   type ReportCardRowDto,
 } from "../schemas/report-card-schemas";
-import styles from "./report-cards.module.css";
+import styles from "./report-card-document.module.css";
 
 const COLUMNS = ["p1", "p2", "p3", "p4", "final"] as const;
+const EXAMS = [
+  { name: "Completiva", columns: ["50% C.F.", "C.P.C.", "50% C.P.C.", "C.C."] },
+  { name: "Extraordinaria", columns: ["30% C.F.", "C.P.EX.", "70% C.P.EX.", "C.EX."] },
+];
 
-function ScoreTable({ title, rows, period }: ScoreTableProps) {
-  // El color de aprobado o reprobado corresponde a la última nota del boletín.
-  const judged = period.toLowerCase();
+/** En el registro impreso una nota que falta queda en blanco. */
+const cell = (value: number | null | undefined) => (value == null ? "" : formatScore(value));
+
+function ExamCells({ exam, failed }: { exam?: ReportCardExamDto | null; failed: boolean }) {
   return (
-    <table className={styles.docTable}>
-      <thead>
-        <tr>
-          <th scope="col">{title}</th>
-          {COLUMNS.map((column) => (
-            <th key={column} scope="col">
-              {column === "final" ? "Final" : column.toUpperCase()}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.subjectName}>
-            <th scope="row">{row.subjectName}</th>
-            {COLUMNS.map((column) => (
-              <td
-                key={column}
-                className={cn(
-                  column === judged && styles.docJudged,
-                  column === judged && !row.isPassing && styles.docFailing,
-                )}
-              >
-                {formatScore(row[column])}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <td className={styles.exam}>{cell(exam?.finalShare)}</td>
+      <td className={styles.exam}>{cell(exam?.examScore)}</td>
+      <td className={styles.exam}>{cell(exam?.examShare)}</td>
+      <td className={cn(styles.exam, styles.judged, failed && styles.failing)}>
+        {cell(exam?.result)}
+      </td>
+    </>
   );
 }
-interface ScoreTableProps {
-  title: string;
-  rows: ReportCardRowDto[];
-  period: ReportCardDocumentDto["periodCode"];
+
+function ScoreRows({ rows, judged }: { rows: ReportCardRowDto[]; judged: string }) {
+  return rows.map((row) => (
+    <tr key={row.subjectName}>
+      <th scope="row">{row.subjectName}</th>
+      {COLUMNS.map((column) => (
+        <td
+          key={column}
+          className={cn(
+            column === judged && styles.judged,
+            column === judged && !row.isPassing && styles.failing,
+          )}
+        >
+          {cell(row[column])}
+        </td>
+      ))}
+      <ExamCells exam={row.recovery?.completive} failed={false} />
+      <ExamCells exam={row.recovery?.extraordinary} failed={row.recovery?.status === "Failed"} />
+    </tr>
+  ));
 }
 
-/** Boletín en pantalla: mismo contenido y orden que el PDF que se imprime. */
-export function ReportCardDocument({ document: d }: { document: ReportCardDocumentDto }) {
-  const [logoFailed, setLogoFailed] = useState(false);
+function SchoolLogo() {
+  const { imageRef: compactRef, ...compact } = useInstitutionLogo(
+    institutionLogoUrl(undefined, "compact"),
+    "compact",
+  );
+  const { imageRef: fullRef, ...full } = useInstitutionLogo(institutionLogoUrl(), "full");
+  // Igual que el PDF: primero el compacto, luego el horizontal y, sin logo, solo el nombre.
+  const useCompact = compact.status !== "failed";
+  const logo = useCompact ? compact : full;
+  if (!logo.url || logo.status === "failed") return null;
   return (
-    <article className={styles.doc} aria-label={`Boletín de ${d.studentFullName}`}>
-      <header className={styles.docHead}>
-        {logoFailed ? (
-          <span className={styles.docInitials} aria-hidden="true">
-            {studentInitials(d.institutionName)}
-          </span>
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element -- El logo privado llega por el BFF con la sesión del usuario.
-          <img
-            src="/api/bff/tenant/settings/logo/compact"
-            alt=""
-            className={styles.docLogo}
-            onError={() => setLogoFailed(true)}
-          />
-        )}
-        <div className={styles.docSchool}>
+    // eslint-disable-next-line @next/next/no-img-element -- El logo privado llega por el BFF con la sesión del usuario.
+    <img
+      key={logo.url}
+      ref={useCompact ? compactRef : fullRef}
+      src={logo.url}
+      alt=""
+      className={styles.logo}
+      data-pending={logo.status === "pending"}
+      onLoad={logo.onLoad}
+      onError={logo.onError}
+    />
+  );
+}
+
+/** Boletín en pantalla: la misma hoja horizontal, con el mismo contenido y orden que el PDF. */
+export function ReportCardDocument({ document: d }: { document: ReportCardDocumentDto }) {
+  // El color de reprobado corresponde a la última nota del boletín.
+  const judged = d.periodCode.toLowerCase();
+  const hasRecoveries = [...d.subjects, ...d.technicalSubjects].some((row) => row.recovery);
+  const meta = [
+    d.centerCode && `Código MINERD ${d.centerCode}`,
+    d.address,
+    d.shiftLabel && `Tanda ${d.shiftLabel.toLowerCase()}`,
+  ].filter(Boolean);
+  return (
+    <article className={styles.frame} aria-label={`Boletín de ${d.studentFullName}`}>
+      <div className={styles.sheet} data-recoveries={hasRecoveries}>
+        <header className={styles.head}>
+          <SchoolLogo />
           <strong>{d.institutionName}</strong>
-          {d.centerCode && <span>Código MINERD {d.centerCode}</span>}
-          {d.address && <span>{d.address}</span>}
-        </div>
-        <div className={styles.docTitle}>
-          <strong>{reportCardTitle(d.periodCode)}</strong>
-          <span>{schoolYearLabel(d.academicYearName)}</span>
-          {(d.versionNumber ?? 0) > 1 && <span>Versión {d.versionNumber}</span>}
-        </div>
-      </header>
+          <span>{meta.join(" · ")}</span>
+          <b>{reportCardTitle(d.periodCode)}</b>
+        </header>
 
-      <dl className={styles.docFields}>
-        <div>
-          <dt>Estudiante</dt>
-          <dd>{d.studentFullName}</dd>
-        </div>
-        <div>
-          <dt>Código</dt>
-          <dd>{d.studentCode}</dd>
-        </div>
-        <div>
-          <dt>Grado y sección</dt>
-          <dd>{d.sectionLabel}</dd>
-        </div>
-        {d.technicalTrackName && (
+        <dl className={styles.identity}>
           <div>
-            <dt>Técnica</dt>
-            <dd>{d.technicalTrackName}</dd>
+            <dt>Alumno/a:</dt>
+            <dd>{d.studentFullName}</dd>
           </div>
-        )}
-      </dl>
+          <div>
+            <dt>Código:</dt>
+            <dd>{d.studentCode}</dd>
+          </div>
+          <div>
+            <dt>Grado:</dt>
+            <dd>{d.sectionLabel}</dd>
+          </div>
+        </dl>
 
-      <div className={styles.docScroll}>
-        <ScoreTable title="Asignatura" rows={d.subjects} period={d.periodCode} />
-        {d.technicalSubjects.length > 0 && (
-          <ScoreTable
-            title={
-              d.technicalTrackName
-                ? `Módulos técnicos — ${d.technicalTrackName}`
-                : "Módulos técnicos"
-            }
-            rows={d.technicalSubjects}
-            period={d.periodCode}
-          />
-        )}
-      </div>
-      <p className={styles.docAverage}>
-        <strong>
-          {d.periodCode === "FINAL" ? "Promedio final" : `Promedio de ${periodLabel(d.periodCode)}`}
-          : {formatScore(d.average)}
-        </strong>
-        <span>Mínimo para aprobar: {formatScore(d.minPassingScore)}</span>
-      </p>
-
-      {d.recoveries.length > 0 && (
-        <div className={styles.docScroll}>
-          <table className={styles.docTable}>
-            <thead>
-              <tr>
-                <th scope="col">Recuperaciones</th>
-                <th scope="col">Final</th>
-                <th scope="col">Completivo</th>
-                <th scope="col">Extraordinario</th>
-                <th scope="col">Resultado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.recoveries.map((item) => (
-                <tr key={item.subjectName}>
-                  <th scope="row">{item.subjectName}</th>
-                  <td>{formatScore(item.finalScore)}</td>
-                  <td>{formatScore(item.completiveScore)}</td>
-                  <td>{formatScore(item.extraordinaryScore)}</td>
-                  <td
-                    className={cn(styles.docJudged, item.status === "Failed" && styles.docFailing)}
-                  >
-                    {recoveryOutcome(item)}
-                  </td>
-                </tr>
+        <table className={styles.grid}>
+          <colgroup>
+            <col className={styles.subjectColumn} />
+            <col span={COLUMNS.length} />
+            <col span={8} className={cn(styles.exam, styles.examColumn)} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th colSpan={6} className={styles.year}>
+                Calificación del {schoolYearLabel(d.academicYearName)}
+              </th>
+              {EXAMS.map((exam) => (
+                <th
+                  key={exam.name}
+                  colSpan={4}
+                  rowSpan={2}
+                  className={cn(styles.year, styles.exam)}
+                >
+                  Calificación
+                  <br />
+                  {exam.name}
+                </th>
               ))}
+            </tr>
+            <tr>
+              <th rowSpan={2} scope="col" className={styles.subject}>
+                Asignaturas
+              </th>
+              <th colSpan={4}>Calificaciones parciales</th>
+              <th rowSpan={2} scope="col">
+                C.F.
+              </th>
+            </tr>
+            <tr>
+              {["P1", "P2", "P3", "P4"].map((label) => (
+                <th key={label} scope="col">
+                  {label}
+                </th>
+              ))}
+              {EXAMS.flatMap((exam) => exam.columns).map((label) => (
+                <th key={label} scope="col" className={cn(styles.exam, styles.small)}>
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <ScoreRows rows={d.subjects} judged={judged} />
+          </tbody>
+          {d.technicalSubjects.length > 0 && (
+            <tbody>
+              <tr>
+                <th colSpan={6} scope="rowgroup" className={styles.modules}>
+                  Módulos formativos{d.technicalTrackName && ` — ${d.technicalTrackName}`}
+                </th>
+                <td colSpan={8} className={cn(styles.modules, styles.exam)} />
+              </tr>
+              <ScoreRows rows={d.technicalSubjects} judged={judged} />
             </tbody>
-          </table>
-        </div>
-      )}
+          )}
+        </table>
 
-      {d.observation && (
-        <div className={styles.docObservation}>
-          <span>Observación del tutor</span>
+        <p className={styles.summary}>
+          <strong>
+            {d.periodCode === "FINAL"
+              ? "Promedio final"
+              : `Promedio de ${periodLabel(d.periodCode)}`}
+            : {formatScore(d.average)}
+          </strong>
+          <span>Mínimo para aprobar: {formatScore(d.minPassingScore)}</span>
+        </p>
+        <p className={styles.legend}>
+          C.F.: calificación final
+          <span>
+            {" "}
+            · C.P.C.: prueba completiva · C.C.: calificación completiva · C.P.EX.: prueba
+            extraordinaria · C.EX.: calificación extraordinaria
+          </span>
+        </p>
+
+        <div className={styles.observation}>
+          <strong>Observación del maestro/a guía:</strong>
           <p>{d.observation}</p>
         </div>
-      )}
-      <footer className={styles.docSignatures}>
-        <div>
-          <span aria-hidden="true" />
-          Dirección
-        </div>
-        <div>
-          <span aria-hidden="true" />
-          Tutor
-          {d.tutorName && <strong>{d.tutorName}</strong>}
-        </div>
-        <div>
-          <span aria-hidden="true" />
-          Padre, madre o tutor
-        </div>
-      </footer>
+
+        <footer className={styles.signatures}>
+          <div>
+            <strong>Maestro/a guía</strong>
+            {d.tutorName}
+          </div>
+          <div>
+            <strong>Secretaría docente</strong>
+          </div>
+        </footer>
+      </div>
     </article>
   );
 }

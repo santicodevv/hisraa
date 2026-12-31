@@ -107,15 +107,18 @@ public sealed record ReportCardSectionWorkspaceDto(Guid SectionId, string Sectio
     string? TutorName, bool IsTutor, bool CanWriteObservations, decimal? MinPassingScore, string? BlockedReason,
     IReadOnlyList<ReportCardPeriodStatusDto> Periods, IReadOnlyList<ReportCardStudentDto> Students);
 
-public sealed record ReportCardRowDto(string SubjectName, decimal? P1, decimal? P2, decimal? P3, decimal? P4, decimal? Final, bool IsPassing);
+public sealed record ReportCardRowDto(string SubjectName, decimal? P1, decimal? P2, decimal? P3, decimal? P4, decimal? Final, bool IsPassing,
+    ReportCardRecoveryDto? Recovery = null);
 
-public sealed record ReportCardRecoveryDto(string SubjectName, decimal FinalScore, decimal? CompletiveScore, decimal? ExtraordinaryScore, string Status, decimal? ResultScore);
+/// <summary>Columnas de completiva y extraordinaria: parte de la final, examen, parte del examen y resultado.</summary>
+public sealed record ReportCardRecoveryDto(string Status, ReportCardExamDto? Completive, ReportCardExamDto? Extraordinary);
+public sealed record ReportCardExamDto(decimal FinalShare, decimal ExamScore, decimal ExamShare, decimal Result);
 
 public sealed record ReportCardDocumentDto(Guid EnrollmentId, string PeriodCode, string InstitutionName, string CenterCode, string Address,
     string AcademicYearName, string SectionLabel, string ShiftLabel, string StudentFullName, string StudentCode, string? TechnicalTrackName,
     string? TutorName, decimal MinPassingScore, decimal? Average, DateTimeOffset IssuedAtUtc, int? VersionNumber, bool IsOutdated,
     IReadOnlyList<ReportCardRowDto> Subjects, IReadOnlyList<ReportCardRowDto> TechnicalSubjects,
-    IReadOnlyList<ReportCardRecoveryDto> Recoveries, string? Observation, bool CanWriteObservation);
+    string? Observation, bool CanWriteObservation);
 
 public sealed record ReportCardPdfDownloadDto(string FileName, byte[] Content);
 

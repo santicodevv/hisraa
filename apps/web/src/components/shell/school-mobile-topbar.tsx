@@ -15,7 +15,7 @@ interface SchoolMobileTopbarProps {
 }
 
 export function SchoolMobileTopbar({ brandName, brandLogoUrl, user }: SchoolMobileTopbarProps) {
-  const schoolLogo = useInstitutionLogo(brandLogoUrl, "full");
+  const { imageRef, ...schoolLogo } = useInstitutionLogo(brandLogoUrl, "full");
   const useSchoolLogo = Boolean(schoolLogo.url) && schoolLogo.status !== "failed";
 
   return (
@@ -24,6 +24,7 @@ export function SchoolMobileTopbar({ brandName, brandLogoUrl, user }: SchoolMobi
         {useSchoolLogo && schoolLogo.url ? (
           <img
             key={schoolLogo.url}
+            ref={imageRef}
             src={schoolLogo.url}
             alt={`Logo de ${brandName}`}
             className={cn(styles.schoolLogo, schoolLogo.status === "pending" && styles.logoPending)}

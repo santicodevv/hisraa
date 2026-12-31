@@ -472,7 +472,7 @@ Decisión: [ADR-0010](../decisions/0010-report-cards-per-period.md). Todas las r
 | --- | --- | --- |
 | `GET /api/tenant/report-cards/sections?academicYearId=` | `institution.report-cards.read` | `ReportCardSectionListDto`: secciones que el usuario puede ver (todas para la administración, las suyas para el tutor) con el estado de cada período. Sin año, usa el vigente. |
 | `GET /api/tenant/report-cards/sections/{id}` | `institution.report-cards.read` | `ReportCardSectionWorkspaceDto`: períodos, estudiantes, `readyPeriods` y `atRiskPeriods`. |
-| `GET /api/tenant/report-cards/enrollments/{id}/document?periodCode=` | `institution.report-cards.read` | `ReportCardDocumentDto`: el contenido exacto que imprime el PDF. |
+| `GET /api/tenant/report-cards/enrollments/{id}/document?periodCode=` | `institution.report-cards.read` | `ReportCardDocumentDto`: el contenido exacto que imprime el PDF. En el boletín final, cada fila reprobada con recuperación registrada lleva `recovery` con `completive` y `extraordinary` (`finalShare`, `examScore`, `examShare`, `result`); la nota final aprobada no cambia. |
 | `GET /api/tenant/report-cards/enrollments/{id}/period-pdf?periodCode=` | `institution.report-cards.read` | PDF de un estudiante. |
 | `GET /api/tenant/report-cards/sections/{id}/pdf?periodCode=` | `institution.report-cards.read` | PDF con los boletines listos de la sección; omite los que faltan. |
 | `PUT /api/tenant/report-cards/enrollments/{id}/observation` | `institution.report-cards.review` | `{ periodCode, text }` (máximo 400; vacío la retira); 204. Solo el tutor vigente. |
