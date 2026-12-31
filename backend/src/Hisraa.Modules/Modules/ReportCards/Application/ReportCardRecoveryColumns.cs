@@ -17,8 +17,11 @@ internal static class ReportCardRecoveryColumns
             Exam(final, applicable, result, SubjectRecovery.ExtraordinaryFinalWeight));
     }
 
-    private static ReportCardExamDto? Exam(decimal final, decimal? score, decimal? result, decimal finalWeight) =>
-        score is { } exam && result is { } total ? new(Share(final, finalWeight), exam, Share(exam, 1 - finalWeight), total) : null;
-
-    private static decimal Share(decimal value, decimal weight) => Math.Round(value * weight, 2, MidpointRounding.AwayFromZero);
+    private static ReportCardExamDto? Exam(decimal final, decimal? score, decimal? result, decimal finalWeight)
+    {
+        if (score is not { } exam || result is not { } total) return null;
+        // La regla solo redondea el total: la parte del examen es lo que falta para que ambas sumen el resultado impreso.
+        var finalShare = Math.Round(final * finalWeight, 2, MidpointRounding.AwayFromZero);
+        return new(finalShare, exam, total - finalShare, total);
+    }
 }

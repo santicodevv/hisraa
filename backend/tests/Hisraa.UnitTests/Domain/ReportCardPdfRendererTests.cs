@@ -100,6 +100,16 @@ public sealed class ReportCardPdfRendererTests
     }
 
     [Fact]
+    public void Recovery_SharesAddUpToTheRoundedResult()
+    {
+        var completive = ReportCardRecoveryColumns.Create(60.01m, 80.01m, null, 70).Completive;
+        Assert.Equal(new ReportCardExamDto(30.01m, 80.01m, 40.00m, 70.01m), completive);
+
+        var extraordinary = ReportCardRecoveryColumns.Create(50.05m, 50, 60.05m, 70).Extraordinary!;
+        Assert.Equal(new ReportCardExamDto(15.02m, 60.05m, 42.03m, 57.05m), extraordinary);
+    }
+
+    [Fact]
     public void Render_PutsEachStudentOnTheirOwnPageAndSharesOneLogo()
     {
         var logo = PdfImage.TryCreate(Png(2, 2, [255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 255, 255, 0, 255, 0, 128]))!;
