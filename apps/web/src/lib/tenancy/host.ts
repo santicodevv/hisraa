@@ -170,7 +170,14 @@ export type ProxyRoutingDecision =
   | { type: "next"; resolution: HostResolution }
   | { type: "rewrite"; targetPathname: string; resolution: HostResolution }
   | { type: "not-found"; resolution: HostResolution; reason: string }
-  | { type: "redirect"; hostname: string; status: 308; resolution: HostResolution };
+  | {
+      type: "redirect";
+      hostname: string;
+      /** Ruta de destino; sin ella se conserva la original. */
+      pathname?: string;
+      status: 307 | 308;
+      resolution: HostResolution;
+    };
 
 export function isInternalTenantPath(pathname: string): boolean {
   return (
@@ -235,6 +242,17 @@ export function resolveProxyRouting(
   if (resolution.kind === "public") {
     return {
       type: "next",
+      resolution,
+    };
+  }
+
+  // El login se muestra en cualquier ruta sin sesión; /login no es una pantalla propia.
+  if (pathname === "/login") {
+    return {
+      type: "redirect",
+      hostname: resolution.hostname,
+      pathname: "/",
+      status: 307,
       resolution,
     };
   }

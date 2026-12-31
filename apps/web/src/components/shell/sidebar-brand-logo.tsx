@@ -14,6 +14,7 @@ interface SidebarBrandLogoProps {
   schoolLogo: {
     url: string | null;
     status: "pending" | "loaded" | "failed";
+    imageRef: (image: HTMLImageElement | null) => void;
     onLoad: () => void;
     onError: () => void;
   };
@@ -23,7 +24,11 @@ interface SidebarBrandLogoProps {
  * Caja de medida fija para el logo del sidebar: 168 × 40 px (grande) o 36 × 36 px (compacto).
  * El logo del colegio se ajusta dentro sin deformarse; si no existe, se muestra el de Hisraa.
  */
-export function SidebarBrandLogo({ variant, schoolName, schoolLogo }: SidebarBrandLogoProps) {
+export function SidebarBrandLogo({
+  variant,
+  schoolName,
+  schoolLogo: { imageRef, ...schoolLogo },
+}: SidebarBrandLogoProps) {
   const isCompact = variant === "compact";
   const useSchoolLogo = Boolean(schoolLogo.url) && schoolLogo.status !== "failed";
 
@@ -32,6 +37,7 @@ export function SidebarBrandLogo({ variant, schoolName, schoolLogo }: SidebarBra
       {useSchoolLogo && schoolLogo.url ? (
         <img
           key={schoolLogo.url}
+          ref={imageRef}
           src={schoolLogo.url}
           alt={`Logo de ${schoolName}`}
           width={isCompact ? 36 : 168}

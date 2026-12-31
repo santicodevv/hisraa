@@ -33,7 +33,7 @@ internal sealed partial class ReportCardsService
         var institution = await dbContext.Institutions.AsNoTracking().SingleAsync(i => i.Id == tenantId, cancellationToken);
         var draft = new ReportCardDocumentDto(data.snap.EnrollmentId, FinalPeriod, institution.Name, institution.CenterCode, institution.Address,
             data.yr.Name, $"{data.grd.DisplayName} · Sección {data.sec.Code}", FormatShift(data.sec.Shift.ToString()),
-            $"{data.stu.FirstName} {data.stu.LastName}", data.stu.StudentCode, null, null, minimum, null, data.snap.PublishedAtUtc, null, false, [], [], [], null, false);
+            $"{data.stu.FirstName} {data.stu.LastName}", data.stu.StudentCode, null, null, minimum, null, data.snap.PublishedAtUtc, null, false, [], [], null, false);
         var document = FromSnapshot(draft, content.Value, minimum, data.snap.VersionNumber, data.snap.PublishedAtUtc);
         var pdf = ReportCardPdfRenderer.Render([document], await LoadLogoAsync(cancellationToken));
         return Result.Success(new ReportCardPdfDownloadDto(FileName($"boletin-{data.stu.StudentCode}-final-v{data.snap.VersionNumber}"), pdf));

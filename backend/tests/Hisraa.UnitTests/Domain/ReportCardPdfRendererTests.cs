@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using Hisraa.Modules.Modules.ReportCards.Application;
 using Hisraa.Modules.Modules.ReportCards.Contracts;
 using Hisraa.Modules.Modules.ReportCards.Infrastructure;
 
@@ -24,7 +25,7 @@ public sealed class ReportCardPdfRendererTests
         Assert.Contains($"/Count {pageCount} >>", document);
         Assert.Equal(pageCount, Count(document, "/Type /Page "));
         Assert.Equal(1, Count(document, "(Promedio final:"));
-        Assert.Equal(1, Count(document, "(Direcci\\363n)"));
+        Assert.Equal(1, Count(document, "(Secretar\\355a docente)"));
         for (var index = 1; index <= subjectCount; index++) Assert.Equal(1, Count(document, $"(Materia {index:000})"));
         for (var page = 1; page <= pageCount; page++) Assert.Contains($"(P\\341gina {page} de {pageCount})", document);
         AssertValidCrossReferences(document);
@@ -51,9 +52,9 @@ public sealed class ReportCardPdfRendererTests
         Assert.Contains("(Bolet\\355n \\267 Per\\355odo P2)", document);
         Assert.Contains("Promedio de P2: 77.55", document);
         Assert.Contains("aprobar: 74.5)", document);
-        // Solo la nota del período va en rojo; las que faltan se imprimen con raya.
+        // Solo la nota del período va en rojo; las que faltan quedan en blanco, como en el registro.
         Assert.Equal(1, Count(document, "0.863 0.149 0.149 rg /F2"));
-        Assert.Equal(3, Count(document, @"(\227)"));
+        Assert.Contains("/MediaBox [0 0 792 612]", document);
     }
 
     [Fact]
@@ -63,15 +64,49 @@ public sealed class ReportCardPdfRendererTests
         {
             TechnicalTrackName = "Informática",
             TechnicalSubjects = [Row("Redes I")],
-            Recoveries = [new("Historia", 60, 80, null, "Recovered", 70)],
+            Subjects = [Row("Historia") with { Final = 60, IsPassing = false, Recovery = ReportCardRecoveryColumns.Create(60, 71, 80, 70) }],
             Observation = string.Join(' ', Enumerable.Repeat("Participa", 40))
         });
-        Assert.Contains(@"(M\363dulos t\351cnicos \227 Inform\341tica)", document);
+        Assert.Contains(@"(M\323DULOS FORMATIVOS \227 INFORM\301TICA)", document);
         Assert.Contains("(Redes I)", document);
-        Assert.Contains("(Aprobada 70)", document);
+        // 60 y 71 dan 65.5 en la completiva; con 80 en la extraordinaria llega a 74.
+        foreach (var value in new[] { "30", "71", "35.5", "65.5", "18", "80", "56", "74" }) Assert.Contains($"({value})", document);
         Assert.Equal(40, Count(document, "Participa"));
 
-        Assert.DoesNotContain(@"M\363dulos t\351cnicos", Render(Document()));
+        Assert.DoesNotContain("FORMATIVOS", Render(Document()));
+    }
+
+    [Fact]
+    public void Render_KeepsLongModuleNamesComplete()
+    {
+        const string name = "Mantenimiento e instalacion de equipos y sistemas informaticos";
+        Assert.Contains($"({name})", Render(Document() with { Subjects = [Row(name)] }));
+    }
+
+    [Fact]
+    public void Recovery_ShowsOnlyTheExamsThatApply()
+    {
+        var pending = ReportCardRecoveryColumns.Create(60, null, null, 70);
+        Assert.Equal(("PendingCompletive", null, null), (pending.Status, pending.Completive, pending.Extraordinary));
+
+        var recovered = ReportCardRecoveryColumns.Create(60, 80, 90, 70);
+        Assert.Equal("Recovered", recovered.Status);
+        Assert.Equal(new ReportCardExamDto(30, 80, 40, 70), recovered.Completive);
+        Assert.Null(recovered.Extraordinary);
+
+        var failed = ReportCardRecoveryColumns.Create(60, 60, 50, 70);
+        Assert.Equal("Failed", failed.Status);
+        Assert.Equal(new ReportCardExamDto(18, 50, 35, 53), failed.Extraordinary);
+    }
+
+    [Fact]
+    public void Recovery_SharesAddUpToTheRoundedResult()
+    {
+        var completive = ReportCardRecoveryColumns.Create(60.01m, 80.01m, null, 70).Completive;
+        Assert.Equal(new ReportCardExamDto(30.01m, 80.01m, 40.00m, 70.01m), completive);
+
+        var extraordinary = ReportCardRecoveryColumns.Create(50.05m, 50, 60.05m, 70).Extraordinary!;
+        Assert.Equal(new ReportCardExamDto(15.02m, 60.05m, 42.03m, 57.05m), extraordinary);
     }
 
     [Fact]
@@ -113,7 +148,7 @@ public sealed class ReportCardPdfRendererTests
 
     private static ReportCardDocumentDto Document() => new(Guid.NewGuid(), "FINAL", "Colegio de pruebas", "12345", "Dirección de prueba",
         "2026-2027", "5.º de Secundaria · Sección A", "Matutina", "María Núñez", "EST-001", null, "Luis Tutor", 75, 77.5m,
-        new DateTimeOffset(2026, 12, 10, 12, 0, 0, TimeSpan.Zero), 1, false, [Row("Lengua Española")], [], [], null, false);
+        new DateTimeOffset(2026, 12, 10, 12, 0, 0, TimeSpan.Zero), 1, false, [Row("Lengua Española")], [], null, false);
 
     private static byte[] Png(int width, int height, byte[] rgba)
     {

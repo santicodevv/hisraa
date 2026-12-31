@@ -13,6 +13,7 @@ import { useReportCardSection } from "../hooks/use-report-card-section";
 import {
   REPORT_CARDS_HREF,
   isStudentAtRisk,
+  riskLabel,
   isStudentReady,
   notReadyMessage,
   periodLabel,
@@ -161,7 +162,7 @@ export function ReportCardSectionWorkspace({
                           </span>
                         </span>
                         {isStudentAtRisk(item, s.period) ? (
-                          <span className={styles.badgeRisk}>En riesgo</span>
+                          <span className={styles.badgeRisk}>{riskLabel(s.period)}</span>
                         ) : ready ? (
                           <span className={styles.badgeReady}>Listo</span>
                         ) : (

@@ -147,9 +147,10 @@ public sealed class TechnicalResultsIntegrationTests(PostgresIntegrationDatabase
         using (var saved = await EvaluationScenario.SendAsync(client, t.Teacher, HttpMethod.Put, $"{recoveries}/{t.A.Id}", new { completiveScore = 80m }))
             Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync());
         var recovered = await DocumentAsync(client, director, t.A.Id, "FINAL");
-        Assert.Equal(("Redes I", 60m, 80m, "Recovered", 70m), Assert.Single(recovered.Recoveries) is var r
-            ? (r.SubjectName, r.FinalScore, r.CompletiveScore, r.Status, r.ResultScore) : default);
-        Assert.Equal(60m, Assert.Single(recovered.TechnicalSubjects).Final);
+        var module = Assert.Single(recovered.TechnicalSubjects);
+        Assert.Equal(("Redes I", 60m), (module.SubjectName, module.Final));
+        Assert.Equal(new ReportCardRecoveryDto("Recovered", new ReportCardExamDto(30m, 80m, 40m, 70m), null), module.Recovery);
+        Assert.All(recovered.Subjects, x => Assert.Null(x.Recovery));
         Assert.Equal("Ready", (await GetAsync<ReportCardSectionWorkspaceDto>(client, director, $"{Cards}/sections/{t.A.SectionId}")).Periods.Single(x => x.PeriodCode == "FINAL").Status);
     }
 

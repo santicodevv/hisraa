@@ -72,7 +72,7 @@ internal sealed partial class ReportCardsService
         var canWrite = await CanWriteObservationsAsync(viewer, data, ct);
         var draft = new ReportCardDocumentDto(Guid.Empty, period, institution.Name, institution.CenterCode, institution.Address,
             data.Section.YearName, data.Section.Label, data.Section.Shift, string.Empty, string.Empty, null, data.Tutor?.Name, minimum, null,
-            DateTimeOffset.UtcNow, null, false, [], [], [], null, canWrite);
+            DateTimeOffset.UtcNow, null, false, [], [], null, canWrite);
         ReportCardDocumentDto For(RosterStudent student) => draft with
         {
             EnrollmentId = student.EnrollmentId,
@@ -129,10 +129,10 @@ internal sealed partial class ReportCardsService
             var content = ReportCardPdfSnapshotReader.Read(snapshot.ImmutablePayloadJson, minimum);
             if (content.IsFailure) return Result.Failure<IReadOnlyList<ReportCardDocumentDto>>(content.Error);
             var final = finals[student.EnrollmentId];
-            documents.Add(FromSnapshot(draft(student), content.Value, minimum, final.VersionNumber, final.PublishedAtUtc) with
+            var withRecoveries = content.Value with { Rows = AddRecoveries(content.Value.Rows, recoveries[student.EnrollmentId], minimum) };
+            documents.Add(FromSnapshot(draft(student), withRecoveries, minimum, final.VersionNumber, final.PublishedAtUtc) with
             {
-                IsOutdated = !data.Section.YearClosed && final.ReviewFingerprint != fingerprint,
-                Recoveries = RecoveryRows(content.Value, recoveries[student.EnrollmentId], minimum)
+                IsOutdated = !data.Section.YearClosed && final.ReviewFingerprint != fingerprint
             });
         }
 
@@ -154,16 +154,13 @@ internal sealed partial class ReportCardsService
         TechnicalSubjects = content.Rows.Where(x => x.IsTechnical).Select(x => x.Row).ToArray()
     };
 
-    /// <summary>Completivo y extraordinario se registran después de cerrar el año: se muestran aparte, sin tocar la final aprobada.</summary>
-    private static ReportCardRecoveryDto[] RecoveryRows(ReportCardPdfSnapshotContent content, IEnumerable<SubjectRecovery> recoveries, decimal minimum)
+    /// <summary>Completiva y extraordinaria se registran después de cerrar el año: van en sus columnas, sin tocar la final aprobada.</summary>
+    private static ReportCardSnapshotRow[] AddRecoveries(IReadOnlyList<ReportCardSnapshotRow> rows, IEnumerable<SubjectRecovery> recoveries, decimal minimum)
     {
         var bySubject = recoveries.ToDictionary(x => x.SubjectId);
-        return content.Rows.Where(x => x.Row is { IsPassing: false, Final: not null } && bySubject.ContainsKey(x.SubjectId)).Select(x =>
-        {
-            var recovery = bySubject[x.SubjectId];
-            var (status, score) = SubjectRecovery.Resolve(x.Row.Final!.Value, recovery.CompletiveScore, recovery.ExtraordinaryScore, minimum);
-            return new ReportCardRecoveryDto(x.Row.SubjectName, x.Row.Final!.Value, recovery.CompletiveScore, recovery.ExtraordinaryScore, status.ToString(), score);
-        }).ToArray();
+        return rows.Select(x => x.Row is { IsPassing: false, Final: { } final } && bySubject.TryGetValue(x.SubjectId, out var recovery)
+            ? x with { Row = x.Row with { Recovery = ReportCardRecoveryColumns.Create(final, recovery.CompletiveScore, recovery.ExtraordinaryScore, minimum) } }
+            : x).ToArray();
     }
 
     private async Task<PdfImage?> LoadLogoAsync(CancellationToken ct)

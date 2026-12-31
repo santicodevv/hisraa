@@ -8,11 +8,11 @@ import {
   formatScore,
   initialPeriod,
   isStudentAtRisk,
+  riskLabel,
   notReadyMessage,
   observationSchema,
   pendingSubjectsText,
   periodStatusLabel,
-  recoveryOutcome,
   schoolYearLabel,
 } from "./report-card-schemas";
 
@@ -56,6 +56,8 @@ describe("estado de los boletines por período", () => {
     expect(isStudentAtRisk(ana, "P2")).toBe(false);
     const final = { ...ana, readyPeriods: ["FINAL" as const], atRiskPeriods: ["P4" as const] };
     expect(isStudentAtRisk(final, "FINAL")).toBe(true);
+    expect(riskLabel("FINAL")).toBe("Bajo el mínimo");
+    expect(riskLabel("P4")).toBe("En riesgo");
   });
   it("busca sin acentos por nombre, código o técnica", () => {
     const { students } = sectionWorkspace();
@@ -79,17 +81,8 @@ describe("estado de los boletines por período", () => {
   it("no convierte una nota faltante en cero", () => {
     expect([formatScore(null), formatScore(0), formatScore(74.5)]).toEqual(["—", "0", "74.5"]);
   });
-  it("limita la observación y describe la recuperación", () => {
+  it("limita la observación", () => {
     expect(observationSchema.safeParse("a".repeat(401)).success).toBe(false);
-    const item = {
-      subjectName: "Matemática",
-      finalScore: 60,
-      completiveScore: 80,
-      extraordinaryScore: null,
-      resultScore: 70,
-    };
-    expect(recoveryOutcome({ ...item, status: "Recovered" })).toBe("Aprobada 70");
-    expect(recoveryOutcome({ ...item, status: "PendingExtraordinary" })).toBe("En proceso");
   });
 });
 

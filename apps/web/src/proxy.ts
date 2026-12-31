@@ -13,6 +13,10 @@ export function proxy(request: NextRequest): NextResponse {
   if (decision.type === "redirect") {
     const target = request.nextUrl.clone();
     target.hostname = decision.hostname;
+    if (decision.pathname) {
+      target.pathname = decision.pathname;
+      target.search = "";
+    }
     // Conserva el puerto solo si la petición original lo traía (desarrollo local).
     target.port = (rawHost ?? "").split(",")[0]?.trim().split(":")[1] ?? "";
     const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();

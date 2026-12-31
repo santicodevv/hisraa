@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { InstitutionLogoVariant } from "@/features/school/api/school-api";
 import {
   INSTITUTION_LOGO_UPDATED_EVENT,
@@ -7,6 +7,14 @@ import {
 } from "./use-school-navigation";
 
 type LogoStatus = "pending" | "loaded" | "failed";
+
+/** Resultado de una imagen que terminó antes de que React escuchara `load` y `error`. */
+export function settledLogoStatus(
+  image: Pick<HTMLImageElement, "complete" | "naturalWidth">,
+): LogoStatus {
+  if (!image.complete) return "pending";
+  return image.naturalWidth > 0 ? "loaded" : "failed";
+}
 
 function withVersion(baseUrl: string, version: number): string {
   return `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}v=${version}`;
@@ -40,13 +48,25 @@ export function useInstitutionLogo(
         : baseUrl;
   const status: LogoStatus = url ? (statusByUrl[url] ?? "pending") : "failed";
 
-  function mark(next: LogoStatus) {
-    if (url) setStatusByUrl((current) => ({ ...current, [url]: next }));
-  }
+  const mark = useCallback(
+    (next: LogoStatus) => {
+      if (!url) return;
+      setStatusByUrl((current) => (current[url] === next ? current : { ...current, [url]: next }));
+    },
+    [url],
+  );
+  const imageRef = useCallback(
+    (image: HTMLImageElement | null) => {
+      const settled = image ? settledLogoStatus(image) : "pending";
+      if (settled !== "pending") mark(settled);
+    },
+    [mark],
+  );
 
   return {
     url,
     status,
+    imageRef,
     onLoad: () => mark("loaded"),
     onError: () => mark("failed"),
   };
